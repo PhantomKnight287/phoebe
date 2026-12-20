@@ -1,0 +1,15 @@
+# Phoebe: instructions for agents
+
+Read `LEDGER.md` first. It says where the last session stopped, what to do
+next, what is blocked on the user, and the rules. Update it before you finish.
+
+Then read the relevant parts of `plan.md` (behaviour, data model, milestones),
+`PRODUCT.md` (product facts), and plan §8 (design system).
+
+Quick commands: `flutter analyze`, `flutter test`,
+`flutter test --update-goldens test/ui` (then inspect the PNGs).
+
+Non-negotiables: money is integer paise; colours only from `PhoebeTokens`;
+haptics through `Haptics`; sensitive amounts masked by default; no network
+beyond IMAP; ask before adding dependencies not listed in plan §1 or in
+`LEDGER.md`; never invent bank message formats.
