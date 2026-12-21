@@ -37,7 +37,22 @@ Last updated: 2026-12-21 (end of M1 session). Update the date each time.
 
 ## Current milestone: M2 (SMS capture, parser framework, debug inbox)
 
-Plan §12 M2 and §5. Build the framework, ignore list, registry, debug inbox and
+Plan §12 M2 and §5. Not started in code (a first draft was written and
+deliberately reverted on 2026-12-21; start clean). Suggested order, all pure
+Dart and testable without samples: parser contract (`RawMessage`, `ParsedTxn`,
+`TxnParser`, versioned ids), amount/date extractors (`Rs.`/`INR`/`₹`, the four
+date formats, reject impossible dates), conservative ignore list (OTP, future
+"will be debited"), registry (ignore, then first parser wins; a throwing parser
+or zero amount is `Unhandled`, never a crash), content hash, raw events
+repository, inbox processor (per-event DB transaction, idempotent, unknown or
+ambiguous last4 stays `failed`), fixture harness (`test/fixtures/<parser_id>/NN.txt`
++ `NN.json`, no fixtures = failing test), debug inbox screen reachable from
+Settings. Then Kotlin `SmsReceiver`, `raw_inbox.db`, method channel,
+`workmanager` (plan §1, approved) `process_inbox`, historical SMS import.
+Gotcha found: Drift `insertOrIgnore` returns a stale row id on conflict, so
+check `content_hash` with a select before inserting. Add
+`TransactionsRepository.addParsed` (user_edited false, confidence 70, linked
+via `transaction_sources`). Build the framework, ignore list, registry, debug inbox and
 fixture harness, then STOP and ask for SMS samples (do not invent formats).
 
 ## M1 checklist (finished 2026-12-21; kept for reference)
