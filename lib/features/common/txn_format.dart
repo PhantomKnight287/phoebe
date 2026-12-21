@@ -1,0 +1,97 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../data/db/database.dart';
+import '../../data/repositories/transactions_repository.dart';
+import '../../domain/enums.dart';
+import '../../domain/time.dart';
+import '../../ui/icons.dart';
+import '../../ui/theme/tokens.dart';
+import '../../ui/widgets/rows.dart';
+
+String kindLabel(TxnKind k) => switch (k) {
+  TxnKind.expense => 'Expense',
+  TxnKind.income => 'Income',
+  TxnKind.transfer => 'Transfer',
+  TxnKind.refund => 'Refund',
+  TxnKind.fee => 'Fee',
+  TxnKind.cashback => 'Cashback',
+};
+
+/// Merchant, else the note, else the category, else the kind.
+String txnTitle(TxnView v) {
+  if (v.txn.merchantRaw.trim().isNotEmpty) return v.txn.merchantRaw.trim();
+  if (v.txn.note.trim().isNotEmpty) return v.txn.note.trim();
+  return v.category?.name ?? kindLabel(v.txn.kind);
+}
+
+String accountLabel(Account a) =>
+    a.last4 == null || a.last4!.isEmpty ? a.name : '${a.name} ••${a.last4}';
+
+IconData txnIcon(TxnView v) => v.category != null
+    ? categoryIcon(v.category!.icon)
+    : (v.txn.kind == TxnKind.transfer ? LucideIcons.arrowLeftRight : LucideIcons.circleEllipsis);
+
+Color txnColor(PhoebeTokens t, TxnView v) =>
+    t.category(v.category?.colorToken ?? 'slate');
+
+/// Money that left the user's pocket for spending, for day totals.
+bool isSpendRow(TxnView v) =>
+    v.txn.direction == TxnDirection.debit &&
+    (v.txn.kind == TxnKind.expense || v.txn.kind == TxnKind.fee) &&
+    (v.category?.countsAsSpend ?? true);
+
+/// A [TxnRow] for [v]. Credits are masked by the row itself.
+class TxnRowFor extends StatelessWidget {
+  const TxnRowFor(this.view, {super.key, this.onTap});
+  final TxnView view;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final PhoebeTokens t = context.tokens;
+    return TxnRow(
+      title: txnTitle(view),
+      caption: '${timeLabel(view.txn.occurredAt)} · ${accountLabel(view.account)}',
+      paise: view.txn.amountPaise,
+      icon: txnIcon(view),
+      iconColor: txnColor(t, view),
+      credit: view.txn.direction == TxnDirection.credit,
+      onTap: onTap,
+    );
+  }
+}
+
+/// One calendar day (IST) of transactions.
+class DayGroup {
+  const DayGroup(this.label, this.spentPaise, this.rows);
+  final String label;
+
+  /// Spend only, never income, so the header cannot leak a salary.
+  final int spentPaise;
+  final List<TxnView> rows;
+}
+
+/// Newest-first rows grouped by IST day.
+List<DayGroup> groupDays(List<TxnView> rows, int nowMs) {
+  final List<DayGroup> out = <DayGroup>[];
+  int i = 0;
+  while (i < rows.length) {
+    final int day = istStartOfDay(rows[i].txn.occurredAt);
+    final List<TxnView> group = <TxnView>[];
+    while (i < rows.length && istStartOfDay(rows[i].txn.occurredAt) == day) {
+      group.add(rows[i]);
+      i++;
+    }
+    final int spent = group
+        .where(isSpendRow)
+        .fold<int>(0, (int s, TxnView v) => s + v.txn.amountPaise);
+    out.add(DayGroup(dayLabel(group.first.txn.occurredAt, nowMs), spent, group));
+  }
+  return out;
+}
+
+/// A day's header and rows, as widgets to place inside a card's column.
+List<Widget> dayGroupWidgets(DayGroup g, void Function(TxnView) onTap) => <Widget>[
+      DayHeader(label: g.label, totalPaise: g.spentPaise > 0 ? g.spentPaise : null),
+      for (final TxnView v in g.rows) TxnRowFor(v, onTap: () => onTap(v)),
+    ];

@@ -11,3 +11,14 @@ class AppPaths {
     return dir;
   }
 }
+
+/// Window-level switches that only Kotlin can flip.
+class AppWindow {
+  static Future<void> setAllowScreenshots(bool allow) async {
+    try {
+      await AppPaths._channel.invokeMethod<void>('setAllowScreenshots', allow);
+    } on MissingPluginException {
+      // Tests and desktop runs have no native side.
+    }
+  }
+}

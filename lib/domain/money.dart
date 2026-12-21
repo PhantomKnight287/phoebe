@@ -22,3 +22,15 @@ String formatRupees(int paise, {bool forcePaise = false}) {
 
 /// Text shown in place of a masked amount (see plan §8.11).
 const String maskedAmount = '₹•••••';
+
+/// Parses what a person types on the keypad ("240", "240.5", "0.05") into
+/// integer paise. Returns null for empty, malformed, or more than two decimals.
+/// Never goes through `double`.
+int? parseRupeesToPaise(String input) {
+  final String s = input.trim();
+  final RegExpMatch? m = RegExp(r'^(\d{1,9})(?:\.(\d{0,2}))?$').firstMatch(s);
+  if (m == null) return null;
+  final int rupees = int.parse(m.group(1)!);
+  final String frac = (m.group(2) ?? '').padRight(2, '0');
+  return rupees * 100 + int.parse(frac);
+}

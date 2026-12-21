@@ -1,5 +1,27 @@
 # Changelog
 
+## M1: Data layer and manual entry (2026-12-21)
+
+Built
+- Drift schema for every plan §4 table, `schemaVersion = 1`, additive step-migration scaffold, seeded categories (`lib/data/db/`).
+- SQLCipher database. A random 32-byte key is created on first run and kept in secure storage; the app refuses to open without SQLCipher and never recreates the database on error.
+- Repositories for accounts, transactions, categories and settings; one shared definition of "spend".
+- App shell with the four tabs and add key. Home (spent this month, 30-day bars, category bar, recent, accounts strip), Activity (by day, search, filters), Add transaction keypad, transaction detail sheet, Accounts with add/edit/archive, basic Insights, Settings.
+- Privacy: `local_auth` reveal with device-credential fallback, re-mask on background and after 2 idle minutes, `FLAG_SECURE` from Kotlin with a Settings switch.
+- IST time helpers and a paise parser (no `double`).
+
+Tested
+- Real SQLCipher on the host: unreadable without the key or with a wrong key, data survives reopen.
+- Repository, balance, transfer, spend and income tests on an in-memory DB; time and money tests.
+- App-flow widget tests: empty state, add expense, masked income, failed and successful reveal, re-mask on background and after idle.
+
+Changed from the plan
+- `sqlcipher_flutter_libs` is end-of-life; SQLCipher now comes from `package:sqlite3` 3.x via a pubspec build hook. `sqlite3` is a direct dependency.
+- No `path_provider`; the DB directory comes from a Kotlin method channel.
+
+Not verified
+- Android build and the on-device checks (biometric prompt, FLAG_SECURE, Keystore, restart) have not run.
+
 ## M0: Scaffold and design system (2026-12-20)
 
 Built

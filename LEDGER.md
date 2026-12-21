@@ -4,7 +4,7 @@ This file is the memory of the project. Whoever (human or agent) works next
 reads it **first**, does the next task, and updates it **last**. Conversation
 context does not survive; this file does.
 
-Last updated: 2026-12-20 (end of M0 session). Update the date each time.
+Last updated: 2026-12-21 (end of M1 session). Update the date each time.
 
 ## How to resume (do this every session)
 
@@ -25,8 +25,8 @@ Last updated: 2026-12-20 (end of M0 session). Update the date each time.
 | Milestone | State |
 |---|---|
 | M0 Scaffold and design system | Done, except the on-device check (see blockers) |
-| M1 Data layer and manual entry | **Next** |
-| M2 SMS capture, parser framework, debug inbox | Not started. Needs user SMS samples (see blockers) |
+| M1 Data layer and manual entry | Done in code and tests; Android build and on-device check pending (see blockers) |
+| M2 SMS capture, parser framework, debug inbox | **Next**. Needs user SMS samples (see blockers) |
 | M3 Notification listener | Not started. Needs user notification samples |
 | M4 Dedup and categorisation | Not started |
 | M5 Transfers and credit cards | Not started |
@@ -35,48 +35,53 @@ Last updated: 2026-12-20 (end of M0 session). Update the date each time.
 | M7A Groups and Funds | Not started |
 | M8 Statements, backup, polish | Not started. Needs a real card statement |
 
-## Current milestone: M1 (data layer and manual entry)
+## Current milestone: M2 (SMS capture, parser framework, debug inbox)
+
+Plan §12 M2 and §5. Build the framework, ignore list, registry, debug inbox and
+fixture harness, then STOP and ask for SMS samples (do not invent formats).
+
+## M1 checklist (finished 2026-12-21; kept for reference)
 
 Acceptance (plan §12): add accounts and transactions by hand. Data survives an
 app restart and is unreadable without the key.
 
-- [ ] Add the §1 dependencies this milestone needs: `flutter_riverpod`,
+- [x] Add the §1 dependencies this milestone needs: `flutter_riverpod`,
       `riverpod_annotation`, `drift`, `sqlcipher_flutter_libs`,
       `flutter_secure_storage`, dev: `build_runner`, `riverpod_generator`,
       `drift_dev`. All are listed in plan §1, so they are approved.
-- [ ] `lib/data/db/`: Drift tables per plan §4 (all of them, even those used
+- [x] `lib/data/db/`: Drift tables per plan §4 (all of them, even those used
       later), `schemaVersion = 1`, step-migration scaffold, never destructive.
-- [ ] SQLCipher: random 32-byte key generated on first run, stored with
+- [x] SQLCipher: random 32-byte key generated on first run, stored with
       `flutter_secure_storage` (Android Keystore). Test: file unreadable without key.
-- [ ] `lib/domain/money.dart` already exists (integer paise). Add a `Paise`
+- [x] `lib/domain/money.dart` already exists (integer paise). Add a `Paise`
       helper if useful. Never use `double` for money.
-- [ ] Seed categories (plan §4) with category colour tokens from
+- [x] Seed categories (plan §4) with category colour tokens from
       `PhoebeTokens.categories` and Lucide icon names.
-- [ ] Repositories + DAOs (accounts, transactions, categories). Riverpod providers.
-- [ ] Real app shell replacing the kitchen sink as home: `PhoebeNavBar`
+- [x] Repositories + DAOs (accounts, transactions, categories). Riverpod providers.
+- [x] Real app shell replacing the kitchen sink as home: `PhoebeNavBar`
       (Home, Activity, Insights, Accounts) with the add key; keep the kitchen
       sink reachable from Settings or a debug route.
-- [ ] Accounts: list (use `AccountCard` / `CreditCardCard`), add/edit account
+- [x] Accounts: list (use `AccountCard` / `CreditCardCard`), add/edit account
       form. Accounts | Funds segmented control on the tab (Funds is empty for now).
-- [ ] Add transaction screen: the Dime-style keypad from the mock
+- [x] Add transaction screen: the Dime-style keypad from the mock
       `.impeccable/mocks/screens/add.html` (Expense | Income | Transfer toggle,
       amount, note, category / account / time chips, lime confirm key).
-- [ ] Activity list grouped by day (mock `activity.html`), transaction detail
+- [x] Activity list grouped by day (mock `activity.html`), transaction detail
       sheet (mock `detail.html`).
-- [ ] Home screen (mock `home.html`) wired to real data: spent this month,
+- [x] Home screen (mock `home.html`) wired to real data: spent this month,
       income and net masked by default, 30-day bars, stacked category bar,
       recent transactions, accounts strip.
-- [ ] Privacy: replace the unauthenticated reveal with `local_auth`
+- [x] Privacy: replace the unauthenticated reveal with `local_auth`
       (approved). Fingerprint with device-credential fallback. Re-mask on
       background, screen off, or 2 minutes idle (plan §8.11). Set `FLAG_SECURE`
       from Kotlin `MainActivity`.
-- [ ] Tests: in-memory Drift DB tests, migration test, key test, repository tests,
+- [x] Tests: in-memory Drift DB tests, migration test, key test, repository tests,
       new goldens for new widgets. Keep `domain/` free of Flutter imports.
-- [ ] `CHANGELOG.md` entry for M1.
+- [x] `CHANGELOG.md` entry for M1.
 
 ## Blockers that need the human (do not guess; park the work and keep going elsewhere)
 
-- **On-device check of M0** on the Galaxy Z Flip 8, inner display and cover
+- **On-device check of M0 and M1** (also: biometric prompt, FLAG_SECURE, Keystore key, data surviving restart). M1 Android changes are unbuilt: `FlutterFragmentActivity`, `USE_BIOMETRIC`, `NormalTheme` parent changed to `Theme.AppCompat.DayNight.NoActionBar`, `hooks: user_defines: sqlite3: source: sqlcipher` (the build hook downloads a SQLCipher binary for android-arm64; confirm it works offline-safe in the Gradle build). **On-device check of M0** on the Galaxy Z Flip 8, inner display and cover
   screen. No device was attached. Also confirm the real cover display size
   (mocks assume an illustrative 340x376 dp). The Android debug build
   (`flutter build apk --debug --target-platform android-arm64`) was started but
@@ -146,7 +151,33 @@ test/              domain tests, widget tests, goldens in test/ui/goldens,
 assets/fonts/      Geist (OFL licence included)
 ```
 
+- 2026-12-21 M1: **SQLCipher** now comes from `package:sqlite3` 3.x via the
+  `hooks.user_defines.sqlite3.source: sqlcipher` pubspec block, because
+  `sqlcipher_flutter_libs` is an empty EOL shim. `sqlite3` is a direct dep.
+  Host tests exercise real SQLCipher (`test/data/encryption_test.dart`).
+- Not added: `path_provider`/`path` (unapproved). DB dir comes from a Kotlin
+  channel `fyi.procrastinator.phoebe/app` (`filesDir`, `setAllowScreenshots`).
+- Riverpod is hand-written providers (`lib/providers.dart`), no codegen used yet.
+- Spend definition lives once in `TransactionsRepository._isSpend` (visible
+  expense/fee debits, category counts_as_spend or none). Day totals and Home
+  show spend only; income is never in a header.
+- Manual entry: Add screen's line is `note`; list title falls back
+  merchant, note, category, kind. Transfers are two legs plus a link; deleting
+  one leg deletes both; transfers cannot be edited, only deleted.
+- Credit-card balance is "outstanding" (opening owed + debits - credits).
+- Lifecycle re-mask is on paused/hidden/detached only (`inactive` is caused by
+  the biometric prompt). Idle re-mask is 2 minutes (`IdleMasker`).
+- Not done in M1 (belongs later): masking toggle in Settings, Groups row,
+  Paid-from-fund row, merchant rule toggle, Sources list, Review row on Home.
+
 ## Gotchas learned
+
+- Widget tests with Drift: `await tester.runAsync(Future.delayed(50ms))` then
+  `pump` to let streams deliver; do not `await db.close()` in teardown (hangs).
+  Paused app disables frames; resume through hidden, inactive, resumed.
+- Put a fixed height on any slot in `PhoebeNavBar`: a bare `Center` expands to
+  the screen when the bar sits in a `Scaffold`.
+- Name clash: `isNull` in drift vs flutter_test; `hide isNull` on drift.
 
 - Import UI from `package:material_ui/material_ui.dart` (the scaffold's choice
   on Flutter 3.50), not `package:flutter/material.dart`.

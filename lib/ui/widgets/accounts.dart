@@ -211,7 +211,7 @@ class CreditCardCard extends StatelessWidget {
 
   /// 0..1
   final double limitUsed;
-  final int dueInDays;
+  final int? dueInDays;
   final VoidCallback? onTap;
   final double? width;
 
@@ -311,7 +311,7 @@ class CreditCardCard extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: <Widget>[
                       Text(
-                        '•••• •••• •••• $last4',
+                        '•••• •••• •••• ${last4.isEmpty ? '••••' : last4}',
                         style: s.copyWith(
                           fontSize: 14,
                           letterSpacing: 3,
@@ -346,7 +346,11 @@ class CreditCardCard extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        'Due in $dueInDays days',
+                        dueInDays == null
+                            ? 'Due date not set'
+                            : (dueInDays == 0
+                                  ? 'Due today'
+                                  : (dueInDays == 1 ? 'Due in 1 day' : 'Due in $dueInDays days')),
                         style: s.copyWith(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,

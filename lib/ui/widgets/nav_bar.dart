@@ -84,6 +84,7 @@ class PhoebeNavBar extends StatelessWidget {
             tab(1),
             SizedBox(
               width: 76,
+              height: 76,
               child: Transform.translate(
                 offset: const Offset(0, -14),
                 child: Center(child: AddKey(onTap: onAdd)),

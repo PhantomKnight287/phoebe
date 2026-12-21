@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../../domain/enums.dart';
+import '../../domain/time.dart';
 import '../db/database.dart';
 import '../db/tables.dart';
 
@@ -127,16 +128,25 @@ class TransactionsRepository {
     );
   }
 
-  /// Deletes the transaction and its links/sources. Manual data only in M1;
-  /// parsed transactions will be hidden instead (see `is_hidden`).
+  /// Deletes the transaction, its links and sources. A transfer is two legs,
+  /// so deleting one leg deletes the other too (never leave half a transfer).
+  /// Manual data only in M1; parsed transactions will be hidden instead.
   Future<void> delete(int id) => _db.transaction(() async {
-        await (_db.delete(_db.transferLinks)
+        final List<TransferLink> links = await (_db.select(_db.transferLinks)
               ..where((TransferLinks l) => l.outTxnId.equals(id) | l.inTxnId.equals(id)))
+            .get();
+        final Set<int> ids = <int>{id};
+        for (final TransferLink l in links) {
+          ids.add(l.outTxnId);
+          if (l.inTxnId != null) ids.add(l.inTxnId!);
+        }
+        await (_db.delete(_db.transferLinks)
+              ..where((TransferLinks l) => l.outTxnId.isIn(ids) | l.inTxnId.isIn(ids)))
             .go();
         await (_db.delete(_db.transactionSources)
-              ..where((TransactionSources s) => s.transactionId.equals(id)))
+              ..where((TransactionSources s) => s.transactionId.isIn(ids)))
             .go();
-        await (_db.delete(_db.transactions)..where((Transactions t) => t.id.equals(id))).go();
+        await (_db.delete(_db.transactions)..where((Transactions t) => t.id.isIn(ids))).go();
       });
 
   JoinedSelectStatement<HasResultSet, dynamic> _joined() {
@@ -172,20 +182,26 @@ class TransactionsRepository {
     return q.watch().map((List<TypedResult> rows) => rows.isEmpty ? null : _view(rows.first));
   }
 
-  /// Total spend per category (spend-counting expenses and fees only) in the
-  /// window, largest first. Uncategorised spend has a null category.
+  /// What counts as spend (plan §4/§6): visible debits that are expenses or
+  /// fees, in a category that counts as spend (or no category yet).
+  /// Needs `categories` left-joined. One definition for every spend figure.
+  Expression<bool> _isSpend(int from, int to) =>
+      _db.transactions.isHidden.equals(false) &
+      _db.transactions.direction.equals(TxnDirection.debit.name) &
+      _db.transactions.kind.isIn(<String>[TxnKind.expense.name, TxnKind.fee.name]) &
+      _db.transactions.occurredAt.isBiggerOrEqualValue(from) &
+      _db.transactions.occurredAt.isSmallerThanValue(to) &
+      (_db.categories.countsAsSpend.equals(true) | _db.categories.id.isNull());
+
+  /// Total spend per category in the window, largest first. Uncategorised
+  /// spend has a null category id.
   Stream<List<CategorySpend>> watchSpendByCategory({required int from, required int to}) {
     final Expression<int> sum = _db.transactions.amountPaise.sum();
     final JoinedSelectStatement<HasResultSet, dynamic> q = _db.selectOnly(_db.transactions).join(<Join>[
       leftOuterJoin(_db.categories, _db.categories.id.equalsExp(_db.transactions.categoryId)),
     ])
       ..addColumns(<Expression<Object>>[_db.transactions.categoryId, sum])
-      ..where(_db.transactions.isHidden.equals(false) &
-          _db.transactions.direction.equals(TxnDirection.debit.name) &
-          _db.transactions.kind.isIn(<String>[TxnKind.expense.name, TxnKind.fee.name]) &
-          _db.transactions.occurredAt.isBiggerOrEqualValue(from) &
-          _db.transactions.occurredAt.isSmallerThanValue(to) &
-          (_db.categories.countsAsSpend.equals(true) | _db.categories.id.isNull()))
+      ..where(_isSpend(from, to))
       ..groupBy(<Expression<Object>>[_db.transactions.categoryId])
       ..orderBy(<OrderingTerm>[OrderingTerm.desc(sum)]);
     return q.watch().map((List<TypedResult> rows) => <CategorySpend>[
@@ -194,22 +210,38 @@ class TransactionsRepository {
         ]);
   }
 
-  /// Spend per day for the window, as a map from day index (0 = [from]'s day).
-  /// Days are computed by the caller's [dayMillis] (IST day length, no DST).
-  Future<List<int>> dailySpend({required int from, required int days, int dayMillis = 86400000}) async {
-    final List<int> out = List<int>.filled(days, 0);
-    final List<Txn> rows = await (_db.select(_db.transactions)
-          ..where((Transactions t) =>
-              t.isHidden.equals(false) &
-              t.direction.equals(TxnDirection.debit.name) &
-              t.kind.isIn(<String>[TxnKind.expense.name, TxnKind.fee.name]) &
-              t.occurredAt.isBiggerOrEqualValue(from) &
-              t.occurredAt.isSmallerThanValue(from + days * dayMillis)))
-        .get();
-    for (final Txn t in rows) {
-      out[((t.occurredAt - from) ~/ dayMillis).clamp(0, days - 1)] += t.amountPaise;
-    }
-    return out;
+  /// Spend per day: index 0 is the day starting at [from]. [dayMillis] is a
+  /// day's length (IST has no daylight saving, so it is constant).
+  Stream<List<int>> watchDailySpend({required int from, required int days, int dayMillis = dayMs}) {
+    final JoinedSelectStatement<HasResultSet, dynamic> q = _db.select(_db.transactions).join(<Join>[
+      leftOuterJoin(_db.categories, _db.categories.id.equalsExp(_db.transactions.categoryId)),
+    ])
+      ..where(_isSpend(from, from + days * dayMillis));
+    return q.watch().map((List<TypedResult> rows) {
+      final List<int> out = List<int>.filled(days, 0);
+      for (final TypedResult r in rows) {
+        final Txn t = r.readTable(_db.transactions);
+        out[((t.occurredAt - from) ~/ dayMillis).clamp(0, days - 1)] += t.amountPaise;
+      }
+      return out;
+    });
+  }
+
+  Future<List<int>> dailySpend({required int from, required int days}) =>
+      watchDailySpend(from: from, days: days).first;
+
+  /// Income received in the window (credits of kind income). Sensitive:
+  /// always show through a masked amount.
+  Stream<int> watchIncome({required int from, required int to}) {
+    final Expression<int> sum = _db.transactions.amountPaise.sum();
+    final JoinedSelectStatement<HasResultSet, dynamic> q = _db.selectOnly(_db.transactions)
+      ..addColumns(<Expression<Object>>[sum])
+      ..where(_db.transactions.isHidden.equals(false) &
+          _db.transactions.direction.equals(TxnDirection.credit.name) &
+          _db.transactions.kind.equals(TxnKind.income.name) &
+          _db.transactions.occurredAt.isBiggerOrEqualValue(from) &
+          _db.transactions.occurredAt.isSmallerThanValue(to));
+    return q.watchSingle().map((TypedResult r) => r.read(sum) ?? 0);
   }
 }
 

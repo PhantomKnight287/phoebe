@@ -180,6 +180,8 @@ void main() {
       await txns.delete(out);
       expect(await db.select(db.transferLinks).get(), isEmpty);
       expect(await txns.watchOne(out).first, isNull);
+      // Both legs go, never just one.
+      expect(await db.select(db.transactions).get(), isEmpty);
     });
 
     test('spend by category is sorted, with uncategorised as null', () async {
@@ -206,5 +208,26 @@ void main() {
       final List<int> d = await txns.dailySpend(from: monthStart, days: 3);
       expect(d, <int>[100, 0, 50]);
     });
+  });
+
+  test('daily spend honours the category spend flag, like every other figure', () async {
+    final int id = await bank('A');
+    final Category invest = (await cats.all()).firstWhere((Category c) => c.name == 'Investments');
+    await txns.add(NewTransaction(accountId: id, direction: TxnDirection.debit,
+        amountPaise: 700, occurredAt: monthStart, kind: TxnKind.expense, categoryId: invest.id));
+    await txns.add(NewTransaction(accountId: id, direction: TxnDirection.debit,
+        amountPaise: 100, occurredAt: monthStart, kind: TxnKind.expense));
+    expect(await txns.dailySpend(from: monthStart, days: 2), <int>[100, 0]);
+  });
+
+  test('income total only counts income credits in the window', () async {
+    final int id = await bank('A');
+    await txns.add(NewTransaction(accountId: id, direction: TxnDirection.credit,
+        amountPaise: 5000, occurredAt: monthStart, kind: TxnKind.income));
+    await txns.add(NewTransaction(accountId: id, direction: TxnDirection.credit,
+        amountPaise: 300, occurredAt: monthStart, kind: TxnKind.refund));
+    await txns.add(NewTransaction(accountId: id, direction: TxnDirection.credit,
+        amountPaise: 900, occurredAt: monthStart - day, kind: TxnKind.income));
+    expect(await txns.watchIncome(from: monthStart, to: monthEnd).first, 5000);
   });
 }

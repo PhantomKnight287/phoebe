@@ -1,0 +1,272 @@
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../data/db/database.dart';
+import '../../domain/enums.dart';
+import '../../domain/money.dart';
+import '../../providers.dart';
+import '../../ui/haptics.dart';
+import '../../ui/icons.dart';
+import '../../ui/theme/tokens.dart';
+import '../../ui/theme/typography.dart';
+import '../../ui/widgets/fields.dart';
+import '../../ui/widgets/keys.dart';
+import '../../ui/widgets/raised.dart';
+import '../../ui/widgets/sheet.dart';
+
+/// Add or edit an account. Editing keeps history: "Archive" hides the account
+/// but never deletes its transactions.
+class AccountFormScreen extends ConsumerStatefulWidget {
+  const AccountFormScreen({super.key, this.existing});
+  final Account? existing;
+
+  @override
+  ConsumerState<AccountFormScreen> createState() => _AccountFormScreenState();
+}
+
+const List<AccountType> _typeOrder = <AccountType>[
+  AccountType.bank,
+  AccountType.creditCard,
+  AccountType.wallet,
+  AccountType.cash,
+];
+
+class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
+  late AccountType _type;
+  final TextEditingController _name = TextEditingController();
+  final TextEditingController _institution = TextEditingController();
+  final TextEditingController _last4 = TextEditingController();
+  final TextEditingController _opening = TextEditingController();
+  final TextEditingController _limit = TextEditingController();
+  final TextEditingController _statementDay = TextEditingController();
+  final TextEditingController _dueDay = TextEditingController();
+  String? _error;
+  bool _saving = false;
+
+  bool get _editing => widget.existing != null;
+  bool get _isCard => _type == AccountType.creditCard;
+
+  @override
+  void initState() {
+    super.initState();
+    final Account? a = widget.existing;
+    _type = a?.type ?? AccountType.bank;
+    if (a != null) {
+      _name.text = a.name;
+      _institution.text = a.institution;
+      _last4.text = a.last4 ?? '';
+      _opening.text = _rupees(a.openingBalancePaise);
+      _limit.text = a.creditLimitPaise == null ? '' : _rupees(a.creditLimitPaise!);
+      _statementDay.text = a.statementDay?.toString() ?? '';
+      _dueDay.text = a.dueDay?.toString() ?? '';
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final TextEditingController c in <TextEditingController>[
+      _name, _institution, _last4, _opening, _limit, _statementDay, _dueDay,
+    ]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  static String _rupees(int paise) {
+    if (paise == 0) return '';
+    final int p = paise % 100;
+    return p == 0 ? '${paise ~/ 100}' : '${paise ~/ 100}.${p.toString().padLeft(2, '0')}';
+  }
+
+  int? _day(TextEditingController c) {
+    final int? d = int.tryParse(c.text.trim());
+    return (d != null && d >= 1 && d <= 31) ? d : null;
+  }
+
+  Future<void> _save() async {
+    final String name = _name.text.trim();
+    int opening = 0;
+    if (_opening.text.trim().isNotEmpty) {
+      final int? p = parseRupeesToPaise(_opening.text);
+      if (p == null) return _fail('Check the balance amount');
+      opening = p;
+    }
+    int? limit;
+    if (_isCard && _limit.text.trim().isNotEmpty) {
+      limit = parseRupeesToPaise(_limit.text);
+      if (limit == null) return _fail('Check the credit limit');
+    }
+    if (name.isEmpty) return _fail('Give the account a name');
+    final String last4 = _last4.text.trim();
+    if (last4.isNotEmpty && !RegExp(r'^\d{4}$').hasMatch(last4)) {
+      return _fail('Last 4 digits must be exactly four numbers');
+    }
+    if (_isCard) {
+      if (_statementDay.text.trim().isNotEmpty && _day(_statementDay) == null) {
+        return _fail('Statement day must be 1 to 31');
+      }
+      if (_dueDay.text.trim().isNotEmpty && _day(_dueDay) == null) {
+        return _fail('Due day must be 1 to 31');
+      }
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final repo = ref.read(accountsRepositoryProvider);
+    final String? l4 = last4.isEmpty ? null : last4;
+    final String inst = _type == AccountType.cash ? '' : _institution.text.trim();
+    if (_editing) {
+      await repo.update(widget.existing!.copyWith(
+        name: name,
+        type: _type,
+        institution: inst,
+        last4: Value<String?>(_type == AccountType.cash ? null : l4),
+        openingBalancePaise: opening,
+        creditLimitPaise: Value<int?>(_isCard ? limit : null),
+        statementDay: Value<int?>(_isCard ? _day(_statementDay) : null),
+        dueDay: Value<int?>(_isCard ? _day(_dueDay) : null),
+      ));
+    } else {
+      await repo.add(AccountsCompanion.insert(
+        name: name,
+        type: _type,
+        institution: Value<String>(inst),
+        last4: Value<String?>(_type == AccountType.cash ? null : l4),
+        openingBalancePaise: Value<int>(opening),
+        creditLimitPaise: Value<int?>(_isCard ? limit : null),
+        statementDay: Value<int?>(_isCard ? _day(_statementDay) : null),
+        dueDay: Value<int?>(_isCard ? _day(_dueDay) : null),
+      ));
+    }
+    await Haptics.success();
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  void _fail(String msg) {
+    Haptics.heavy();
+    setState(() => _error = msg);
+  }
+
+  Future<void> _archive() async {
+    await ref.read(accountsRepositoryProvider).archive(widget.existing!.id);
+    Haptics.medium();
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final PhoebeTokens t = context.tokens;
+    return Scaffold(
+      backgroundColor: t.bg,
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(Dim.screenPad, 8, Dim.screenPad, 24),
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Semantics(
+                  button: true,
+                  label: 'Back',
+                  child: RaisedSurface(
+                    radius: 24,
+                    width: Dim.minTouch,
+                    height: Dim.minTouch,
+                    haptic: HapticKind.selection,
+                    onTap: () => Navigator.of(context).pop(),
+                    child: Center(child: Icon(LucideIcons.arrowLeft, size: 20, color: t.textPrimary)),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Text(_editing ? 'Edit account' : 'New account', style: PhoebeText.title(t)),
+              ],
+            ),
+            const SizedBox(height: 20),
+            PhoebeSegmented(
+              labels: const <String>['Bank', 'Card', 'Wallet', 'Cash'],
+              selected: _typeOrder.indexOf(_type),
+              onChanged: (int i) => setState(() => _type = _typeOrder[i]),
+            ),
+            const SizedBox(height: 16),
+            PhoebeTextField(
+              controller: _name,
+              label: 'Name',
+              hint: _isCard ? 'e.g. HDFC Regalia' : 'e.g. HDFC Savings',
+              maxLength: 40,
+            ),
+            if (_type != AccountType.cash) ...<Widget>[
+              const SizedBox(height: 14),
+              PhoebeTextField(
+                controller: _institution,
+                label: _type == AccountType.wallet ? 'Provider' : 'Bank',
+                hint: _type == AccountType.wallet ? 'e.g. Paytm' : 'e.g. HDFC Bank',
+                maxLength: 40,
+              ),
+              const SizedBox(height: 14),
+              PhoebeTextField(
+                controller: _last4,
+                label: 'Last 4 digits (optional)',
+                hint: '1270',
+                keyboardType: TextInputType.number,
+                maxLength: 4,
+              ),
+            ],
+            const SizedBox(height: 14),
+            PhoebeTextField(
+              controller: _opening,
+              label: _isCard ? 'Amount already owed today' : 'Balance today',
+              hint: '0',
+              prefixText: '₹ ',
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            ),
+            if (_isCard) ...<Widget>[
+              const SizedBox(height: 14),
+              PhoebeTextField(
+                controller: _limit,
+                label: 'Credit limit',
+                hint: '0',
+                prefixText: '₹ ',
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: PhoebeTextField(
+                      controller: _statementDay,
+                      label: 'Statement day',
+                      hint: '1 to 31',
+                      keyboardType: TextInputType.number,
+                      maxLength: 2,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: PhoebeTextField(
+                      controller: _dueDay,
+                      label: 'Due day',
+                      hint: '1 to 31',
+                      keyboardType: TextInputType.number,
+                      maxLength: 2,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            if (_error != null) ...<Widget>[
+              const SizedBox(height: 14),
+              Text(_error!, style: PhoebeText.label(t).copyWith(color: t.caution)),
+            ],
+            const SizedBox(height: 24),
+            PrimaryKey(label: _editing ? 'Save changes' : 'Add account', onTap: _saving ? null : _save),
+            if (_editing) ...<Widget>[
+              const SizedBox(height: 12),
+              GhostKey(label: 'Archive account', onTap: _archive),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
