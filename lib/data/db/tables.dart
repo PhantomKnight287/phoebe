@@ -62,6 +62,7 @@ class MerchantRules extends Table {
   IntColumn get createdAt => integer()();
 }
 
+@DataClassName('Txn')
 class Transactions extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get accountId => integer().references(Accounts, #id)();

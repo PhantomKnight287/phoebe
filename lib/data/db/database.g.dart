@@ -2645,7 +2645,7 @@ class MerchantRulesCompanion extends UpdateCompanion<MerchantRule> {
 }
 
 class $TransactionsTable extends Transactions
-    with TableInfo<$TransactionsTable, Transaction> {
+    with TableInfo<$TransactionsTable, Txn> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -2878,7 +2878,7 @@ class $TransactionsTable extends Transactions
   static const String $name = 'transactions';
   @override
   VerificationContext validateIntegrity(
-    Insertable<Transaction> instance, {
+    Insertable<Txn> instance, {
     bool isInserting = false,
   }) {
     final context = VerificationContext();
@@ -2995,9 +2995,9 @@ class $TransactionsTable extends Transactions
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
-  Transaction map(Map<String, dynamic> data, {String? tablePrefix}) {
+  Txn map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return Transaction(
+    return Txn(
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}id'],
@@ -3084,7 +3084,7 @@ class $TransactionsTable extends Transactions
       const EnumNameConverter<TxnKind>(TxnKind.values);
 }
 
-class Transaction extends DataClass implements Insertable<Transaction> {
+class Txn extends DataClass implements Insertable<Txn> {
   final int id;
   final int accountId;
   final TxnDirection direction;
@@ -3102,7 +3102,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
   final bool isHidden;
   final int createdAt;
   final int updatedAt;
-  const Transaction({
+  const Txn({
     required this.id,
     required this.accountId,
     required this.direction,
@@ -3190,12 +3190,12 @@ class Transaction extends DataClass implements Insertable<Transaction> {
     );
   }
 
-  factory Transaction.fromJson(
+  factory Txn.fromJson(
     Map<String, dynamic> json, {
     ValueSerializer? serializer,
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return Transaction(
+    return Txn(
       id: serializer.fromJson<int>(json['id']),
       accountId: serializer.fromJson<int>(json['accountId']),
       direction: $TransactionsTable.$converterdirection.fromJson(
@@ -3247,7 +3247,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
     };
   }
 
-  Transaction copyWith({
+  Txn copyWith({
     int? id,
     int? accountId,
     TxnDirection? direction,
@@ -3265,7 +3265,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
     bool? isHidden,
     int? createdAt,
     int? updatedAt,
-  }) => Transaction(
+  }) => Txn(
     id: id ?? this.id,
     accountId: accountId ?? this.accountId,
     direction: direction ?? this.direction,
@@ -3286,8 +3286,8 @@ class Transaction extends DataClass implements Insertable<Transaction> {
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
   );
-  Transaction copyWithCompanion(TransactionsCompanion data) {
-    return Transaction(
+  Txn copyWithCompanion(TransactionsCompanion data) {
+    return Txn(
       id: data.id.present ? data.id.value : this.id,
       accountId: data.accountId.present ? data.accountId.value : this.accountId,
       direction: data.direction.present ? data.direction.value : this.direction,
@@ -3326,7 +3326,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
 
   @override
   String toString() {
-    return (StringBuffer('Transaction(')
+    return (StringBuffer('Txn(')
           ..write('id: $id, ')
           ..write('accountId: $accountId, ')
           ..write('direction: $direction, ')
@@ -3371,7 +3371,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is Transaction &&
+      (other is Txn &&
           other.id == this.id &&
           other.accountId == this.accountId &&
           other.direction == this.direction &&
@@ -3391,7 +3391,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
           other.updatedAt == this.updatedAt);
 }
 
-class TransactionsCompanion extends UpdateCompanion<Transaction> {
+class TransactionsCompanion extends UpdateCompanion<Txn> {
   final Value<int> id;
   final Value<int> accountId;
   final Value<TxnDirection> direction;
@@ -3453,7 +3453,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
        kind = Value(kind),
        createdAt = Value(createdAt),
        updatedAt = Value(updatedAt);
-  static Insertable<Transaction> custom({
+  static Insertable<Txn> custom({
     Expression<int>? id,
     Expression<int>? accountId,
     Expression<String>? direction,
@@ -7237,7 +7237,7 @@ final class $$AccountsTableReferences
     extends BaseReferences<_$PhoebeDatabase, $AccountsTable, Account> {
   $$AccountsTableReferences(super.$_db, super.$_table, super.$_typedResult);
 
-  static MultiTypedResultKey<$TransactionsTable, List<Transaction>>
+  static MultiTypedResultKey<$TransactionsTable, List<Txn>>
   _transactionsRefsTable(_$PhoebeDatabase db) => MultiTypedResultKey.fromTable(
     db.transactions,
     aliasName: 'accounts__id__transactions__account_id',
@@ -7587,7 +7587,7 @@ class $$AccountsTableTableManager
                     await $_getPrefetchedDataByColumns<
                       Account,
                       $AccountsTable,
-                      Transaction,
+                      Txn,
                       $TransactionsTable
                     >(
                       currentTable: table,
@@ -8122,7 +8122,7 @@ final class $$CategoriesTableReferences
     );
   }
 
-  static MultiTypedResultKey<$TransactionsTable, List<Transaction>>
+  static MultiTypedResultKey<$TransactionsTable, List<Txn>>
   _transactionsRefsTable(_$PhoebeDatabase db) => MultiTypedResultKey.fromTable(
     db.transactions,
     aliasName: 'categories__id__transactions__category_id',
@@ -8711,7 +8711,7 @@ class $$CategoriesTableTableManager
                         await $_getPrefetchedDataByColumns<
                           Category,
                           $CategoriesTable,
-                          Transaction,
+                          Txn,
                           $TransactionsTable
                         >(
                           currentTable: table,
@@ -8810,7 +8810,7 @@ final class $$MerchantsTableReferences
     );
   }
 
-  static MultiTypedResultKey<$TransactionsTable, List<Transaction>>
+  static MultiTypedResultKey<$TransactionsTable, List<Txn>>
   _transactionsRefsTable(_$PhoebeDatabase db) => MultiTypedResultKey.fromTable(
     db.transactions,
     aliasName: 'merchants__id__transactions__merchant_id',
@@ -9125,7 +9125,7 @@ class $$MerchantsTableTableManager
                         await $_getPrefetchedDataByColumns<
                           Merchant,
                           $MerchantsTable,
-                          Transaction,
+                          Txn,
                           $TransactionsTable
                         >(
                           currentTable: table,
@@ -9582,7 +9582,7 @@ typedef $$TransactionsTableUpdateCompanionBuilder =
     });
 
 final class $$TransactionsTableReferences
-    extends BaseReferences<_$PhoebeDatabase, $TransactionsTable, Transaction> {
+    extends BaseReferences<_$PhoebeDatabase, $TransactionsTable, Txn> {
   $$TransactionsTableReferences(super.$_db, super.$_table, super.$_typedResult);
 
   static $AccountsTable _accountIdTable(_$PhoebeDatabase db) =>
@@ -10284,14 +10284,14 @@ class $$TransactionsTableTableManager
         RootTableManager<
           _$PhoebeDatabase,
           $TransactionsTable,
-          Transaction,
+          Txn,
           $$TransactionsTableFilterComposer,
           $$TransactionsTableOrderingComposer,
           $$TransactionsTableAnnotationComposer,
           $$TransactionsTableCreateCompanionBuilder,
           $$TransactionsTableUpdateCompanionBuilder,
-          (Transaction, $$TransactionsTableReferences),
-          Transaction,
+          (Txn, $$TransactionsTableReferences),
+          Txn,
           PrefetchHooks Function({
             bool accountId,
             bool merchantId,
@@ -10391,7 +10391,7 @@ class $$TransactionsTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable<$TransactionsTable, Transaction>(table),
+                  e.readTable<$TransactionsTable, Txn>(table),
                   $$TransactionsTableReferences(db, table, e),
                 ),
               )
@@ -10468,7 +10468,7 @@ class $$TransactionsTableTableManager
                     return [
                       if (transactionSourcesRefs)
                         await $_getPrefetchedDataByColumns<
-                          Transaction,
+                          Txn,
                           $TransactionsTable,
                           TransactionSource,
                           $TransactionSourcesTable
@@ -10488,7 +10488,7 @@ class $$TransactionsTableTableManager
                         ),
                       if (groupOverridesRefs)
                         await $_getPrefetchedDataByColumns<
-                          Transaction,
+                          Txn,
                           $TransactionsTable,
                           GroupOverride,
                           $GroupOverridesTable
@@ -10508,7 +10508,7 @@ class $$TransactionsTableTableManager
                         ),
                       if (fundEntriesRefs)
                         await $_getPrefetchedDataByColumns<
-                          Transaction,
+                          Txn,
                           $TransactionsTable,
                           FundEntry,
                           $FundEntriesTable
@@ -10538,14 +10538,14 @@ typedef $$TransactionsTableProcessedTableManager =
     ProcessedTableManager<
       _$PhoebeDatabase,
       $TransactionsTable,
-      Transaction,
+      Txn,
       $$TransactionsTableFilterComposer,
       $$TransactionsTableOrderingComposer,
       $$TransactionsTableAnnotationComposer,
       $$TransactionsTableCreateCompanionBuilder,
       $$TransactionsTableUpdateCompanionBuilder,
-      (Transaction, $$TransactionsTableReferences),
-      Transaction,
+      (Txn, $$TransactionsTableReferences),
+      Txn,
       PrefetchHooks Function({
         bool accountId,
         bool merchantId,

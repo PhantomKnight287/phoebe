@@ -1,0 +1,210 @@
+import 'package:drift/drift.dart' hide isNull, isNotNull;
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:phoebe/data/db/database.dart';
+import 'package:phoebe/data/repositories/accounts_repository.dart';
+import 'package:phoebe/data/repositories/categories_repository.dart';
+import 'package:phoebe/data/repositories/transactions_repository.dart';
+import 'package:phoebe/domain/enums.dart';
+
+const int day = 86400000;
+// 2026-12-01 00:00 UTC, a fixed "month start" for the tests.
+final int monthStart = DateTime.utc(2026, 12, 1).millisecondsSinceEpoch;
+final int monthEnd = DateTime.utc(2027, 1, 1).millisecondsSinceEpoch;
+
+void main() {
+  late PhoebeDatabase db;
+  late AccountsRepository accounts;
+  late TransactionsRepository txns;
+  late CategoriesRepository cats;
+
+  setUp(() {
+    db = PhoebeDatabase(NativeDatabase.memory());
+    accounts = AccountsRepository(db);
+    txns = TransactionsRepository(db, now: () => 1000);
+    cats = CategoriesRepository(db);
+  });
+  tearDown(() => db.close());
+
+  Future<int> bank(String name, {int opening = 0}) => accounts.add(
+        AccountsCompanion.insert(
+          name: name,
+          type: AccountType.bank,
+          openingBalancePaise: Value<int>(opening),
+        ),
+      );
+
+  Future<AccountSummary> summaryOf(int id) async {
+    final List<AccountSummary> all =
+        await accounts.watchSummaries(monthStart: monthStart, monthEnd: monthEnd).first;
+    return all.firstWhere((AccountSummary s) => s.account.id == id);
+  }
+
+  group('seed', () {
+    test('plan §4 categories exist with spend flags', () async {
+      final List<Category> all = await cats.all();
+      expect(all.length, 21);
+      Category named(String n) => all.firstWhere((Category c) => c.name == n);
+      expect(named('Food & Dining').countsAsSpend, isTrue);
+      for (final String n in <String>['Investments', 'Transfers', 'Income']) {
+        expect(named(n).countsAsSpend, isFalse, reason: n);
+      }
+    });
+
+    test('seeding twice does not duplicate', () async {
+      await db.seedCategoriesIfEmpty();
+      expect((await cats.all()).length, 21);
+    });
+  });
+
+  group('balances', () {
+    test('bank: opening + credits - debits', () async {
+      final int id = await bank('HDFC', opening: 100000);
+      await txns.add(NewTransaction(
+          accountId: id, direction: TxnDirection.debit, amountPaise: 25000,
+          occurredAt: monthStart + day, kind: TxnKind.expense));
+      await txns.add(NewTransaction(
+          accountId: id, direction: TxnDirection.credit, amountPaise: 500000,
+          occurredAt: monthStart + 2 * day, kind: TxnKind.income));
+      final AccountSummary s = await summaryOf(id);
+      expect(s.balancePaise, 100000 - 25000 + 500000);
+      expect(s.spentThisMonthPaise, 25000);
+    });
+
+    test('credit card: outstanding grows with spend, shrinks with payment', () async {
+      final int id = await accounts.add(AccountsCompanion.insert(
+          name: 'Card', type: AccountType.creditCard,
+          creditLimitPaise: const Value<int?>(10000000)));
+      await txns.add(NewTransaction(
+          accountId: id, direction: TxnDirection.debit, amountPaise: 300000,
+          occurredAt: monthStart, kind: TxnKind.expense));
+      await txns.add(NewTransaction(
+          accountId: id, direction: TxnDirection.credit, amountPaise: 100000,
+          occurredAt: monthStart + day, kind: TxnKind.transfer));
+      final AccountSummary s = await summaryOf(id);
+      expect(s.isCard, isTrue);
+      expect(s.balancePaise, 200000);
+    });
+
+    test('spend ignores transfers, income, other months, hidden, and non-spend categories', () async {
+      final int id = await bank('A');
+      final List<Category> all = await cats.all();
+      final Category invest = all.firstWhere((Category c) => c.name == 'Investments');
+      await txns.add(NewTransaction(accountId: id, direction: TxnDirection.debit,
+          amountPaise: 1000, occurredAt: monthStart, kind: TxnKind.expense));
+      await txns.add(NewTransaction(accountId: id, direction: TxnDirection.debit,
+          amountPaise: 2000, occurredAt: monthStart, kind: TxnKind.transfer));
+      await txns.add(NewTransaction(accountId: id, direction: TxnDirection.debit,
+          amountPaise: 4000, occurredAt: monthStart - day, kind: TxnKind.expense));
+      await txns.add(NewTransaction(accountId: id, direction: TxnDirection.debit,
+          amountPaise: 8000, occurredAt: monthStart, kind: TxnKind.expense,
+          categoryId: invest.id));
+      final int hidden = await txns.add(NewTransaction(accountId: id,
+          direction: TxnDirection.debit, amountPaise: 16000,
+          occurredAt: monthStart, kind: TxnKind.expense));
+      await (db.update(db.transactions)..where((t) => t.id.equals(hidden)))
+          .write(const TransactionsCompanion(isHidden: Value<bool>(true)));
+      expect((await summaryOf(id)).spentThisMonthPaise, 1000);
+    });
+
+    test('archived accounts are not listed', () async {
+      final int id = await bank('Old');
+      await accounts.archive(id);
+      expect(await accounts.watchActive().first, isEmpty);
+    });
+  });
+
+  group('transactions', () {
+    test('rejects non-positive amounts', () async {
+      final int id = await bank('A');
+      expect(
+        () => txns.add(NewTransaction(accountId: id, direction: TxnDirection.debit,
+            amountPaise: 0, occurredAt: 0, kind: TxnKind.expense)),
+        throwsArgumentError,
+      );
+    });
+
+    test('manual entry is user_edited with full confidence', () async {
+      final int id = await bank('A');
+      final int t = await txns.add(NewTransaction(accountId: id,
+          direction: TxnDirection.debit, amountPaise: 500, occurredAt: 5,
+          kind: TxnKind.expense, merchant: 'Chai'));
+      final TxnView v = (await txns.watchOne(t).first)!;
+      expect(v.txn.userEdited, isTrue);
+      expect(v.txn.confidence, 100);
+      expect(v.txn.merchantRaw, 'Chai');
+      expect(v.account.name, 'A');
+    });
+
+    test('list is newest first and filters by window', () async {
+      final int id = await bank('A');
+      for (final int at in <int>[10, 30, 20]) {
+        await txns.add(NewTransaction(accountId: id, direction: TxnDirection.debit,
+            amountPaise: at, occurredAt: at, kind: TxnKind.expense));
+      }
+      final List<TxnView> all = await txns.watch().first;
+      expect(all.map((TxnView v) => v.txn.occurredAt), <int>[30, 20, 10]);
+      final List<TxnView> some = await txns.watch(from: 15, to: 30).first;
+      expect(some.map((TxnView v) => v.txn.occurredAt), <int>[20]);
+    });
+
+    test('transfer makes two legs and a link, neither counted as spend', () async {
+      final int a = await bank('A', opening: 100000);
+      final int b = await bank('B');
+      await txns.addTransfer(fromId: a, toId: b, amountPaise: 40000, occurredAt: monthStart);
+      expect((await summaryOf(a)).balancePaise, 60000);
+      expect((await summaryOf(b)).balancePaise, 40000);
+      expect((await summaryOf(a)).spentThisMonthPaise, 0);
+      expect(await db.select(db.transferLinks).get(), hasLength(1));
+      expect(() => txns.addTransfer(fromId: a, toId: a, amountPaise: 1, occurredAt: 0),
+          throwsArgumentError);
+    });
+
+    test('update marks user_edited and can clear the category', () async {
+      final int id = await bank('A');
+      final Category c = (await cats.all()).first;
+      final int t = await txns.add(NewTransaction(accountId: id,
+          direction: TxnDirection.debit, amountPaise: 500, occurredAt: 5,
+          kind: TxnKind.expense, categoryId: c.id));
+      await txns.updateFields(t, amountPaise: 900, clearCategory: true, note: 'x');
+      final Txn row = (await txns.watchOne(t).first)!.txn;
+      expect(row.amountPaise, 900);
+      expect(row.categoryId, isNull);
+      expect(row.note, 'x');
+    });
+
+    test('delete removes the row and its transfer links', () async {
+      final int a = await bank('A');
+      final int b = await bank('B');
+      final int out = await txns.addTransfer(fromId: a, toId: b, amountPaise: 10, occurredAt: 1);
+      await txns.delete(out);
+      expect(await db.select(db.transferLinks).get(), isEmpty);
+      expect(await txns.watchOne(out).first, isNull);
+    });
+
+    test('spend by category is sorted, with uncategorised as null', () async {
+      final int id = await bank('A');
+      final List<Category> all = await cats.all();
+      final Category food = all.firstWhere((Category c) => c.name == 'Food & Dining');
+      await txns.add(NewTransaction(accountId: id, direction: TxnDirection.debit,
+          amountPaise: 300, occurredAt: monthStart, kind: TxnKind.expense, categoryId: food.id));
+      await txns.add(NewTransaction(accountId: id, direction: TxnDirection.debit,
+          amountPaise: 500, occurredAt: monthStart, kind: TxnKind.expense));
+      final List<CategorySpend> out =
+          await txns.watchSpendByCategory(from: monthStart, to: monthEnd).first;
+      expect(out.map((CategorySpend s) => s.paise), <int>[500, 300]);
+      expect(out.first.categoryId, isNull);
+      expect(out.last.categoryId, food.id);
+    });
+
+    test('daily spend buckets by day', () async {
+      final int id = await bank('A');
+      await txns.add(NewTransaction(accountId: id, direction: TxnDirection.debit,
+          amountPaise: 100, occurredAt: monthStart + 1, kind: TxnKind.expense));
+      await txns.add(NewTransaction(accountId: id, direction: TxnDirection.debit,
+          amountPaise: 50, occurredAt: monthStart + 2 * day + 5, kind: TxnKind.expense));
+      final List<int> d = await txns.dailySpend(from: monthStart, days: 3);
+      expect(d, <int>[100, 0, 50]);
+    });
+  });
+}

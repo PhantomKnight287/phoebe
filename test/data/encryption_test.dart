@@ -67,7 +67,7 @@ void main() {
       final Database plain = sqlite3.open(file.path);
       expect(() => plain.select('SELECT count(*) FROM sqlite_master'),
           throwsA(isA<SqliteException>()));
-      plain.dispose();
+      plain.close();
 
       // Wrong key: also unreadable.
       final String wrong = '0' * 64;
