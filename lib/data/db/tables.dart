@@ -1,0 +1,178 @@
+import 'package:drift/drift.dart';
+
+import '../../domain/enums.dart';
+
+/// All amounts are integer paise; all timestamps UTC epoch millis (plan §4).
+
+class Accounts extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text()();
+  TextColumn get type => textEnum<AccountType>()();
+  TextColumn get institution => text().withDefault(const Constant(''))();
+  TextColumn get last4 => text().nullable()();
+  IntColumn get openingBalancePaise => integer().withDefault(const Constant(0))();
+  IntColumn get creditLimitPaise => integer().nullable()();
+  IntColumn get statementDay => integer().nullable()();
+  IntColumn get dueDay => integer().nullable()();
+  BoolColumn get isArchived => boolean().withDefault(const Constant(false))();
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+}
+
+class RawEvents extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get source => textEnum<RawSource>()();
+  TextColumn get origin => text().withDefault(const Constant(''))();
+  IntColumn get receivedAt => integer()();
+  TextColumn get title => text().withDefault(const Constant(''))();
+  TextColumn get body => text()();
+  TextColumn get contentHash => text().unique()();
+  TextColumn get status =>
+      textEnum<RawStatus>().withDefault(Constant(RawStatus.pending.name))();
+  TextColumn get parserId => text().nullable()();
+  TextColumn get error => text().nullable()();
+  IntColumn get processedAt => integer().nullable()();
+}
+
+class Categories extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text()();
+  TextColumn get icon => text()();
+  TextColumn get colorToken => text()();
+  IntColumn get parentId => integer().nullable().references(Categories, #id)();
+  BoolColumn get countsAsSpend => boolean().withDefault(const Constant(true))();
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+}
+
+class Merchants extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get normalizedKey => text().unique()();
+  TextColumn get displayName => text()();
+  IntColumn get defaultCategoryId =>
+      integer().nullable().references(Categories, #id)();
+}
+
+class MerchantRules extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get matchType => textEnum<RuleMatchType>()();
+  TextColumn get pattern => text()();
+  IntColumn get categoryId => integer().references(Categories, #id)();
+  TextColumn get merchantDisplayName => text().nullable()();
+  IntColumn get priority => integer().withDefault(const Constant(0))();
+  TextColumn get origin => textEnum<RuleOrigin>()();
+  IntColumn get createdAt => integer()();
+}
+
+class Transactions extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get accountId => integer().references(Accounts, #id)();
+  TextColumn get direction => textEnum<TxnDirection>()();
+  IntColumn get amountPaise => integer()();
+  IntColumn get occurredAt => integer()();
+  TextColumn get kind => textEnum<TxnKind>()();
+  TextColumn get merchantRaw => text().withDefault(const Constant(''))();
+  IntColumn get merchantId => integer().nullable().references(Merchants, #id)();
+  IntColumn get categoryId => integer().nullable().references(Categories, #id)();
+  TextColumn get refNo => text().nullable()();
+  TextColumn get counterpartyVpa => text().nullable()();
+  TextColumn get note => text().withDefault(const Constant(''))();
+  IntColumn get confidence => integer().withDefault(const Constant(100))();
+  BoolColumn get userEdited => boolean().withDefault(const Constant(false))();
+  BoolColumn get isHidden => boolean().withDefault(const Constant(false))();
+  IntColumn get createdAt => integer()();
+  IntColumn get updatedAt => integer()();
+}
+
+class TransactionSources extends Table {
+  IntColumn get transactionId => integer().references(Transactions, #id)();
+  IntColumn get rawEventId => integer().references(RawEvents, #id)();
+
+  @override
+  Set<Column> get primaryKey => {transactionId, rawEventId};
+}
+
+class TransferLinks extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get outTxnId => integer().references(Transactions, #id)();
+  IntColumn get inTxnId => integer().nullable().references(Transactions, #id)();
+  TextColumn get type => textEnum<TransferType>()();
+  TextColumn get matchedBy => textEnum<MatchedBy>()();
+  IntColumn get createdAt => integer()();
+}
+
+class Budgets extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get scope => textEnum<BudgetScope>()();
+  IntColumn get scopeId => integer()();
+
+  /// `YYYY-MM`, or null for "every month".
+  TextColumn get month => text().nullable()();
+  IntColumn get amountPaise => integer()();
+}
+
+class Groups extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text()();
+  TextColumn get icon => text()();
+  TextColumn get colorToken => text()();
+  TextColumn get kind => textEnum<GroupKind>()();
+  IntColumn get startsAt => integer().nullable()();
+  IntColumn get endsAt => integer().nullable()();
+  BoolColumn get autoTagActive => boolean().withDefault(const Constant(false))();
+  BoolColumn get isArchived => boolean().withDefault(const Constant(false))();
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+}
+
+class GroupCategories extends Table {
+  IntColumn get groupId => integer().references(Groups, #id)();
+  IntColumn get categoryId => integer().references(Categories, #id)();
+
+  @override
+  Set<Column> get primaryKey => {groupId, categoryId};
+}
+
+class GroupOverrides extends Table {
+  IntColumn get groupId => integer().references(Groups, #id)();
+  IntColumn get transactionId => integer().references(Transactions, #id)();
+  TextColumn get mode => textEnum<GroupOverrideMode>()();
+
+  @override
+  Set<Column> get primaryKey => {groupId, transactionId};
+}
+
+class Funds extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text()();
+  TextColumn get icon => text()();
+  TextColumn get colorToken => text()();
+  IntColumn get targetPaise => integer().nullable()();
+  IntColumn get targetDate => integer().nullable()();
+  IntColumn get linkedGroupId => integer().nullable().references(Groups, #id)();
+  TextColumn get spendMode =>
+      textEnum<SpendMode>().withDefault(Constant(SpendMode.ask.name))();
+  BoolColumn get isArchived => boolean().withDefault(const Constant(false))();
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+}
+
+class FundEntries extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get fundId => integer().references(Funds, #id)();
+  TextColumn get type => textEnum<FundEntryType>()();
+
+  /// Always positive; the [type] says which way it moves.
+  IntColumn get amountPaise => integer()();
+  IntColumn get occurredAt => integer()();
+  IntColumn get transactionId =>
+      integer().nullable().references(Transactions, #id)();
+  IntColumn get counterpartFundId =>
+      integer().nullable().references(Funds, #id)();
+  TextColumn get note => text().withDefault(const Constant(''))();
+  IntColumn get createdAt => integer()();
+}
+
+class SyncState extends Table {
+  TextColumn get key => text()();
+  TextColumn get value => text()();
+
+  @override
+  Set<Column> get primaryKey => {key};
+}

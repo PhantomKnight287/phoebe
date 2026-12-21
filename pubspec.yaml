@@ -7,16 +7,25 @@ environment:
   sdk: ^3.14.3
 
 dependencies:
+  drift: ^2.36.0
   flutter:
     sdk: flutter
+  flutter_riverpod: ^3.5.0
+  flutter_secure_storage: ^11.2.0
   intl: ^0.20.3
+  local_auth: ^3.0.4
   lucide_icons_flutter: ^4.0.5
   material_ui: ^1.1.0
+  riverpod_annotation: ^4.0.8
+  sqlite3: ^3.9.3
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  build_runner: ^2.17.2
+  riverpod_generator: ^4.0.10
+  drift_dev: ^2.36.0
 
 flutter:
   uses-material-design: true
@@ -33,3 +42,10 @@ flutter:
           weight: 600
         - asset: assets/fonts/Geist-Bold.ttf
           weight: 700
+
+# Encrypted SQLite: the SQLCipher build of package:sqlite3 (replaces the
+# end-of-life sqlcipher_flutter_libs). PRAGMA key works as usual.
+hooks:
+  user_defines:
+    sqlite3:
+      source: sqlcipher
