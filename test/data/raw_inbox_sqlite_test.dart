@@ -37,4 +37,15 @@ void main() {
     await inbox.delete(<int>[for (final InboxRow r in rows) r.id]);
     expect(await inbox.read(), isEmpty);
   });
+
+  test('clearAll empties the queue', () async {
+    final String path = '${tmp.path}/raw_inbox.db';
+    final Database k = sqlite3.open(path);
+    k.execute(SqliteRawInbox.schema);
+    k.execute("INSERT INTO raw_inbox (source, origin, received_at, title, body) VALUES ('sms','AB-ONE',1,'','x')");
+    k.close();
+    final SqliteRawInbox inbox = SqliteRawInbox(path);
+    await inbox.clearAll();
+    expect(await inbox.read(), isEmpty);
+  });
 }

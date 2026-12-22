@@ -74,6 +74,11 @@ CREATE TABLE IF NOT EXISTS raw_inbox (
     _withDb((Database db) => _deleteIn(db, ids));
   }
 
+  @override
+  Future<void> clearAll() async {
+    _withDb((Database db) => db.execute('DELETE FROM raw_inbox'));
+  }
+
   void _deleteIn(Database db, List<int> ids) {
     db.execute(
       'DELETE FROM raw_inbox WHERE id IN (${List<String>.filled(ids.length, '?').join(',')})',

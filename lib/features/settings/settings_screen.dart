@@ -9,6 +9,7 @@ import '../../ui/icons.dart';
 import '../../ui/theme/tokens.dart';
 import '../../ui/theme/typography.dart';
 import '../../ui/widgets/raised.dart';
+import '../../data/db/erase.dart';
 import '../../data/inbox/axio_import.dart';
 import '../categories/categories_screen.dart';
 import '../debug_inbox/debug_inbox_screen.dart';
@@ -99,6 +100,10 @@ class SettingsScreen extends ConsumerWidget {
             const _SmsCaptureCard(),
             const SizedBox(height: 10),
             const _AxioImportCard(),
+            const SizedBox(height: 24),
+            Text('Data', style: PhoebeText.label(t).copyWith(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 8),
+            const _EraseCard(),
             const SizedBox(height: 24),
             Text('Developer', style: PhoebeText.label(t).copyWith(fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
@@ -275,5 +280,66 @@ class _AxioImportCardState extends ConsumerState<_AxioImportCard> {
         caption: _status ??
             'The CSV from Axio\'s expense report. Payments Phoebe already has are matched, not doubled.',
         onTap: _import,
+      );
+}
+
+/// "Erase all data": confirm, then fingerprint or screen lock, then wipe.
+class _EraseCard extends ConsumerStatefulWidget {
+  const _EraseCard();
+
+  @override
+  ConsumerState<_EraseCard> createState() => _EraseCardState();
+}
+
+class _EraseCardState extends ConsumerState<_EraseCard> {
+  String? _status;
+  bool _busy = false;
+
+  Future<void> _erase() async {
+    if (_busy) return;
+    Haptics.heavy();
+    final bool? yes = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        title: const Text('Erase everything?'),
+        content: const Text(
+          'Deletes every transaction, account, category you made, note, import and captured message '
+          'from Phoebe. The SMS on your phone are not touched, and you can import them again. '
+          'This cannot be undone.',
+        ),
+        actions: <Widget>[
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Erase')),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+    final bool ok = await ref.read(authenticatorProvider).authenticate('Confirm erasing all Phoebe data');
+    if (!mounted) return;
+    if (!ok) {
+      Haptics.heavy();
+      setState(() => _status = 'Not erased: authentication failed.');
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await eraseAllData(ref.read(databaseProvider), ref.read(rawInboxProvider));
+      ref.invalidate(lastRunProvider);
+      ref.invalidate(smsPermissionProvider);
+      await Haptics.success();
+      if (mounted) setState(() => _status = 'Everything was erased.');
+    } catch (e) {
+      Haptics.heavy();
+      if (mounted) setState(() => _status = 'Erase failed: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => _NavRow(
+        label: 'Erase all data',
+        caption: _status ?? (_busy ? 'Erasing…' : 'Start fresh. Needs your fingerprint or screen lock.'),
+        onTap: _erase,
       );
 }

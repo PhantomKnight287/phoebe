@@ -23,6 +23,9 @@ class InboxRow {
 abstract class RawInboxSource {
   Future<List<InboxRow>> read({int limit = 200});
   Future<void> delete(List<int> ids);
+
+  /// Drops every waiting row (used by "Erase all data").
+  Future<void> clearAll();
 }
 
 /// No native side (tests, desktop): nothing is ever captured.
@@ -32,4 +35,6 @@ class EmptyRawInbox implements RawInboxSource {
   Future<List<InboxRow>> read({int limit = 200}) async => const <InboxRow>[];
   @override
   Future<void> delete(List<int> ids) async {}
+  @override
+  Future<void> clearAll() async {}
 }

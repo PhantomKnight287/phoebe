@@ -242,6 +242,10 @@ domain logic can be built against hand-written `ParsedTxn` objects).
   and the card account is deleted (`AccountsRepository.makeDebitCardOf`).
   `CreditCardCard` no longer overflows with long names (name truncates,
   amount scales down above 150 px); goldens `credit_card_long_name_*`.
+- 2026-12-22: **Erase all data** (Settings > Data): confirm dialog, then
+  `local_auth`; `eraseAllData` empties every table (children first), reseeds
+  categories, VACUUMs, clears `raw_inbox.db`. Keeps the DB key and schema;
+  the SMS cursor goes, so history import starts over.
 - 2026-12-22: **Notes** on any transaction (incl. transfers) from the detail
   sheet (`TransactionsRepository.setNote`, does not set user_edited); one
   shared `showNoteEditor`. **Custom categories**: Settings > Organise >

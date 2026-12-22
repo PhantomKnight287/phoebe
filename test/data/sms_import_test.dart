@@ -16,6 +16,8 @@ class MemInbox implements RawInboxSource {
   Future<List<InboxRow>> read({int limit = 200}) async => rows.take(limit).toList();
   @override
   Future<void> delete(List<int> ids) async => rows.removeWhere((InboxRow r) => ids.contains(r.id));
+  @override
+  Future<void> clearAll() async => rows.clear();
 }
 
 /// Stands in for Kotlin: "imports" queued messages with ids above the cursor.
