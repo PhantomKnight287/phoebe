@@ -8,6 +8,7 @@ import 'package:phoebe/data/db/database.dart';
 import 'package:phoebe/domain/enums.dart';
 import 'package:phoebe/features/debug_inbox/debug_inbox_screen.dart';
 import 'package:phoebe/features/settings/settings_screen.dart';
+import 'package:phoebe/platform/file_picker.dart';
 import 'package:phoebe/platform/sms_bridge.dart';
 import 'package:phoebe/providers.dart';
 import 'package:phoebe/ui/theme/theme.dart';
@@ -120,13 +121,17 @@ void main() {
   });
 
   group('settings', () {
-    Future<FakeSms> pumpSettings(WidgetTester tester) async {
+    Future<FakeSms> pumpSettings(WidgetTester tester, {TextFilePicker? picker}) async {
       final FakeSms sms = FakeSms();
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(ProviderScope(
-        overrides: [databaseProvider.overrideWithValue(db), smsBridgeProvider.overrideWithValue(sms)],
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          smsBridgeProvider.overrideWithValue(sms),
+          if (picker != null) textFilePickerProvider.overrideWithValue(picker),
+        ],
         child: MaterialApp(theme: buildPhoebeTheme(), home: const SettingsScreen()),
       ));
       await settle(tester);
@@ -144,6 +149,27 @@ void main() {
       await settle(tester);
       expect(sms.imports, 1);
       expect(find.text('Queued 3 messages.'), findsOneWidget);
+      await teardown(tester);
+    });
+
+    testWidgets('an Axio export can be imported from Settings', (WidgetTester tester) async {
+      const String csv = '"DATE","TIME","PLACE","AMOUNT","DR/CR","ACCOUNT","EXPENSE","INCOME","CATEGORY","TAGS","NOTE"\r\n'
+          '"2026-12-21","08:18 PM","CITY BUS","20","DR","HDFC  1270","Yes","\'-","TRAVEL","",""\r\n';
+      await pumpSettings(tester, picker: FakePicker(csv));
+      await tester.scrollUntilVisible(find.text('Import Axio export'), 200);
+      await tester.tap(find.text('Import Axio export'));
+      await settle(tester);
+      await settle(tester);
+      expect(find.text('Read 1 rows: 1 new, 0 matched what Phoebe already had.'), findsOneWidget);
+      await teardown(tester);
+    });
+
+    testWidgets('a file that is not an Axio export says so', (WidgetTester tester) async {
+      await pumpSettings(tester, picker: FakePicker('a,b\r\n1,2'));
+      await tester.scrollUntilVisible(find.text('Import Axio export'), 200);
+      await tester.tap(find.text('Import Axio export'));
+      await settle(tester);
+      expect(find.textContaining('not an Axio expense report'), findsOneWidget);
       await teardown(tester);
     });
 
@@ -173,4 +199,11 @@ class FakeSms implements SmsBridge {
     imports++;
     return const SmsImportResult(imported: 3, maxId: 9);
   }
+}
+
+class FakePicker implements TextFilePicker {
+  FakePicker(this.text);
+  final String? text;
+  @override
+  Future<String?> pickText() async => text;
 }

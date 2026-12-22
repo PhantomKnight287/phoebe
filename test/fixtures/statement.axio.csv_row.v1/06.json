@@ -1,0 +1,15 @@
+{
+  "source": "statement",
+  "origin": "axio",
+  "receivedAt": "2026-11-17T12:52:00+05:30",
+  "expect": {
+    "direction": "credit",
+    "amountPaise": 1339900,
+    "instrument": "creditCard",
+    "kind": "transfer",
+    "category": "Transfers",
+    "looksLikeCardBillPayment": true,
+    "note": "BillPay/Credit Card payment",
+    "occurredAt": "2026-11-17T12:52:00+05:30"
+  }
+}

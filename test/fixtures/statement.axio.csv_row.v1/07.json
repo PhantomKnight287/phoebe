@@ -1,0 +1,13 @@
+{
+  "source": "statement",
+  "origin": "axio",
+  "receivedAt": "2024-09-09T07:10:00+05:30",
+  "expect": {
+    "direction": "credit",
+    "amountPaise": 299101,
+    "accountLast4": null,
+    "kind": "refund",
+    "looksLikeRefund": true,
+    "occurredAt": "2024-09-09T07:10:00+05:30"
+  }
+}

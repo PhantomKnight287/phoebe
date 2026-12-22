@@ -11,6 +11,30 @@ import '../repositories/raw_events_repository.dart';
 import '../repositories/transactions_repository.dart';
 import 'raw_inbox_source.dart';
 
+/// What an import did, for the user.
+class ImportResult {
+  const ImportResult({
+    required this.added,
+    required this.alreadyImported,
+    required this.newTransactions,
+    required this.merged,
+    required this.unresolved,
+  });
+
+  /// Rows stored for the first time.
+  final int added;
+
+  /// Rows seen in an earlier import (same content), skipped.
+  final int alreadyImported;
+  final int newTransactions;
+
+  /// Rows that matched a transaction already in the app.
+  final int merged;
+
+  /// Rows that could not be placed (left in the debug inbox).
+  final int unresolved;
+}
+
 /// The plan §6 pipeline as far as M2 goes: drain, parse, resolve the
 /// account, store. Dedup, categories and transfers arrive in M4 and M5.
 ///
@@ -72,6 +96,54 @@ class InboxProcessor {
         await _raw.resetOne(rawEventId);
         await processPending();
       });
+
+  /// Stores imported messages (e.g. Axio export rows) as raw events and
+  /// processes them like captured ones, so they dedupe against SMS.
+  Future<ImportResult> importMessages(List<RawMessage> messages) async {
+    ImportResult? result;
+    final bool ran = await _locked(() async {
+      final int before = await _txnCount();
+      final List<int> fresh = <int>[];
+      int old = 0;
+      await _db.transaction(() async {
+        for (final RawMessage m in messages) {
+          final (int id, bool isNew) = await _raw.insertIfNew(m);
+          if (isNew) {
+            fresh.add(id);
+          } else {
+            old++;
+          }
+        }
+      });
+      await processPending();
+      final int created = await _txnCount() - before;
+      final List<RawEvent> done = fresh.isEmpty
+          ? const <RawEvent>[]
+          : await (_db.select(_db.rawEvents)..where((RawEvents r) => r.id.isIn(fresh))).get();
+      final int parsed = done.where((RawEvent e) => e.status == RawStatus.parsed).length;
+      result = ImportResult(
+        added: fresh.length,
+        alreadyImported: old,
+        newTransactions: created,
+        merged: parsed - created,
+        unresolved: done.where((RawEvent e) => e.status != RawStatus.parsed).length,
+      );
+    });
+    if (!ran) throw StateError('Processing is already running; try again in a moment');
+    return result!;
+  }
+
+  Future<int> _txnCount() async {
+    final Expression<int> n = _db.transactions.id.count();
+    return (await (_db.selectOnly(_db.transactions)..addColumns(<Expression<Object>>[n])).getSingle()).read(n) ?? 0;
+  }
+
+  Future<int?> _categoryId(String? name) async {
+    if (name == null) return null;
+    final Category? c = await (_db.select(_db.categories)..where((Categories c) => c.name.equals(name)))
+        .getSingleOrNull();
+    return c?.id;
+  }
 
   /// Moves inbox rows into `raw_events`; returns how many were new. Rows are
   /// deleted from the inbox only after they are committed here.
@@ -135,7 +207,7 @@ class InboxProcessor {
         if (existing != null) {
           await _attach(existing, txn, e.id);
         } else {
-          await _txns.addParsed(account, txn, rawEventId: e.id);
+          await _txns.addParsed(account, txn, rawEventId: e.id, categoryId: await _categoryId(txn.category));
         }
         await _raw.mark(e.id, RawStatus.parsed, parserId: parserId, at: at);
     }
@@ -154,36 +226,42 @@ class InboxProcessor {
     if (candidates.isEmpty) return null;
     candidates.sort((Txn a, Txn b) =>
         (a.occurredAt - t.occurredAt).abs().compareTo((b.occurredAt - t.occurredAt).abs()));
+    final bool importRow = parserId.startsWith('statement.');
     final Sighting incoming = Sighting(
       occurredAt: t.occurredAt,
       refNo: t.refNo,
       parserIds: <String>{parserId},
       cardBill: t.looksLikeCardBillPayment,
+      isImportRow: importRow,
     );
     for (final Txn c in candidates) {
-      final Set<String> parsers = await _sourceParsers(c.id);
-      if (parsers.isEmpty) continue; // manual entries are never merged
+      final List<String> sources = await _sourceParsers(c.id);
+      if (sources.isEmpty) continue; // manual entries are never merged
+      final int imported = sources.where((String p) => p.startsWith('statement.')).length;
       final Sighting known = Sighting(
         occurredAt: c.occurredAt,
         refNo: c.refNo,
-        parserIds: parsers,
+        parserIds: sources.toSet(),
         cardBill: c.kind == TxnKind.transfer && c.direction == TxnDirection.credit,
+        capturedSources: sources.length - imported,
+        importedRows: imported,
       );
       if (sameTransaction(known, incoming)) return c;
     }
     return null;
   }
 
-  Future<Set<String>> _sourceParsers(int txnId) async {
+  /// Parser ids of every source of a transaction (one per raw event).
+  Future<List<String>> _sourceParsers(int txnId) async {
     final List<TypedResult> rows = await (_db.select(_db.transactionSources).join(<Join>[
       innerJoin(_db.rawEvents, _db.rawEvents.id.equalsExp(_db.transactionSources.rawEventId)),
     ])
           ..where(_db.transactionSources.transactionId.equals(txnId)))
         .get();
-    return <String>{
+    return <String>[
       for (final TypedResult r in rows)
         if (r.readTable(_db.rawEvents).parserId != null) r.readTable(_db.rawEvents).parserId!,
-    };
+    ];
   }
 
   /// Links the raw event to [existing] and fills fields it lacks. Never
@@ -194,6 +272,7 @@ class InboxProcessor {
         );
     if (existing.userEdited) return;
     final String? merchant = t.merchantRaw;
+    final int? category = existing.categoryId == null ? await _categoryId(t.category) : null;
     await (_db.update(_db.transactions)..where((Transactions x) => x.id.equals(existing.id))).write(
       TransactionsCompanion(
         merchantRaw: existing.merchantRaw.isEmpty && merchant != null
@@ -203,6 +282,11 @@ class InboxProcessor {
         counterpartyVpa: existing.counterpartyVpa == null && t.vpa != null
             ? Value<String?>(t.vpa)
             : const Value<String?>.absent(),
+        categoryId: category != null ? Value<int?>(category) : const Value<int?>.absent(),
+        // A source that knows the kind (the user's own past classification)
+        // corrects the direction-based guess.
+        kind: t.kind != null ? Value<TxnKind>(t.kind!) : const Value<TxnKind>.absent(),
+        note: existing.note.isEmpty && t.note != null ? Value<String>(t.note!) : const Value<String>.absent(),
         updatedAt: Value<int>(_now()),
       ),
     );
@@ -251,7 +335,7 @@ class InboxProcessor {
       InstrumentHint.wallet => AccountType.wallet,
       _ => AccountType.creditCard,
     };
-    final String inst = institutionFor(parserId);
+    final String inst = t.institution ?? institutionFor(parserId);
     final String kind = switch (type) {
       AccountType.bank => 'A/c',
       AccountType.wallet => 'Wallet',

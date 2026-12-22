@@ -1,0 +1,17 @@
+{
+  "source": "statement",
+  "origin": "axio",
+  "receivedAt": "2026-12-21T20:18:00+05:30",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 2000,
+    "accountLast4": "1270",
+    "instrument": "bank",
+    "merchantRaw": "PUNE MAHANAGAR PARIVAHAN",
+    "kind": "expense",
+    "category": "Transport",
+    "institution": "HDFC Bank",
+    "note": null,
+    "occurredAt": "2026-12-21T20:18:00+05:30"
+  }
+}

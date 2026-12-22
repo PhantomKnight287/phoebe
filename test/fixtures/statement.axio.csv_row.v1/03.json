@@ -1,0 +1,14 @@
+{
+  "source": "statement",
+  "origin": "axio",
+  "receivedAt": "2026-12-19T10:21:00+05:30",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 129145,
+    "accountLast4": "2809",
+    "instrument": "creditCard",
+    "kind": "expense",
+    "category": null,
+    "occurredAt": "2026-12-19T10:21:00+05:30"
+  }
+}

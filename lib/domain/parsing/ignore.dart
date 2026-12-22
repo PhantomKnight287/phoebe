@@ -1,3 +1,4 @@
+import '../enums.dart';
 import 'extract.dart';
 import 'raw_message.dart';
 
@@ -58,7 +59,9 @@ final List<IgnoreRule> defaultIgnoreRules = <IgnoreRule>[
 ];
 
 /// The id of the first rule that ignores [m], or null.
+/// The rules read alert text, so imported statement rows skip them.
 String? ignoreReason(RawMessage m, [List<IgnoreRule>? rules]) {
+  if (m.source == RawSource.statement) return null;
   final String text = '${m.title}\n${m.body}';
   for (final IgnoreRule r in rules ?? defaultIgnoreRules) {
     if (r.matches(text, m)) return r.id;

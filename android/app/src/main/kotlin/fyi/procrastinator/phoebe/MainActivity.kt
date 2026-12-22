@@ -23,6 +23,31 @@ class MainActivity : FlutterFragmentActivity() {
 
     private val smsPermissions = arrayOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS)
 
+    private var pendingFile: MethodChannel.Result? = null
+
+    // Android's document picker; no storage permission or plugin needed.
+    private val fileLauncher =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            val result = pendingFile ?: return@registerForActivityResult
+            pendingFile = null
+            if (uri == null) {
+                result.success(null)
+                return@registerForActivityResult
+            }
+            Thread {
+                try {
+                    val text = contentResolver.openInputStream(uri)?.use { input ->
+                        val bytes = input.readBytes()
+                        if (bytes.size > 20 * 1024 * 1024) throw IllegalStateException("File is larger than 20 MB")
+                        String(bytes, Charsets.UTF_8)
+                    }
+                    main.post { result.success(text) }
+                } catch (e: Exception) {
+                    main.post { result.error("read", e.message, null) }
+                }
+            }.start()
+        }
+
     private val permissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
             pendingPermission?.success(hasSmsPermission())
@@ -41,6 +66,16 @@ class MainActivity : FlutterFragmentActivity() {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "filesDir" -> result.success(filesDir.absolutePath)
+                    "pickTextFile" -> {
+                        if (pendingFile != null) {
+                            result.error("busy", "A file picker is already open", null)
+                        } else {
+                            pendingFile = result
+                            fileLauncher.launch(
+                                arrayOf("text/*", "application/csv", "application/vnd.ms-excel", "application/octet-stream"),
+                            )
+                        }
+                    }
                     "setAllowScreenshots" -> {
                         allowScreenshots = call.arguments as? Boolean ?: false
                         applySecureFlag()

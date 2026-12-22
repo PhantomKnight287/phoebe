@@ -1,0 +1,12 @@
+{
+  "source": "statement",
+  "origin": "axio",
+  "receivedAt": "2023-08-04T16:20:00+05:30",
+  "expect": {
+    "direction": "credit",
+    "amountPaise": 550000,
+    "kind": "transfer",
+    "category": null,
+    "occurredAt": "2023-08-04T16:20:00+05:30"
+  }
+}

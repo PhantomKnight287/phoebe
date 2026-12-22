@@ -1,0 +1,12 @@
+{
+  "source": "statement",
+  "origin": "axio",
+  "receivedAt": "2025-06-15T01:31:00+05:30",
+  "expect": {
+    "direction": "credit",
+    "amountPaise": 2000000,
+    "kind": "income",
+    "category": "Income",
+    "occurredAt": "2025-06-15T01:31:00+05:30"
+  }
+}

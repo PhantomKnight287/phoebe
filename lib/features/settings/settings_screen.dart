@@ -9,6 +9,7 @@ import '../../ui/icons.dart';
 import '../../ui/theme/tokens.dart';
 import '../../ui/theme/typography.dart';
 import '../../ui/widgets/raised.dart';
+import '../../data/inbox/axio_import.dart';
 import '../debug_inbox/debug_inbox_screen.dart';
 import '../debug_kitchen_sink/kitchen_sink_screen.dart';
 
@@ -85,6 +86,8 @@ class SettingsScreen extends ConsumerWidget {
             Text('Capture', style: PhoebeText.label(t).copyWith(fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             const _SmsCaptureCard(),
+            const SizedBox(height: 10),
+            const _AxioImportCard(),
             const SizedBox(height: 24),
             Text('Developer', style: PhoebeText.label(t).copyWith(fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
@@ -206,4 +209,60 @@ class _SmsCaptureCardState extends ConsumerState<_SmsCaptureCard> {
       ],
     );
   }
+}
+
+/// Import an Axio expense report CSV. Rows that match transactions already
+/// captured from SMS are merged, so nothing is counted twice.
+class _AxioImportCard extends ConsumerStatefulWidget {
+  const _AxioImportCard();
+
+  @override
+  ConsumerState<_AxioImportCard> createState() => _AxioImportCardState();
+}
+
+class _AxioImportCardState extends ConsumerState<_AxioImportCard> {
+  bool _busy = false;
+  String? _status;
+
+  Future<void> _import() async {
+    if (_busy) return;
+    final String? text;
+    try {
+      text = await ref.read(textFilePickerProvider).pickText();
+    } catch (e) {
+      setState(() => _status = 'Could not open the file: $e');
+      return;
+    }
+    if (text == null || !mounted) return;
+    setState(() {
+      _busy = true;
+      _status = 'Importing…';
+    });
+    String result;
+    try {
+      final AxioImportSummary s = await importAxioCsv(ref.read(inboxProcessorProvider), text);
+      result = s.describe();
+      await Haptics.success();
+    } on FormatException {
+      result = 'That file is not an Axio expense report.';
+      Haptics.heavy();
+    } catch (e) {
+      result = 'Import failed: $e';
+      Haptics.heavy();
+    }
+    if (mounted) {
+      setState(() {
+        _busy = false;
+        _status = result;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => _NavRow(
+        label: 'Import Axio export',
+        caption: _status ??
+            'The CSV from Axio\'s expense report. Payments Phoebe already has are matched, not doubled.',
+        onTap: _import,
+      );
 }

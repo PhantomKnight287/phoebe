@@ -1,4 +1,5 @@
 import '../parser.dart';
+import 'axio_csv/csv_row.dart';
 import 'axis/account_credited.dart';
 import 'axis/account_debit.dart';
 import 'axis/card_payment_received.dart';
@@ -55,4 +56,5 @@ final List<TxnParser> allParsers = <TxnParser>[
   AxisCreditCardSpent(),
   AxisCardPaymentReceived(),
   AxisAccountDebit(),
+  AxioCsvRow(),
 ];

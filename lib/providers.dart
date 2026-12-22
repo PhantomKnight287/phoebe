@@ -14,6 +14,7 @@ import 'domain/parsing/parsers/all.dart';
 import 'domain/parsing/registry.dart';
 import 'domain/time.dart';
 import 'platform/auth.dart';
+import 'platform/file_picker.dart';
 import 'platform/sms_bridge.dart';
 
 /// Overridden in `main` once the encrypted database is open.
@@ -177,3 +178,7 @@ Future<void> processInboxNow(WidgetRef ref) async {
 
 /// Filter for the debug inbox: which statuses are listed.
 const Set<RawStatus> debugInboxDefault = <RawStatus>{RawStatus.failed, RawStatus.pending, RawStatus.ignored};
+
+final Provider<TextFilePicker> textFilePickerProvider = Provider<TextFilePicker>(
+  (Ref ref) => const MethodChannelTextFilePicker(),
+);

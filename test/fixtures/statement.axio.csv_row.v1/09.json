@@ -1,0 +1,15 @@
+{
+  "source": "statement",
+  "origin": "axio",
+  "receivedAt": "2026-12-13T13:14:00+05:30",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 159800,
+    "accountLast4": "3101",
+    "instrument": "creditCard",
+    "institution": "Axis Bank",
+    "category": "Entertainment",
+    "note": "Movie night",
+    "occurredAt": "2026-12-13T13:14:00+05:30"
+  }
+}

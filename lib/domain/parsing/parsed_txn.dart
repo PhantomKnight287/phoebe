@@ -19,6 +19,10 @@ class ParsedTxn {
     this.looksLikeCardBillPayment = false,
     this.looksLikeRefund = false,
     this.availableBalancePaise,
+    this.kind,
+    this.category,
+    this.note,
+    this.institution,
   });
 
   final TxnDirection direction;
@@ -35,6 +39,17 @@ class ParsedTxn {
   final bool looksLikeRefund;
   final int? availableBalancePaise;
 
+  /// Set only by sources that already know it (an imported export where the
+  /// user classified the row). Null means "decide from the direction".
+  final TxnKind? kind;
+
+  /// A Phoebe category name ("Food & Dining"), when the source knows it.
+  final String? category;
+  final String? note;
+
+  /// Bank name for an account created from this message ("HDFC Bank").
+  final String? institution;
+
   /// The shape fixture files use (`test/fixtures/<parser_id>/NN.json`).
   Map<String, Object?> toJson() => <String, Object?>{
         'direction': direction.name,
@@ -48,5 +63,9 @@ class ParsedTxn {
         'looksLikeCardBillPayment': looksLikeCardBillPayment,
         'looksLikeRefund': looksLikeRefund,
         'availableBalancePaise': availableBalancePaise,
+        'kind': kind?.name,
+        'category': category,
+        'note': note,
+        'institution': institution,
       };
 }

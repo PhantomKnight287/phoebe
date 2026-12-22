@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +9,8 @@ import 'package:phoebe/data/inbox/inbox_processor.dart';
 import 'package:phoebe/data/inbox/raw_inbox_source.dart';
 import 'package:phoebe/data/repositories/raw_events_repository.dart';
 import 'package:phoebe/domain/enums.dart';
+import 'package:phoebe/domain/import/axio.dart';
+import 'package:phoebe/domain/parsing/parsers/axio_csv/csv_row.dart';
 import 'package:phoebe/domain/parsing/extract.dart';
 import 'package:phoebe/domain/parsing/parsed_txn.dart';
 import 'package:phoebe/domain/parsing/parser.dart';
@@ -376,6 +380,85 @@ void main() {
       await proc.run(inbox); // proc has the TEST parser
       expect((await events()).single.status, RawStatus.parsed);
       expect(await txns(), hasLength(1));
+    });
+  });
+
+  group('import (Axio rows)', () {
+    late InboxProcessor withAxio;
+    setUp(() => withAxio = InboxProcessor(
+          db,
+          ParserRegistry(<TxnParser>[TestParser(), AxioCsvRow()]),
+          now: () => now,
+        ));
+
+    RawMessage row(List<String> f, int at) =>
+        RawMessage(source: RawSource.statement, origin: axioOrigin, receivedAt: at, body: jsonEncode(f));
+
+    Future<int> catId(String name) async =>
+        (await (db.select(db.categories)..where((Categories c) => c.name.equals(name))).getSingle()).id;
+
+    test('a new row becomes a transaction with its kind, category, note and a created account', () async {
+      final ImportResult r = await withAxio.importMessages(<RawMessage>[
+        row(<String>['2026-12-13', '01:14 PM', 'DISTRICT MO', '1,598', 'DR', 'Axis credit 3101', 'Yes', "'-", 'ENTERTAINMENT', '', 'Movie'], 5000),
+        row(<String>['2023-10-01', '05:44 AM', 'RAVI', '24,000', 'DR', 'Axis credit 3101', 'No', "'-", 'TRANSFER', '', ''], 9000),
+      ]);
+      expect(r.added, 2);
+      expect(r.newTransactions, 2);
+      final List<Txn> t = await txns();
+      expect(t[0].categoryId, await catId('Entertainment'));
+      expect(t[0].note, 'Movie');
+      expect(t[1].kind, TxnKind.transfer);
+      final Account a = (await db.select(db.accounts).get()).single;
+      expect(a.name, 'Axis Bank Card 3101');
+      expect(a.institution, 'Axis Bank');
+    });
+
+    test('a row for a payment already captured by SMS merges and fills the category and kind', () async {
+      await account('Card', AccountType.creditCard, '1234');
+      inbox.add('TEST debit Rs.250 card 1234', at: 60000);
+      await withAxio.run(inbox);
+      final ImportResult r = await withAxio.importMessages(<RawMessage>[
+        row(<String>['2026-12-13', '01:14 PM', 'SHOP', '250', 'DR', 'HDFC credit 1234', 'No', "'-", 'TRANSFER', '', ''], 120000),
+      ]);
+      expect(r.newTransactions, 0);
+      expect(r.merged, 1);
+      final Txn t = (await txns()).single;
+      expect(t.categoryId, await catId('Transfers'));
+      expect(t.kind, TxnKind.transfer);
+      expect(t.merchantRaw, 'SHOP');
+    });
+
+    test('a row never overwrites what the user edited', () async {
+      final int other = await catId('Health');
+      await account('Card', AccountType.creditCard, '1234');
+      inbox.add('TEST debit Rs.250 card 1234', at: 60000);
+      await withAxio.run(inbox);
+      await (db.update(db.transactions)).write(TransactionsCompanion(userEdited: const Value<bool>(true), categoryId: Value<int?>(other)));
+      await withAxio.importMessages(<RawMessage>[
+        row(<String>['2026-12-13', '01:14 PM', 'SHOP', '250', 'DR', 'HDFC credit 1234', 'No', "'-", 'TRANSFER', '', ''], 120000),
+      ]);
+      final Txn t = (await txns()).single;
+      expect(t.categoryId, other);
+      expect(t.kind, TxnKind.expense);
+    });
+
+    test('importing the same rows twice adds nothing', () async {
+      final List<RawMessage> rows = <RawMessage>[
+        row(<String>['2026-12-13', '01:14 PM', 'X', '10', 'DR', 'HDFC  1270', 'Yes', "'-", '', '', ''], 5000),
+      ];
+      await withAxio.importMessages(rows);
+      final ImportResult again = await withAxio.importMessages(rows);
+      expect(again.added, 0);
+      expect(again.alreadyImported, 1);
+      expect(await txns(), hasLength(1));
+    });
+
+    test('rows without an account number are counted as needing attention', () async {
+      final ImportResult r = await withAxio.importMessages(<RawMessage>[
+        row(<String>['2024-09-09', '07:10 AM', 'REV-UPI', '300', 'CR', 'HDFC  XXXX', "'-", 'No', 'REFUND', '', ''], 5000),
+      ]);
+      expect(r.unresolved, 1);
+      expect(await txns(), isEmpty);
     });
   });
 

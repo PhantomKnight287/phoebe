@@ -1,0 +1,14 @@
+{
+  "source": "statement",
+  "origin": "axio",
+  "receivedAt": "2023-08-03T11:58:00+05:30",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 949900,
+    "accountLast4": "9977",
+    "instrument": "debitCard",
+    "kind": "expense",
+    "category": "Shopping",
+    "occurredAt": "2023-08-03T11:58:00+05:30"
+  }
+}
