@@ -242,6 +242,16 @@ domain logic can be built against hand-written `ParsedTxn` objects).
   and the card account is deleted (`AccountsRepository.makeDebitCardOf`).
   `CreditCardCard` no longer overflows with long names (name truncates,
   amount scales down above 150 px); goldens `credit_card_long_name_*`.
+- 2026-12-22: **Axio CSV import** (Settings > Import Axio export; Android
+  OpenDocument picker in `MainActivity`, method `pickTextFile`). Each row is
+  a `statement` raw event (origin `axio`, body = 11 fields as JSON) parsed by
+  `statement.axio.csv_row.v1`; SMS ignore rules skip statement rows. Axio's
+  EXPENSE/INCOME flag sets kind, its category maps to a seed category, and on
+  merge they fill/correct non-user-edited SMS transactions. Identical rows
+  collapse (Axio double-counts); an import row may join a transaction while
+  it has more captured alerts than import rows. Rows with `XXXX`/short
+  numbers stay failed. Real run: 1890 rows -> 563 new (mostly 2023-24),
+  1203 merged, 45 unresolved, 63 repeats.
 - 2026-12-22: **Axis Bank parsers** (6) from the user's SMS (pulled over
   adb): UPI debit/credit (P2A only seen), NEFT credit, account debit, card
   spend (INR only), card payment received. Only 1-3 samples each exist
