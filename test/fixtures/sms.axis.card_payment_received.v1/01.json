@@ -1,0 +1,18 @@
+{
+  "source": "sms",
+  "origin": "AD-AXISBK-S",
+  "receivedAt": "2026-11-17T12:52:05+05:30",
+  "expect": {
+    "direction": "credit",
+    "amountPaise": 1484753,
+    "occurredAt": "2026-11-17T12:52:05+05:30",
+    "accountLast4": "6478",
+    "instrument": "creditCard",
+    "merchantRaw": null,
+    "vpa": null,
+    "refNo": null,
+    "looksLikeCardBillPayment": true,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null
+  }
+}

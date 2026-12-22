@@ -7,7 +7,7 @@
     "amountPaise": 150000,
     "occurredAt": "2026-07-06T15:14:00+05:30",
     "accountLast4": "9473",
-    "instrument": "bank",
+    "instrument": "debitCard",
     "merchantRaw": "CARNIMAX",
     "vpa": null,
     "refNo": null,

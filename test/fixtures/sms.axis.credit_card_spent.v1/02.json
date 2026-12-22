@@ -1,0 +1,18 @@
+{
+  "source": "sms",
+  "origin": "JK-AXISBK-S",
+  "receivedAt": "2026-11-17T07:49:36+05:30",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 330315,
+    "occurredAt": "2026-11-17T07:49:00+05:30",
+    "accountLast4": "6478",
+    "instrument": "creditCard",
+    "merchantRaw": "RSP*SCAPIA",
+    "vpa": null,
+    "refNo": null,
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null
+  }
+}

@@ -104,6 +104,16 @@ void main() {
       expect(reason('Txn Amt:USD23.60 done'), 'ignore.no_amount.v1');
     });
 
+    test('mandate set-up notices are ignored', () {
+      expect(reason('UPI mandate set up for SomeApp for INR 299.00'), 'ignore.mandate_setup.v1');
+      expect(reason('Your UPI mandate has been successfully created towards X for INR 199.00'), 'ignore.mandate_setup.v1');
+      expect(reason('UPI Mandate: Sent Rs.199.00 from a/c'), isNull);
+    });
+
+    test('autopay activation notices are ignored', () {
+      expect(reason('AutoPay activation successful.\nTxn amt: INR 10.00'), 'ignore.autopay_activation.v1');
+    });
+
     test('ordinary messages are not ignored', () {
       expect(reason('Rs.100 debited from a/c XX1234'), isNull);
       expect(reason('Hello Rs.5 there'), isNull);

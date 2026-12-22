@@ -29,6 +29,9 @@ class InboxProcessor {
   /// new or fixed parsers), every unparsed event is read again.
   static const String parserSetKey = 'parser_set';
 
+  /// Bump when account resolution changes, so failed events are retried.
+  static const int resolverVersion = 2;
+
   /// A lock older than this is from a killed run and may be taken over.
   static const int lockTimeoutMs = 10 * 60 * 1000;
 
@@ -47,7 +50,7 @@ class InboxProcessor {
       });
 
   Future<void> _retryIfParsersChanged() async {
-    final String current = _registry.parserIds.join(',');
+    final String current = '${_registry.parserIds.join(',')}|resolver:$resolverVersion';
     final SyncStateData? stored = await (_db.select(_db.syncState)
           ..where((SyncState s) => s.key.equals(parserSetKey)))
         .getSingleOrNull();
@@ -123,7 +126,7 @@ class InboxProcessor {
       case Unhandled(:final String error):
         await _raw.mark(e.id, RawStatus.failed, error: error, at: at);
       case Parsed(:final ParsedTxn txn, :final String parserId):
-        final (Account? account, String? why) = await _resolveAccount(txn);
+        final (Account? account, String? why) = await _resolveAccount(txn, parserId);
         if (account == null) {
           await _raw.mark(e.id, RawStatus.failed, parserId: parserId, error: why, at: at);
           return;
@@ -205,30 +208,70 @@ class InboxProcessor {
     );
   }
 
-  /// The one active account with the message's last4 (narrowed by the
-  /// instrument hint). Anything else stays failed for the user to fix; the
-  /// Review queue for draft accounts comes in M4.
-  Future<(Account?, String?)> _resolveAccount(ParsedTxn t) async {
+  /// The account a message belongs to (plan §6 step 4). Matches the last 4
+  /// on the account itself or on a linked card, narrowed by the instrument
+  /// hint. An unknown number creates an account: a card for card numbers,
+  /// a bank account for account numbers. Two or more matches stay failed.
+  Future<(Account?, String?)> _resolveAccount(ParsedTxn t, String parserId) async {
     final String? last4 = t.accountLast4;
     if (last4 == null) return (null, 'Message names no account (no last 4 digits)');
-    final AccountType? type = switch (t.instrument) {
-      InstrumentHint.bank => AccountType.bank,
-      InstrumentHint.creditCard => AccountType.creditCard,
-      InstrumentHint.wallet => AccountType.wallet,
+    final Set<int> linked = (await (_db.selectOnly(_db.accountCards)
+              ..addColumns(<Expression<Object>>[_db.accountCards.accountId])
+              ..where(_db.accountCards.last4.equals(last4)))
+            .map((TypedResult r) => r.read(_db.accountCards.accountId)!)
+            .get())
+        .toSet();
+    final Set<AccountType>? types = switch (t.instrument) {
+      InstrumentHint.bank => <AccountType>{AccountType.bank},
+      InstrumentHint.debitCard => <AccountType>{AccountType.bank, AccountType.creditCard},
+      InstrumentHint.creditCard => <AccountType>{AccountType.creditCard},
+      InstrumentHint.wallet => <AccountType>{AccountType.wallet},
       InstrumentHint.unknown => null,
     };
-    final List<int> linked = await (_db.selectOnly(_db.accountCards)
-          ..addColumns(<Expression<Object>>[_db.accountCards.accountId])
-          ..where(_db.accountCards.last4.equals(last4)))
-        .map((TypedResult r) => r.read(_db.accountCards.accountId)!)
-        .get();
-    final SimpleSelectStatement<Accounts, Account> q = _db.select(_db.accounts)
-      ..where((Accounts a) => (a.last4.equals(last4) | a.id.isIn(linked)) & a.isArchived.equals(false));
-    if (type != null) q.where((Accounts a) => a.type.equals(type.name));
-    final List<Account> found = await q.get();
-    if (found.isEmpty) return (null, 'No account ending $last4');
+    List<Account> found = (await (_db.select(_db.accounts)
+              ..where((Accounts a) =>
+                  (a.last4.equals(last4) | a.id.isIn(linked)) & a.isArchived.equals(false)))
+            .get())
+        .where((Account a) => types == null || types.contains(a.type))
+        .toList();
+    if (found.length > 1 && t.instrument == InstrumentHint.debitCard) {
+      // A debit card linked to a bank account beats a standalone card.
+      final List<Account> banks =
+          found.where((Account a) => a.type == AccountType.bank && linked.contains(a.id)).toList();
+      if (banks.length == 1) found = banks;
+    }
     if (found.length > 1) return (null, 'more than one account ends $last4');
-    return (found.single, null);
+    if (found.length == 1) return (found.single, null);
+    return (await _createAccount(t, last4, parserId), null);
+  }
+
+  Future<Account> _createAccount(ParsedTxn t, String last4, String parserId) async {
+    final AccountType type = switch (t.instrument) {
+      InstrumentHint.bank => AccountType.bank,
+      InstrumentHint.wallet => AccountType.wallet,
+      _ => AccountType.creditCard,
+    };
+    final String inst = institutionFor(parserId);
+    final String kind = switch (type) {
+      AccountType.bank => 'A/c',
+      AccountType.wallet => 'Wallet',
+      _ => 'Card',
+    };
+    final int id = await _db.into(_db.accounts).insert(AccountsCompanion.insert(
+          name: '$inst $kind $last4',
+          type: type,
+          institution: Value<String>(inst),
+          last4: Value<String?>(last4),
+          sortOrder: const Value<int>(1000),
+        ));
+    return (_db.select(_db.accounts)..where((Accounts a) => a.id.equals(id))).getSingle();
+  }
+
+  /// "sms.hdfc.upi_sent.v1" -> "HDFC Bank".
+  static String institutionFor(String parserId) {
+    final List<String> parts = parserId.split('.');
+    final String key = parts.length > 1 ? parts[1] : parserId;
+    return const <String, String>{'hdfc': 'HDFC Bank', 'axis': 'Axis Bank'}[key] ?? key.toUpperCase();
   }
 
   Future<bool> _locked(Future<void> Function() body) async {

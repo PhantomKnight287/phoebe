@@ -36,6 +36,14 @@ final RegExp _promoSender = RegExp(r'^[A-Z]{2}-[A-Z0-9]{6}-P$', caseSensitive: f
 final RegExp _statement =
     RegExp(r'\b(statement|total due|min\.?\s?due|amt due)\b', caseSensitive: false);
 
+/// A mandate being set up or created moves no money yet.
+final RegExp _mandateSetup =
+    RegExp(r'\bmandate\b.{0,40}\b(set up|been successfully created|created)\b', caseSensitive: false);
+
+/// "AutoPay activation successful. Txn amt: ..." repeats a card spend that
+/// has its own alert.
+final RegExp _autopayActivation = RegExp(r'^AutoPay activation successful\.', caseSensitive: false);
+
 final List<IgnoreRule> defaultIgnoreRules = <IgnoreRule>[
   IgnoreRule('ignore.promo_sender.v1', (String t, RawMessage m) => _promoSender.hasMatch(m.origin.trim())),
   IgnoreRule('ignore.future_debit.v1', (String t, RawMessage m) => _futureDebit.hasMatch(t)),
@@ -43,6 +51,8 @@ final List<IgnoreRule> defaultIgnoreRules = <IgnoreRule>[
   IgnoreRule('ignore.declined.v1', (String t, RawMessage m) => _declined.hasMatch(t)),
   IgnoreRule('ignore.otp.v1', (String t, RawMessage m) => _otp.hasMatch(t) && !_pastTxn.hasMatch(t)),
   IgnoreRule('ignore.statement.v1', (String t, RawMessage m) => _statement.hasMatch(t) && !_pastTxn.hasMatch(t)),
+  IgnoreRule('ignore.mandate_setup.v1', (String t, RawMessage m) => _mandateSetup.hasMatch(t) && !_pastTxn.hasMatch(t)),
+  IgnoreRule('ignore.autopay_activation.v1', (String t, RawMessage m) => _autopayActivation.hasMatch(m.body)),
   // A message with no rupee amount cannot become a transaction.
   IgnoreRule('ignore.no_amount.v1', (String t, RawMessage m) => amountsInPaise(t).isEmpty),
 ];

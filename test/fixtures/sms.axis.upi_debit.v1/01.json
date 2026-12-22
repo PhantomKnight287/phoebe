@@ -1,0 +1,18 @@
+{
+  "source": "sms",
+  "origin": "JK-AXISBK-S",
+  "receivedAt": "2026-12-20T17:40:55+05:30",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 300000,
+    "occurredAt": "2026-12-20T17:40:00+05:30",
+    "accountLast4": "5943",
+    "instrument": "bank",
+    "merchantRaw": "MOHAN LAL SHARMA",
+    "vpa": null,
+    "refNo": "171454590167",
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null
+  }
+}

@@ -22,7 +22,7 @@ class HdfcEmandateSuccess extends HdfcSmsParser {
         amountPaise: parseAmountToken(x.group(2)!)!,
         occurredAt: occurredAt(istFrom(day: x.group(3)!, month: x.group(4)!, year: x.group(5)!), m.receivedAt),
         accountLast4: x.group(6),
-        instrument: InstrumentHint.bank,
+        instrument: InstrumentHint.debitCard,
         merchantRaw: x.group(1)!.trim(),
       );
 }

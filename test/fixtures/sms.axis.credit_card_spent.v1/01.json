@@ -1,0 +1,18 @@
+{
+  "source": "sms",
+  "origin": "JD-AXISBK-S",
+  "receivedAt": "2026-12-13T13:14:30+05:30",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 159800,
+    "occurredAt": "2026-12-13T13:14:00+05:30",
+    "accountLast4": "3101",
+    "instrument": "creditCard",
+    "merchantRaw": "District Mo",
+    "vpa": null,
+    "refNo": null,
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null
+  }
+}

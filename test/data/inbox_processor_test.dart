@@ -22,7 +22,7 @@ class TestParser extends TxnParser {
   @override
   final String id;
   late final RegExp _re = RegExp(
-      '^$prefix (debit|credit) (Rs\\.\\S+)(?: (card|acct) (\\d{4}))?(?: ref (\\d+))?(?: m=(\\S+))?( refund| bill)?( throw)?\$');
+      '^$prefix (debit|credit) (Rs\\.\\S+)(?: (card|acct|debit) (\\d{4}))?(?: ref (\\d+))?(?: m=(\\S+))?( refund| bill)?( throw)?\$');
   @override
   bool canHandle(RawMessage m) => m.body.startsWith('$prefix ');
   @override
@@ -38,6 +38,7 @@ class TestParser extends TxnParser {
       instrument: switch (x.group(3)) {
         'card' => InstrumentHint.creditCard,
         'acct' => InstrumentHint.bank,
+        'debit' => InstrumentHint.debitCard,
         _ => InstrumentHint.unknown,
       },
       merchantRaw: x.group(6),
@@ -171,15 +172,52 @@ void main() {
       expect(e.first.error, contains('parser bug'));
     });
 
-    test('unknown last4 stays failed', () async {
-      await account('Card', AccountType.creditCard, '1234');
+    test('an unknown card number creates a card account', () async {
       inbox.add('TEST debit Rs.10 card 9999');
       await proc.run(inbox);
       final RawEvent e = (await events()).single;
-      expect(e.status, RawStatus.failed);
-      expect(e.parserId, 'sms.test.synthetic.v1');
-      expect(e.error, contains('9999'));
-      expect(await txns(), isEmpty);
+      expect(e.status, RawStatus.parsed);
+      final Account a = (await db.select(db.accounts).get()).single;
+      expect(a.type, AccountType.creditCard);
+      expect(a.last4, '9999');
+      expect(a.name, 'TEST Card 9999');
+      expect(a.institution, 'TEST');
+      expect((await txns()).single.accountId, a.id);
+    });
+
+    test('an unknown debit card also becomes a card account, reused next time', () async {
+      inbox.add('TEST debit Rs.10 debit 4444', at: 1);
+      inbox.add('TEST debit Rs.20 debit 4444', at: 2);
+      await proc.run(inbox);
+      final List<Account> a = await db.select(db.accounts).get();
+      expect(a.single.type, AccountType.creditCard);
+      expect(await txns(), hasLength(2));
+    });
+
+    test('an unknown account number creates a bank account', () async {
+      inbox.add('TEST credit Rs.10 acct 5943');
+      await proc.run(inbox);
+      final Account a = (await db.select(db.accounts).get()).single;
+      expect(a.type, AccountType.bank);
+      expect(a.name, 'TEST A/c 5943');
+    });
+
+    test('a debit card linked to a bank account resolves there, not to a new card', () async {
+      final int bank = await account('Bank', AccountType.bank, '1111');
+      await db.into(db.accountCards).insert(AccountCardsCompanion.insert(accountId: bank, last4: '4444'));
+      inbox.add('TEST debit Rs.10 debit 4444');
+      await proc.run(inbox);
+      expect((await txns()).single.accountId, bank);
+      expect(await db.select(db.accounts).get(), hasLength(1));
+    });
+
+    test('a linked bank account wins over a standalone card with the same number', () async {
+      final int bank = await account('Bank', AccountType.bank, '1111');
+      await account('Old auto card', AccountType.creditCard, '4444');
+      await db.into(db.accountCards).insert(AccountCardsCompanion.insert(accountId: bank, last4: '4444'));
+      inbox.add('TEST debit Rs.10 debit 4444');
+      await proc.run(inbox);
+      expect((await txns()).single.accountId, bank);
     });
 
     test('missing last4 stays failed', () async {
@@ -187,6 +225,7 @@ void main() {
       inbox.add('TEST debit Rs.10');
       await proc.run(inbox);
       expect((await events()).single.status, RawStatus.failed);
+      expect(await db.select(db.accounts).get(), hasLength(1));
     });
 
     test('ambiguous last4 stays failed; the instrument hint can settle it', () async {
@@ -203,11 +242,11 @@ void main() {
       expect((await txns()).single.accountId, card);
     });
 
-    test('archived accounts are not matched', () async {
-      await account('Old card', AccountType.creditCard, '1234', archived: true);
+    test('archived accounts are not matched; a fresh one is created', () async {
+      final int old = await account('Old card', AccountType.creditCard, '1234', archived: true);
       inbox.add('TEST debit Rs.10 card 1234');
       await proc.run(inbox);
-      expect((await events()).single.status, RawStatus.failed);
+      expect((await txns()).single.accountId, isNot(old));
     });
 
     test('credit kinds: bank credit is income, refund is refund, card bill credit is transfer', () async {
@@ -235,12 +274,16 @@ void main() {
   });
 
   group('reprocess', () {
-    test('retries failed events after the account is added, and is idempotent', () async {
+    test('retries failed events once they can be resolved, and is idempotent', () async {
+      // Two accounts share 1234, so the card message is ambiguous at first.
+      final int a1 = await account('Card A', AccountType.creditCard, '1234');
+      await account('Card B', AccountType.creditCard, '1234');
       inbox.add('TEST debit Rs.10 card 1234', at: 5000);
       await proc.run(inbox);
       expect((await events()).single.status, RawStatus.failed);
 
-      await account('Card', AccountType.creditCard, '1234');
+      await (db.update(db.accounts)..where((Accounts a) => a.id.equals(a1)))
+          .write(const AccountsCompanion(isArchived: Value<bool>(true)));
       await proc.reprocess(from: 0);
       expect((await events()).single.status, RawStatus.parsed);
       expect(await txns(), hasLength(1));
@@ -326,7 +369,6 @@ void main() {
 
   group('parser updates', () {
     test('a new parser set re-reads failed events on the next run', () async {
-      await account('Card', AccountType.creditCard, '1234');
       final InboxProcessor old = InboxProcessor(db, ParserRegistry(const <TxnParser>[]), now: () => now);
       inbox.add('TEST debit Rs.10 card 1234');
       await old.run(inbox);

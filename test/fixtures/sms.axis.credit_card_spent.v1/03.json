@@ -1,0 +1,18 @@
+{
+  "source": "sms",
+  "origin": "AD-AXISBK-S",
+  "receivedAt": "2026-11-07T12:01:41+05:30",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 155200,
+    "occurredAt": "2026-11-07T12:01:00+05:30",
+    "accountLast4": "6478",
+    "instrument": "creditCard",
+    "merchantRaw": "AMAZON PAY",
+    "vpa": null,
+    "refNo": null,
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "source": "sms",
+  "origin": "JK-AXISBK-S",
+  "receivedAt": "2026-12-08T13:57:41+05:30",
+  "expect": {
+    "direction": "credit",
+    "amountPaise": 2500000,
+    "occurredAt": "2026-12-08T13:57:00+05:30",
+    "accountLast4": "5943",
+    "instrument": "bank",
+    "merchantRaw": "NEHA S",
+    "vpa": null,
+    "refNo": "320560463573",
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "source": "sms",
+  "origin": "JD-AXISBK-S",
+  "receivedAt": "2026-11-26T20:01:28+05:30",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 23600,
+    "occurredAt": "2026-11-26T19:51:00+05:30",
+    "accountLast4": "5943",
+    "instrument": "bank",
+    "merchantRaw": "Dr Card Charges GST ISSUE",
+    "vpa": null,
+    "refNo": null,
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null
+  }
+}

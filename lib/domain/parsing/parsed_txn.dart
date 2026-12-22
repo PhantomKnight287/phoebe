@@ -1,7 +1,8 @@
 import '../enums.dart';
 
-/// What kind of instrument a message says was used (plan §5.3).
-enum InstrumentHint { bank, creditCard, wallet, unknown }
+/// What kind of instrument a message says was used (plan §5.3). `bank`
+/// means an account number; `debitCard` a card that draws on a bank account.
+enum InstrumentHint { bank, debitCard, creditCard, wallet, unknown }
 
 /// A transaction read out of a message. Amounts are integer paise and
 /// times are UTC epoch millis.

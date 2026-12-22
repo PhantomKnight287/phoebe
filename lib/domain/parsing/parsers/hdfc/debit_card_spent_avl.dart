@@ -25,7 +25,7 @@ class HdfcDebitCardSpentAvl extends HdfcSmsParser {
           m.receivedAt,
         ),
         accountLast4: x.group(2),
-        instrument: InstrumentHint.bank,
+        instrument: InstrumentHint.debitCard,
         merchantRaw: x.group(3)!.trim(),
         availableBalancePaise: parseAmountToken(x.group(9)!),
       );

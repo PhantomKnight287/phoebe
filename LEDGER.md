@@ -26,7 +26,7 @@ Last updated: 2026-12-22 (M2 parsers session). Update the date each time.
 |---|---|
 | M0 Scaffold and design system | Done, except the on-device check (see blockers) |
 | M1 Data layer and manual entry | Done in code and tests; Android debug APK builds (2026-12-22); on-device check pending |
-| M2 SMS capture, parser framework, debug inbox | **In progress.** 20 HDFC parsers, dedup, linked cards done; on-device check with the user pending |
+| M2 SMS capture, parser framework, debug inbox | **In progress.** 20 HDFC + 6 Axis parsers, dedup, linked cards, auto-created accounts; on-device check with the user pending |
 | M3 Notification listener | Not started. Needs user notification samples |
 | M4 Dedup and categorisation | Not started |
 | M5 Transfers and credit cards | Not started |
@@ -228,6 +228,21 @@ domain logic can be built against hand-written `ParsedTxn` objects).
 - USD AutoPay alerts are never parsed (no rupee amount); the rupee debit
   comes in the matching debit-card "Spent" SMS.
 - Card bill payments still count as spend on the bank side until M5.
+- 2026-12-22 (user request): **unknown last4 auto-creates an account**:
+  card numbers (credit or debit) become a Card account "<Bank> Card NNNN",
+  account numbers become a Bank account "<Bank> A/c NNNN". Plan §6 step 4's
+  Review queue for these drafts is still M4. Later the user wants to link a
+  debit card to its bank account from the UI (linking exists in the account
+  form as "Debit card last 4"; a debit card linked to a bank account wins
+  over a standalone card with the same number). New `InstrumentHint.debitCard`.
+  `InboxProcessor.resolverVersion` is part of `parser_set`, so bumping it
+  retries failed events.
+- 2026-12-22: **Axis Bank parsers** (6) from the user's SMS (pulled over
+  adb): UPI debit/credit (P2A only seen), NEFT credit, account debit, card
+  spend (INR only), card payment received. Only 1-3 samples each exist
+  (account opened Nov 2026). Ignore rules added: mandate set-up,
+  AutoPay activation. Axis says SMS alerts under ₹500 stop on 15-01-27
+  (plan §0 problem; M3 notifications and M6 email cover it).
 - UI isolate and background isolate may open the SQLCipher file together;
   `busy_timeout = 5000` added, and the `inbox_lock` row (10-min stale timeout)
   serialises processing. Drift streams in the UI do not see background writes

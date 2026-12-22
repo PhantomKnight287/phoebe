@@ -7,7 +7,7 @@
     "amountPaise": 19900,
     "occurredAt": "2025-03-11T18:08:00+05:30",
     "accountLast4": "9473",
-    "instrument": "bank",
+    "instrument": "debitCard",
     "merchantRaw": "GOOGLE PLAY APP CYBS SI",
     "vpa": null,
     "refNo": null,

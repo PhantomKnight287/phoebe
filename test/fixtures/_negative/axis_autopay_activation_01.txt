@@ -1,0 +1,9 @@
+AutoPay activation successful.
+Txn amt: INR 3538.61
+Merchant: Amazon Seller Services PL
+Axis Bank Card no.: XX6478
+Max limit: INR 399.00
+ID: AbCdEf1234
+Manage AutoPay at https://www.sihub.in/managesi/axisbank
+We will inform you of the txn amt before any future debits initiated by Amazon Seller Services PL.
+TnC apply.

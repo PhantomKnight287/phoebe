@@ -1,4 +1,10 @@
 import '../parser.dart';
+import 'axis/account_credited.dart';
+import 'axis/account_debit.dart';
+import 'axis/card_payment_received.dart';
+import 'axis/credit_card_spent.dart';
+import 'axis/upi_credit.dart';
+import 'axis/upi_debit.dart';
 import 'hdfc/atm_withdrawal.dart';
 import 'hdfc/card_payment_credited.dart';
 import 'hdfc/card_payment_received.dart';
@@ -20,7 +26,7 @@ import 'hdfc/upi_credit.dart';
 import 'hdfc/upi_mandate_sent.dart';
 import 'hdfc/upi_sent.dart';
 
-/// Every shipped parser, in priority order. Each was written from the user's
+/// Every shipped parser, in priority order (HDFC, then Axis). Each was written from the user's
 /// real messages and must have fixtures in `test/fixtures/<parser_id>/`.
 final List<TxnParser> allParsers = <TxnParser>[
   HdfcUpiSent(),
@@ -43,4 +49,10 @@ final List<TxnParser> allParsers = <TxnParser>[
   HdfcPixelCardSpentUpi(),
   HdfcCardPaymentReceived(),
   HdfcCardPaymentCredited(),
+  AxisUpiDebit(),
+  AxisUpiCredit(),
+  AxisAccountCredited(),
+  AxisCreditCardSpent(),
+  AxisCardPaymentReceived(),
+  AxisAccountDebit(),
 ];
