@@ -1,0 +1,18 @@
+{
+  "source": "sms",
+  "origin": "AX-HDFCBK",
+  "receivedAt": "2025-03-01T17:03:08+05:30",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 31200,
+    "occurredAt": "2025-03-01T17:03:00+05:30",
+    "accountLast4": null,
+    "instrument": "creditCard",
+    "merchantRaw": "amazon@rapl",
+    "vpa": "amazon@rapl",
+    "refNo": "738545323358",
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null
+  }
+}

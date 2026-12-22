@@ -1,0 +1,7 @@
+AutoPay (E-mandate) Success!
+For Google Play 
+Txn Amt:INR299.00
+Dt:21/12/2025
+Via:HDFC Bank DC 9473
+SI Hub ID: AbCdEf1234
+TnC

@@ -1,0 +1,18 @@
+{
+  "source": "sms",
+  "origin": "JM-HDFCBK",
+  "receivedAt": "2024-10-21T18:30:25+05:30",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 29900,
+    "occurredAt": "2024-10-21T18:30:00+05:30",
+    "accountLast4": "9473",
+    "instrument": "bank",
+    "merchantRaw": "GOOGLEPLAY",
+    "vpa": null,
+    "refNo": null,
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": 12345678
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "source": "sms",
+  "origin": "VM-HDFCBK-S",
+  "receivedAt": "2025-06-21T20:01:27+05:30",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 1184700,
+    "occurredAt": "2025-06-21T20:01:27+05:30",
+    "accountLast4": "1270",
+    "instrument": "bank",
+    "merchantRaw": "Money Transfer via HDFC Bank Online Banking",
+    "vpa": null,
+    "refNo": null,
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "source": "sms",
+  "origin": "JM-HDFCBK-S",
+  "receivedAt": "2026-11-17T12:52:00+05:30",
+  "expect": {
+    "direction": "credit",
+    "amountPaise": 1339900,
+    "occurredAt": "2026-11-17T12:52:00+05:30",
+    "accountLast4": "3453",
+    "instrument": "creditCard",
+    "merchantRaw": null,
+    "vpa": null,
+    "refNo": null,
+    "looksLikeCardBillPayment": true,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null
+  }
+}

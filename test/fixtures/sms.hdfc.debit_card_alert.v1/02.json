@@ -1,0 +1,18 @@
+{
+  "source": "sms",
+  "origin": "AX-HDFCBK-S",
+  "receivedAt": "2026-01-10T14:23:20+05:30",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 85000,
+    "occurredAt": "2026-01-10T14:23:00+05:30",
+    "accountLast4": "9473",
+    "instrument": "bank",
+    "merchantRaw": "GOOGLEPLAY",
+    "vpa": null,
+    "refNo": null,
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null
+  }
+}

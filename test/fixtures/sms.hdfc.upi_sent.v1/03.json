@@ -1,0 +1,18 @@
+{
+  "source": "sms",
+  "origin": "JX-HDFCBK-S",
+  "receivedAt": "2025-07-06T08:52:00+05:30",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 24900,
+    "occurredAt": "2025-07-06T08:52:00+05:30",
+    "accountLast4": "1270",
+    "instrument": "bank",
+    "merchantRaw": "WWW AIRTEL IN",
+    "vpa": null,
+    "refNo": "083254460436",
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null
+  }
+}

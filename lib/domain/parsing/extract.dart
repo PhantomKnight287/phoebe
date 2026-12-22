@@ -84,3 +84,55 @@ int occurredAt(int? dateIst, int receivedAt) {
   if (dateIst >= receivedDay) return receivedAt;
   return dateIst;
 }
+
+final RegExp _amountToken = RegExp(r'^(\d{1,3}(?:,\d{2,3})+|\d+)(?:\.(\d{1,2}))?$');
+
+/// A bare amount token a parser already isolated ("2,60,722.85") as paise.
+int? parseAmountToken(String token) {
+  final RegExpMatch? m = _amountToken.firstMatch(token.trim());
+  if (m == null) return null;
+  return int.parse(m.group(1)!.replaceAll(',', '')) * 100 + int.parse((m.group(2) ?? '').padRight(2, '0'));
+}
+
+/// UTC millis of an IST wall-clock time from the pieces a parser's own regex
+/// captured. [month] is a number or a three-letter name in any case; a
+/// two-digit [year] is 20yy. [pm] converts a 12-hour [hour]. Null for any
+/// impossible value.
+int? istFrom({
+  required String year,
+  required String month,
+  required String day,
+  String? hour,
+  String? minute,
+  bool? pm,
+}) {
+  int y = int.tryParse(year) ?? -1;
+  if (year.length == 2) y += 2000;
+  int m = int.tryParse(month) ?? (_months.indexOf(month.toLowerCase()) + 1);
+  if (m < 1) return null;
+  final int? d = int.tryParse(day);
+  if (y < 2000 || d == null) return null;
+  int h = hour == null ? 0 : (int.tryParse(hour) ?? -1);
+  final int mi = minute == null ? 0 : (int.tryParse(minute) ?? -1);
+  if (pm != null) {
+    if (h < 1 || h > 12) return null;
+    h = (h % 12) + (pm ? 12 : 0);
+  }
+  if (h < 0 || h > 23 || mi < 0 || mi > 59) return null;
+  if (_valid(y, m, d) == null) return null;
+  return fromIst(y, m, d, h, mi);
+}
+
+/// For dates written without a year ("22-12"): the year of receipt, or the
+/// year before if that would put the date after receipt.
+int inferYear({required int day, required int month, required int receivedAt}) {
+  final DateTime r = istWall(receivedAt);
+  final bool later = month > r.month || (month == r.month && day > r.day);
+  return later ? r.year - 1 : r.year;
+}
+
+/// An exact time from the message, never later than receipt (clock skew).
+int exactOrReceived(int? istMs, int receivedAt) {
+  if (istMs == null || istMs > receivedAt) return receivedAt;
+  return istMs;
+}

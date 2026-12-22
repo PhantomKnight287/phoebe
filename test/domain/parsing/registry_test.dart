@@ -79,9 +79,34 @@ void main() {
       expect(reason('Rs.50 credited. Rs.199 will be debited on 05-12-26'), 'ignore.future_debit.v1');
     });
 
+    test('future deductions are ignored', () {
+      expect(reason('Rs.500 will be deducted on 05/12/26 for your mandate'), 'ignore.future_deduct.v1');
+      expect(reason('Bill Amt: Rs.300 Will be deducted from your account'), 'ignore.future_deduct.v1');
+    });
+
+    test('declined transactions are ignored', () {
+      expect(reason('Transaction Declined! Rs.50 on card'), 'ignore.declined.v1');
+      expect(reason('TXN DECLINED: Rs.50 on card'), 'ignore.declined.v1');
+    });
+
+    test('promotional senders are ignored', () {
+      expect(ignoreReason(msg('Get Rs.500 off today', origin: 'VM-BANKXX-P')), 'ignore.promo_sender.v1');
+      expect(ignoreReason(msg('Rs.100 debited from a/c', origin: 'VM-BANKXX-S')), isNull);
+    });
+
+    test('statements and due reminders are ignored', () {
+      expect(reason('Card Statement: Total due: Rs.500 Min.due: Rs.50'), 'ignore.statement.v1');
+      expect(reason('Rs.500 credited towards your statement'), isNull);
+    });
+
+    test('messages without any rupee amount are ignored', () {
+      expect(reason('Login alert for your account'), 'ignore.no_amount.v1');
+      expect(reason('Txn Amt:USD23.60 done'), 'ignore.no_amount.v1');
+    });
+
     test('ordinary messages are not ignored', () {
       expect(reason('Rs.100 debited from a/c XX1234'), isNull);
-      expect(reason('Hello there'), isNull);
+      expect(reason('Hello Rs.5 there'), isNull);
     });
   });
 
@@ -98,7 +123,7 @@ void main() {
       final FakeParser none = FakeParser('sms.a.none.v1', null);
       final FakeParser win = FakeParser('sms.a.win.v1', txn(500));
       final FakeParser later = FakeParser('sms.a.later.v1', txn(900));
-      final ParseOutcome o = ParserRegistry(<TxnParser>[skip, none, win, later]).run(msg('x'));
+      final ParseOutcome o = ParserRegistry(<TxnParser>[skip, none, win, later]).run(msg('Rs.1 x'));
       expect(o, isA<Parsed>().having((Parsed p) => p.parserId, 'id', 'sms.a.win.v1'));
       expect((o as Parsed).txn.amountPaise, 500);
       expect(skip.calls, 0);
@@ -106,22 +131,22 @@ void main() {
     });
 
     test('no match is unhandled', () {
-      expect(ParserRegistry(const <TxnParser>[]).run(msg('x')), isA<Unhandled>());
+      expect(ParserRegistry(const <TxnParser>[]).run(msg('Rs.1 x')), isA<Unhandled>());
     });
 
     test('a throwing parser is unhandled, not a crash, and later parsers still run', () {
-      final ParseOutcome bad = ParserRegistry(<TxnParser>[FakeParser('sms.a.b.v1', null, throws: true)]).run(msg('x'));
+      final ParseOutcome bad = ParserRegistry(<TxnParser>[FakeParser('sms.a.b.v1', null, throws: true)]).run(msg('Rs.1 x'));
       expect(bad, isA<Unhandled>().having((Unhandled u) => u.error, 'error', contains('sms.a.b.v1')));
       final ParseOutcome ok = ParserRegistry(<TxnParser>[
         FakeParser('sms.a.b.v1', null, throws: true),
         FakeParser('sms.a.c.v1', txn(5)),
-      ]).run(msg('x'));
+      ]).run(msg('Rs.1 x'));
       expect(ok, isA<Parsed>());
     });
 
     test('a zero or negative amount is unhandled', () {
-      expect(ParserRegistry(<TxnParser>[FakeParser('sms.a.b.v1', txn(0))]).run(msg('x')), isA<Unhandled>());
-      expect(ParserRegistry(<TxnParser>[FakeParser('sms.a.b.v1', txn(-5))]).run(msg('x')), isA<Unhandled>());
+      expect(ParserRegistry(<TxnParser>[FakeParser('sms.a.b.v1', txn(0))]).run(msg('Rs.1 x')), isA<Unhandled>());
+      expect(ParserRegistry(<TxnParser>[FakeParser('sms.a.b.v1', txn(-5))]).run(msg('Rs.1 x')), isA<Unhandled>());
     });
   });
 

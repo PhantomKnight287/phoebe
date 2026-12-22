@@ -1,0 +1,18 @@
+{
+  "source": "sms",
+  "origin": "JM-HDFCBK-S",
+  "receivedAt": "2026-09-24T20:01:48+05:30",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 248627,
+    "occurredAt": "2026-09-24T20:01:00+05:30",
+    "accountLast4": "6366",
+    "instrument": "creditCard",
+    "merchantRaw": "payzomato@hdfcbank",
+    "vpa": "payzomato@hdfcbank",
+    "refNo": "428610000140",
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null
+  }
+}

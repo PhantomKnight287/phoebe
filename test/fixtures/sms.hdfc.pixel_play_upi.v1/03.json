@@ -1,0 +1,18 @@
+{
+  "source": "sms",
+  "origin": "JM-HDFCBK-S",
+  "receivedAt": "2026-09-24T14:03:32+05:30",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 30000,
+    "occurredAt": "2026-09-24T14:03:00+05:30",
+    "accountLast4": "6366",
+    "instrument": "creditCard",
+    "merchantRaw": "user0795@pty",
+    "vpa": "user0795@pty",
+    "refNo": "235750531071",
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null
+  }
+}

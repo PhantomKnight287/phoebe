@@ -1,0 +1,18 @@
+{
+  "source": "sms",
+  "origin": "VM-HDFCBK-S",
+  "receivedAt": "2025-12-24T22:39:04+05:30",
+  "expect": {
+    "direction": "credit",
+    "amountPaise": 536325,
+    "occurredAt": "2025-12-24T22:39:04+05:30",
+    "accountLast4": "9751",
+    "instrument": "creditCard",
+    "merchantRaw": null,
+    "vpa": null,
+    "refNo": null,
+    "looksLikeCardBillPayment": true,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null
+  }
+}

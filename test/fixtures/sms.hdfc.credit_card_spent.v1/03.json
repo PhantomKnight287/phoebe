@@ -1,0 +1,18 @@
+{
+  "source": "sms",
+  "origin": "AD-HDFCBK-S",
+  "receivedAt": "2025-09-07T14:57:28+05:30",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 245000,
+    "occurredAt": "2025-09-07T14:57:00+05:30",
+    "accountLast4": "9751",
+    "instrument": "creditCard",
+    "merchantRaw": "AMAZONGIFTCARD        GUR",
+    "vpa": null,
+    "refNo": null,
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null
+  }
+}

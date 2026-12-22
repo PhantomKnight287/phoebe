@@ -1,0 +1,18 @@
+{
+  "source": "sms",
+  "origin": "AD-HDFCBK-S",
+  "receivedAt": "2026-07-06T15:14:13+05:30",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 150000,
+    "occurredAt": "2026-07-06T15:14:00+05:30",
+    "accountLast4": "9473",
+    "instrument": "bank",
+    "merchantRaw": "CARNIMAX",
+    "vpa": null,
+    "refNo": null,
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": 12345678
+  }
+}

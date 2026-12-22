@@ -1,0 +1,18 @@
+{
+  "source": "sms",
+  "origin": "VD-HDFCBK-S",
+  "receivedAt": "2026-08-25T10:03:00+05:30",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 137887,
+    "occurredAt": "2026-08-25T10:02:00+05:30",
+    "accountLast4": "2809",
+    "instrument": "creditCard",
+    "merchantRaw": "CLOUDFLARE",
+    "vpa": null,
+    "refNo": null,
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null
+  }
+}

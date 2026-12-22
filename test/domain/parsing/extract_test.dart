@@ -3,6 +3,7 @@ import 'package:phoebe/domain/parsing/extract.dart';
 import 'package:phoebe/domain/time.dart';
 
 void main() {
+  moreTests();
   group('amountsInPaise', () {
     test('reads each currency marker', () {
       expect(amountsInPaise('Rs.240'), <int>[24000]);
@@ -65,5 +66,49 @@ void main() {
     test('same day keeps received time', () => expect(occurredAt(fromIst(2026, 12, 5), received), received));
     test('an earlier day uses that day', () => expect(occurredAt(fromIst(2026, 12, 3), received), fromIst(2026, 12, 3)));
     test('a date after receipt is not trusted', () => expect(occurredAt(fromIst(2026, 12, 9), received), received));
+  });
+}
+
+void moreTests() {
+  group('parseAmountToken', () {
+    test('plain, commas, decimals', () {
+      expect(parseAmountToken('299'), 29900);
+      expect(parseAmountToken('1291.45'), 129145);
+      expect(parseAmountToken('2,60,722.85'), 26072285);
+      expect(parseAmountToken('490868.9'), 49086890);
+    });
+    test('rejects junk', () {
+      expect(parseAmountToken(''), isNull);
+      expect(parseAmountToken('1.234'), isNull);
+      expect(parseAmountToken('abc'), isNull);
+    });
+  });
+
+  group('istFrom', () {
+    test('numeric and named months, two-digit years', () {
+      expect(istFrom(year: '26', month: '12', day: '22'), fromIst(2026, 12, 22));
+      expect(istFrom(year: '2026', month: 'NOV', day: '02'), fromIst(2026, 11, 2));
+      expect(istFrom(year: '2026', month: 'Dec', day: '1', hour: '6', minute: '22', pm: true), fromIst(2026, 12, 1, 18, 22));
+      expect(istFrom(year: '2026', month: 'Dec', day: '1', hour: '12', minute: '5', pm: false), fromIst(2026, 12, 1, 0, 5));
+      expect(istFrom(year: '2026', month: '1', day: '20', hour: '23', minute: '59'), fromIst(2026, 1, 20, 23, 59));
+    });
+    test('rejects impossible values', () {
+      expect(istFrom(year: '26', month: '02', day: '30'), isNull);
+      expect(istFrom(year: '26', month: 'Foo', day: '1'), isNull);
+      expect(istFrom(year: '26', month: '1', day: '1', hour: '24', minute: '0'), isNull);
+    });
+  });
+
+  group('inferYear', () {
+    final int received = fromIst(2026, 1, 3, 10);
+    test('same year when not after receipt', () => expect(inferYear(day: 2, month: 1, receivedAt: received), 2026));
+    test('previous year when it would be in the future', () => expect(inferYear(day: 30, month: 12, receivedAt: received), 2025));
+  });
+
+  group('exactOrReceived', () {
+    final int received = fromIst(2026, 12, 5, 14, 30);
+    test('an earlier exact time is kept', () => expect(exactOrReceived(fromIst(2026, 12, 5, 14, 29), received), fromIst(2026, 12, 5, 14, 29)));
+    test('a later time is clamped to receipt', () => expect(exactOrReceived(fromIst(2026, 12, 5, 14, 31), received), received));
+    test('null falls back', () => expect(exactOrReceived(null, received), received));
   });
 }

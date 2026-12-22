@@ -1,0 +1,18 @@
+{
+  "source": "sms",
+  "origin": "VM-HDFCBK",
+  "receivedAt": "2025-01-07T15:52:22+05:30",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 9000,
+    "occurredAt": "2025-01-07T15:52:00+05:30",
+    "accountLast4": null,
+    "instrument": "creditCard",
+    "merchantRaw": "user1935@ybl",
+    "vpa": "user1935@ybl",
+    "refNo": "134552103502",
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null
+  }
+}

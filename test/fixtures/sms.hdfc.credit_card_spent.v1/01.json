@@ -1,0 +1,18 @@
+{
+  "source": "sms",
+  "origin": "AD-HDFCBK-S",
+  "receivedAt": "2026-10-12T11:46:45+05:30",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 4748,
+    "occurredAt": "2026-10-12T11:46:00+05:30",
+    "accountLast4": "3453",
+    "instrument": "creditCard",
+    "merchantRaw": "AmazonSellerServices",
+    "vpa": null,
+    "refNo": null,
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null
+  }
+}

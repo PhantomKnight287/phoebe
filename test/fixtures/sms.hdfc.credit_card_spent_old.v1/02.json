@@ -1,0 +1,18 @@
+{
+  "source": "sms",
+  "origin": "VM-HDFCBK",
+  "receivedAt": "2024-10-05T17:57:54+05:30",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 21500,
+    "occurredAt": "2024-10-05T17:57:00+05:30",
+    "accountLast4": "9751",
+    "instrument": "creditCard",
+    "merchantRaw": "AMAZON                Mum",
+    "vpa": null,
+    "refNo": null,
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null
+  }
+}

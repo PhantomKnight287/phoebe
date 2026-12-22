@@ -1,0 +1,18 @@
+{
+  "source": "sms",
+  "origin": "JM-HDFCBK",
+  "receivedAt": "2025-01-10T14:23:28+05:30",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 85000,
+    "occurredAt": "2025-01-10T14:23:00+05:30",
+    "accountLast4": "9473",
+    "instrument": "bank",
+    "merchantRaw": "GOOGLE PLAY APP CYBS SI",
+    "vpa": null,
+    "refNo": null,
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": 12345678
+  }
+}

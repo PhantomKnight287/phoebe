@@ -1,0 +1,5 @@
+Transaction Declined!
+Rs.6028.65
+On HDFC Bank Card 9473 by Visa
+Reason: Non-Compliant transaction.
+Kindly use Alternate mode.

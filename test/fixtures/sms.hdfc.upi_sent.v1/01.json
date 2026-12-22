@@ -1,0 +1,18 @@
+{
+  "source": "sms",
+  "origin": "AD-HDFCBK-T",
+  "receivedAt": "2026-12-22T20:21:06+05:30",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 2000,
+    "occurredAt": "2026-12-22T20:21:06+05:30",
+    "accountLast4": "1270",
+    "instrument": "bank",
+    "merchantRaw": "PUNE MAHANAGAR PARIVAHAN",
+    "vpa": null,
+    "refNo": "533383507882",
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "source": "sms",
+  "origin": "AX-HDFCBK-S",
+  "receivedAt": "2026-07-06T10:42:07+05:30",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 15000,
+    "occurredAt": "2026-07-06T10:42:07+05:30",
+    "accountLast4": "9751",
+    "instrument": "creditCard",
+    "merchantRaw": "user6090@hdfcbank",
+    "vpa": "user6090@hdfcbank",
+    "refNo": "943204133244",
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null
+  }
+}

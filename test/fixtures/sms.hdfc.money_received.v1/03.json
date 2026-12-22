@@ -1,0 +1,18 @@
+{
+  "source": "sms",
+  "origin": "JM-HDFCBK",
+  "receivedAt": "2024-04-30T14:14:52+05:30",
+  "expect": {
+    "direction": "credit",
+    "amountPaise": 3800000,
+    "occurredAt": "2024-04-30T14:14:52+05:30",
+    "accountLast4": "1270",
+    "instrument": "bank",
+    "merchantRaw": "IMPS",
+    "vpa": null,
+    "refNo": "408191333250",
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": 12345678
+  }
+}

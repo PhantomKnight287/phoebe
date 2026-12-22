@@ -1,0 +1,18 @@
+{
+  "source": "sms",
+  "origin": "AX-HDFCBK-S",
+  "receivedAt": "2026-01-29T18:27:21+05:30",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 216620,
+    "occurredAt": "2026-01-29T18:27:00+05:30",
+    "accountLast4": "9751",
+    "instrument": "creditCard",
+    "merchantRaw": "CLAUDE.AI SUBSCRIPTIONSAN",
+    "vpa": null,
+    "refNo": null,
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null
+  }
+}

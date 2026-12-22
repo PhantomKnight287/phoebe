@@ -1,0 +1,18 @@
+{
+  "source": "sms",
+  "origin": "VM-HDFCBK-S",
+  "receivedAt": "2026-06-12T23:37:23+05:30",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 75850,
+    "occurredAt": "2026-06-12T23:37:00+05:30",
+    "accountLast4": "2809",
+    "instrument": "creditCard",
+    "merchantRaw": "RAILWAY",
+    "vpa": null,
+    "refNo": null,
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null
+  }
+}

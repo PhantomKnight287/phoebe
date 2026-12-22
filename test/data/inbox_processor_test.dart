@@ -150,7 +150,7 @@ void main() {
     });
 
     test('unknown formats fail with a reason', () async {
-      inbox.add('some unknown message');
+      inbox.add('Rs.5 some unknown message');
       await proc.run(inbox);
       final RawEvent e = (await events()).single;
       expect(e.status, RawStatus.failed);
@@ -159,7 +159,7 @@ void main() {
 
     test('a throwing parser fails the event, not the run', () async {
       inbox.add('TEST debit Rs.1 card 1234 throw');
-      inbox.add('another unknown');
+      inbox.add('Rs.5 another unknown');
       await proc.run(inbox);
       final List<RawEvent> e = await events();
       expect(e.map((RawEvent r) => r.status), <RawStatus>[RawStatus.failed, RawStatus.failed]);
@@ -220,7 +220,7 @@ void main() {
     test('running twice changes nothing', () async {
       await account('Card', AccountType.creditCard, '1234');
       inbox.add('TEST debit Rs.10 card 1234');
-      inbox.add('nope');
+      inbox.add('Rs.1 nope');
       await proc.run(inbox);
       await proc.run(inbox);
       await proc.processPending();
@@ -246,8 +246,8 @@ void main() {
     });
 
     test('only touches events received on or after the date', () async {
-      inbox.add('old unknown', at: 1000);
-      inbox.add('new unknown', at: 9000);
+      inbox.add('Rs.1 old unknown', at: 1000);
+      inbox.add('Rs.1 new unknown', at: 9000);
       await proc.run(inbox);
       now = 200000;
       await proc.reprocess(from: 5000);
@@ -260,7 +260,7 @@ void main() {
   group('lock', () {
     test('a fresh lock held elsewhere makes the run skip', () async {
       await db.into(db.syncState).insert(SyncStateCompanion.insert(key: InboxProcessor.lockKey, value: '$now'));
-      inbox.add('nope');
+      inbox.add('Rs.1 nope');
       expect(await proc.run(inbox), isFalse);
       expect(inbox.rows, hasLength(1));
     });
@@ -268,7 +268,7 @@ void main() {
     test('a stale lock is taken over, and the lock is released after a run', () async {
       await db.into(db.syncState).insert(
           SyncStateCompanion.insert(key: InboxProcessor.lockKey, value: '${now - InboxProcessor.lockTimeoutMs - 1}'));
-      inbox.add('nope');
+      inbox.add('Rs.1 nope');
       expect(await proc.run(inbox), isTrue);
       expect(await db.select(db.syncState).get(), isEmpty);
     });

@@ -49,3 +49,6 @@ app.*.map.json
 
 # Local-only tool settings
 .impeccable/config.local.json
+
+# Local-only tests over real, un-anonymised data. Never commit.
+test/_local/

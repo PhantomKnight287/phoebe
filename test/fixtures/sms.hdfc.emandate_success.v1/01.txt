@@ -1,0 +1,7 @@
+AutoPay (E-mandate) Success!
+For Google Play
+Txn Amt:INR299.00
+Dt:21/12/2026
+Via:HDFC Bank DC 9473
+Mandate ID: AbCdEf1234
+For queries/block+reissue, Call 18002586161/SMS BLOCK DC 9473 to 7308080808

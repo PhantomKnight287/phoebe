@@ -1,0 +1,18 @@
+{
+  "source": "sms",
+  "origin": "AD-HDFCBK-S",
+  "receivedAt": "2025-12-06T13:57:03+05:30",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 33200,
+    "occurredAt": "2025-12-06T13:57:03+05:30",
+    "accountLast4": "9751",
+    "instrument": "creditCard",
+    "merchantRaw": "user8356@hdfcbank",
+    "vpa": "user8356@hdfcbank",
+    "refNo": "312537431542",
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null
+  }
+}

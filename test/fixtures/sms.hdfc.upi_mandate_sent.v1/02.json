@@ -1,0 +1,18 @@
+{
+  "source": "sms",
+  "origin": "AD-HDFCBK-S",
+  "receivedAt": "2026-06-16T06:44:56+05:30",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 120000,
+    "occurredAt": "2026-06-16T06:44:56+05:30",
+    "accountLast4": "1270",
+    "instrument": "bank",
+    "merchantRaw": "INDmoney",
+    "vpa": null,
+    "refNo": "235413981117",
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null
+  }
+}

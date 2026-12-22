@@ -1,0 +1,4 @@
+Alert:
+INR.130.00 will be debited on 23/12/2026 from HDFC Bank Card 9473 for Google Play
+ID:AbCdEf1234
+Act:https://1.hdfc.bank.in/HDFCBK/a/Xx0Yy1Zz

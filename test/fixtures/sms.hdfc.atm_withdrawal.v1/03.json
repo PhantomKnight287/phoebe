@@ -1,0 +1,18 @@
+{
+  "source": "sms",
+  "origin": "AD-HDFCBK-S",
+  "receivedAt": "2025-08-31T18:28:31+05:30",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 500000,
+    "occurredAt": "2025-08-31T18:28:00+05:30",
+    "accountLast4": "9473",
+    "instrument": "bank",
+    "merchantRaw": "ATM +SECTOR 9- DELHI",
+    "vpa": null,
+    "refNo": null,
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": 12345678
+  }
+}

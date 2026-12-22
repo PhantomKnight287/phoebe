@@ -1,0 +1,18 @@
+{
+  "source": "sms",
+  "origin": "VM-HDFCBK-S",
+  "receivedAt": "2026-06-02T19:34:37+05:30",
+  "expect": {
+    "direction": "credit",
+    "amountPaise": 1499986,
+    "occurredAt": "2026-06-02T19:34:37+05:30",
+    "accountLast4": "1270",
+    "instrument": "bank",
+    "merchantRaw": "NEFT Cr-CITI0100000-WISE PAYMENTS IPL PA CB EXP ESCROW-TEST USER-CITIN00000000000",
+    "vpa": null,
+    "refNo": null,
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": 12345678
+  }
+}

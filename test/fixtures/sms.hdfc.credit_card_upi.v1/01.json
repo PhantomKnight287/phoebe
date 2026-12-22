@@ -1,0 +1,18 @@
+{
+  "source": "sms",
+  "origin": "JX-HDFCBK-S",
+  "receivedAt": "2026-12-22T14:28:08+05:30",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 8500,
+    "occurredAt": "2026-12-22T14:28:08+05:30",
+    "accountLast4": "3453",
+    "instrument": "creditCard",
+    "merchantRaw": "*user3295@ybl",
+    "vpa": "*user3295@ybl",
+    "refNo": "303671714234",
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null
+  }
+}

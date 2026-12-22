@@ -1,0 +1,18 @@
+{
+  "source": "sms",
+  "origin": "VM-HDFCBK-S",
+  "receivedAt": "2025-11-02T10:20:01+05:30",
+  "expect": {
+    "direction": "credit",
+    "amountPaise": 200,
+    "occurredAt": "2025-11-02T10:20:01+05:30",
+    "accountLast4": "1270",
+    "instrument": "bank",
+    "merchantRaw": "googlepay@axisbank",
+    "vpa": "googlepay@axisbank",
+    "refNo": "632774034557",
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "source": "sms",
+  "origin": "JX-HDFCBK",
+  "receivedAt": "2025-01-16T13:02:18+05:30",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 927811,
+    "occurredAt": "2025-01-16T13:02:18+05:30",
+    "accountLast4": "1270",
+    "instrument": "bank",
+    "merchantRaw": "HDFC BANK DIGITAL CREDIT CARD PAYMENT",
+    "vpa": null,
+    "refNo": "801293648142",
+    "looksLikeCardBillPayment": true,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null
+  }
+}
