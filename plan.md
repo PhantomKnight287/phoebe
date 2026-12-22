@@ -41,7 +41,7 @@ The app must keep what the old tracker did well. It recognises Indian merchants 
 | Biometric auth | `local_auth` (approved 2026-12-20, §8.11) |
 | Home screen widgets | `home_widget` plus native Kotlin layouts (approved 2026-12-20, §8.10) |
 | Formatting | `intl` with `en_IN` locale (₹1,23,456.00 grouping) |
-| Local notifications | `flutter_local_notifications` (actionable notifications for categorisation) |
+| Local notifications | `flutter_local_notifications` (sticky, actionable categorisation notifications, §7.4) |
 | Tests | `flutter_test`, `drift` in-memory DB tests, golden tests for key widgets |
 
 Min SDK 29 (Android 10) and target the latest SDK. Only arm64.
@@ -250,7 +250,7 @@ Runs in `process_inbox`, after `imap_poll` and on app resume. It's a single seri
 4. **Resolve account** by last4 and instrument hint. An unknown last4 creates a draft account that goes to the Review queue.
 5. **Categorize** (§7).
 6. **Transfer matching** (§6.1).
-7. If the category is still null or confidence is under 60, post an **actionable notification** (§7.4).
+7. If the category is still null or confidence is under 60, post a **sticky categorisation notification** (§7.4) that stays until the user picks a category.
 
 ### 6.1 Transfer matcher
 
@@ -289,15 +289,24 @@ Lowercase. Strip the `upi/`, `upi-`, `pos `, `ecom ` prefixes, RRNs/long digit r
    - Fees & Charges: annual fee, late fee, gst on, finance charge, surcharge, forex markup
    - Investments: zerodha, groww, kuvera, coin, indian clearing corp, nps, ppf
 5. **Learned merchant default**: once the user categorises a merchant, `merchants.default_category_id` is set.
-6. **Fallback**: no category, confidence 0, goes to the Review queue and an actionable notification.
+6. **Fallback**: no category, confidence 0. It goes to the Review queue and a sticky notification that forces a choice (§7.4).
 
 There's no LLM and no network categorisation.
 
 ### 7.3 Confidence
 User rule = 100, learned merchant = 95, VPA/BBPS = 90, seed exact/prefix = 85, seed contains = 70, seed regex = 65.
 
-### 7.4 Actionable categorisation notification
-"₹240 · XYZ ENTERPRISES · HDFC ••1234" with up to 3 action buttons (the user's top-3 most-used categories in the last 30 days) and "Other…", which opens the app. Choosing a category creates a user rule for that normalised merchant and re-categorises past uncategorised transactions from the same merchant. Notification actions are handled in Kotlin → WorkManager → Dart, so this works without opening the app.
+### 7.4 Sticky categorisation notification (required)
+
+Every expense must end up with a category. When §7.2 can't guess one (no category, or confidence under 60), the app **makes the user choose** through a sticky notification that stays until a category is picked.
+
+- **Sticky:** posted as an ongoing notification (`setOngoing(true)`, `FLAG_NO_CLEAR`, `setAutoCancel(false)`), so "Clear all" doesn't remove it. Android 14+ still lets users swipe ongoing notifications away, so each one also carries a `deleteIntent`. If it's swiped away while the transaction is still uncategorised, the next `process_inbox` run (or app resume) posts it again, and a swipe-away never counts as an answer. The notification goes away only when the transaction gets a category (from the notification, the Review queue or the detail sheet), or when it's deleted or hidden.
+- **Content:** "₹240 · XYZ ENTERPRISES · HDFC ••1234" with up to 3 action buttons (the user's top-3 most-used categories in the last 30 days) and **"Other…"**. "Other…" opens the app straight on the category picker for that transaction, with "New category…" available (custom categories). Credits never show an amount, per §8.11: "Money received · XYZ · HDFC ••1234".
+- **Effect of a choice:** it creates a user rule for that normalised merchant (§7.2) and re-categorises past uncategorised transactions from the same merchant. Their sticky notifications are cancelled too. Actions are handled in Kotlin → WorkManager → Dart, so this works without opening the app and from the cover screen (§8.8).
+- **Volume:** at most 3 per-transaction notifications at a time, newest first. Beyond that, one sticky summary "5 transactions need a category" opens the Review queue. All of them share one notification group and channel ("Needs a category", importance default, no sound after the first).
+- **Scope:** only expenses and fees. Transfers, card bill payments, refunds linked to an original, and cashback are never asked about. Only transactions from the last 48 hours notify. Older ones (a history import, an Axio import, a re-read after a parser update) go to the Review queue silently, so an import never floods the shade.
+- **In the app:** while anything needs a category, Home shows a pinned Review row with the count (lime edge, §8.1). It can't be dismissed, only emptied.
+- `POST_NOTIFICATIONS` is requested in onboarding. If it's denied, the pinned Review row is the only prompt, and Settings shows that notifications are off.
 
 ---
 
@@ -343,7 +352,7 @@ Funds are **virtual envelopes** on top of real money. They don't move money betw
 - **Pay from fund** (spend): link an actual expense transaction to the fund. The expense still counts as normal spend in categories and groups, and the fund balance reduces. This is how "I saved for the trip, then spent it" works without double counting.
 
 **Linking a fund to a group** (`linked_group_id`, `spend_mode`)
-- `ask`: when a new expense joins the linked group, the categorisation notification (§7.4) or the Review queue asks "Pay from Travel fund?" with Yes/No.
+- `ask`: when a new expense joins the linked group, the sticky categorisation notification (§7.4) or the Review queue asks "Pay from Travel fund?" with Yes/No.
 - `auto`: create the spend entry automatically, up to the fund's balance. If the expense exceeds the balance, take what's available and flag the remainder in Review.
 - `never`: only manual linking.
 
@@ -445,7 +454,7 @@ Golden-test every one of these, including at font scale 1.3.
   - Handle the transition between cover and inner display (fold/unfold) without losing state, scroll position or an open sheet, and without restarting the process or background work.
   - Keep touch targets at 48dp or more, with no controls that depend on hover or tiny precision taps. Text stays at the §8.3 scale and must not clip at the system font scale (test at 1.3).
   - Prioritise glanceable use on the cover: Home's month-to-date spend, the Review queue count, and one-tap categorisation must be reachable without horizontal scrolling or clipped content. Long lists (Activity) stay single-column. Bottom sheets must fit the shorter height and scroll internally.
-  - Actionable categorisation notifications (§7.4) must work from the cover screen without opening the app.
+  - Sticky categorisation notifications (§7.4) must work from the cover screen without opening the app.
   - Check app-wide: the bottom nav, the transaction detail sheet, and the onboarding/permissions checklist must render cleanly on the cover screen.
   - Samsung may restrict which apps run on the cover screen by default; the permissions checklist (§9.1) should include the cover-screen app allowance step (Settings, then Advanced features, then Labs / "Cover screen apps" or the equivalent on this One UI version, shown as text if it can't be deep-linked).
 
@@ -542,8 +551,8 @@ Kotlin listener, allowlist, rebind, permission status, and the Sources screen wi
 *Accept:* a sub-₹500 UPI payment appears within seconds with no SMS.
 
 **M4: Dedup and categorisation**
-Dedup engine with enrichment, normalisation, seed rules, user rules, learned merchants, confidence, the actionable notification and the Review queue.
-*Accept:* one payment seen via notification, SMS and email gives exactly one transaction with 3 sources. Zomato/Blinkit/TPDDL/IGL/MNGL categorise correctly with zero taps.
+Dedup engine with enrichment, normalisation, seed rules, user rules, learned merchants, confidence, the sticky categorisation notification (§7.4) and the Review queue.
+*Accept:* one payment seen via notification, SMS and email gives exactly one transaction with 3 sources. Zomato/Blinkit/TPDDL/IGL/MNGL categorise correctly with zero taps. An unknown merchant raises a sticky notification that survives "Clear all", comes back after a swipe-away, and goes away only when a category is chosen (from the notification, without opening the app). A history import raises no notifications.
 
 **M5: Transfers and credit cards**
 Transfer matcher (CC bill, self, wallet, refund, cashback), the spend definition applied in all aggregates, card account balances and due dates, and undo for links.

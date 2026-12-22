@@ -242,6 +242,12 @@ domain logic can be built against hand-written `ParsedTxn` objects).
   and the card account is deleted (`AccountsRepository.makeDebitCardOf`).
   `CreditCardCard` no longer overflows with long names (name truncates,
   amount scales down above 150 px); goldens `credit_card_long_name_*`.
+- 2026-12-22 (user request): plan §7.4 is now a **sticky categorisation
+  notification** that forces a category choice: ongoing + no-clear,
+  re-posted after a swipe-away (`deleteIntent`, Android 14+ allows swipes),
+  cleared only when categorised, max 3 + a sticky summary, last 48 h only
+  (imports never notify), expenses/fees only, pinned Review row on Home.
+  Built in M4; M4 acceptance updated.
 - 2026-12-22: **Erase all data** (Settings > Data): confirm dialog, then
   `local_auth`; `eraseAllData` empties every table (children first), reseeds
   categories, VACUUMs, clears `raw_inbox.db`. Keeps the DB key and schema;
