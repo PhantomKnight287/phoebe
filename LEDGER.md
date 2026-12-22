@@ -237,6 +237,11 @@ domain logic can be built against hand-written `ParsedTxn` objects).
   over a standalone card with the same number). New `InstrumentHint.debitCard`.
   `InboxProcessor.resolverVersion` is part of `parser_set`, so bumping it
   retries failed events.
+- 2026-12-22: Card account form has **"This is a debit card"**: pick a bank
+  account; the card's number is linked to it, its transactions move there
+  and the card account is deleted (`AccountsRepository.makeDebitCardOf`).
+  `CreditCardCard` no longer overflows with long names (name truncates,
+  amount scales down above 150 px); goldens `credit_card_long_name_*`.
 - 2026-12-22: **Axis Bank parsers** (6) from the user's SMS (pulled over
   adb): UPI debit/credit (P2A only seen), NEFT credit, account debit, card
   spend (INR only), card payment received. Only 1-3 samples each exist

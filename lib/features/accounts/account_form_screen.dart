@@ -13,6 +13,7 @@ import '../../ui/theme/tokens.dart';
 import '../../ui/theme/typography.dart';
 import '../../ui/widgets/fields.dart';
 import '../../ui/widgets/keys.dart';
+import '../../ui/widgets/picker.dart';
 import '../../ui/widgets/raised.dart';
 import '../../ui/widgets/sheet.dart';
 
@@ -162,6 +163,34 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     setState(() => _error = msg);
   }
 
+  /// A card that is really a debit card: link it to its bank account, move
+  /// its transactions there and remove the card.
+  Future<void> _makeDebitCard() async {
+    final AccountsRepository repo = ref.read(accountsRepositoryProvider);
+    final List<Account> banks = (await repo.watchActive().first)
+        .where((Account a) => a.type == AccountType.bank)
+        .toList();
+    if (!mounted) return;
+    if (banks.isEmpty) return _fail('Add the bank account first, then link this card to it');
+    final int? bankId = await showPicker<int>(
+      context,
+      title: 'Debit card of which account?',
+      options: <PickerOption<int>>[
+        for (final Account b in banks)
+          PickerOption<int>(
+            value: b.id,
+            label: b.name,
+            subtitle: b.last4 == null ? b.institution : '${b.institution} ••${b.last4}'.trim(),
+          ),
+      ],
+    );
+    if (bankId == null) return;
+    await repo.makeDebitCardOf(cardId: widget.existing!.id, bankId: bankId);
+    ref.read(inboxProcessorProvider).reprocess(from: 0).ignore();
+    await Haptics.success();
+    if (mounted) Navigator.of(context).pop();
+  }
+
   Future<void> _archive() async {
     await ref.read(accountsRepositoryProvider).archive(widget.existing!.id);
     Haptics.medium();
@@ -286,6 +315,16 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
             if (_editing) ...<Widget>[
               const SizedBox(height: 12),
               GhostKey(label: 'Archive account', onTap: _archive),
+            ],
+            if (_editing && widget.existing!.type == AccountType.creditCard) ...<Widget>[
+              const SizedBox(height: 12),
+              GhostKey(label: 'This is a debit card', onTap: _makeDebitCard),
+              const SizedBox(height: 6),
+              Text(
+                'Moves its transactions to the bank account it draws from.',
+                style: PhoebeText.caption(t),
+                textAlign: TextAlign.center,
+              ),
             ],
           ],
         ),

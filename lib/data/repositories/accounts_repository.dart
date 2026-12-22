@@ -76,6 +76,33 @@ class AccountsRepository {
           c.last4,
       ];
 
+  /// Turns a card account (often auto-created from an SMS) into a debit
+  /// card of [bankId]: its number is linked to the bank account, its
+  /// transactions move there, and the card account is removed. Future
+  /// messages for that card land on the bank account.
+  Future<void> makeDebitCardOf({required int cardId, required int bankId}) => _db.transaction(() async {
+        final Account? card = await byId(cardId);
+        final Account? bank = await byId(bankId);
+        if (card == null || card.type != AccountType.creditCard) {
+          throw ArgumentError.value(cardId, 'cardId', 'not a card account');
+        }
+        if (bank == null || bank.type != AccountType.bank) {
+          throw ArgumentError.value(bankId, 'bankId', 'not a bank account');
+        }
+        final String? last4 = card.last4;
+        if (last4 != null && last4.isNotEmpty) {
+          await _db.into(_db.accountCards).insert(
+                AccountCardsCompanion.insert(accountId: bankId, last4: last4),
+                mode: InsertMode.insertOrIgnore,
+              );
+        }
+        await (_db.update(_db.transactions)..where((Transactions t) => t.accountId.equals(cardId)))
+            .write(TransactionsCompanion(accountId: Value<int>(bankId)));
+        await (_db.update(_db.accountCards)..where((AccountCards c) => c.accountId.equals(cardId)))
+            .write(AccountCardsCompanion(accountId: Value<int>(bankId)));
+        await (_db.delete(_db.accounts)..where((Accounts a) => a.id.equals(cardId))).go();
+      });
+
   Future<void> setLinkedCards(int accountId, List<String> last4s) => _db.transaction(() async {
         await (_db.delete(_db.accountCards)..where((AccountCards c) => c.accountId.equals(accountId))).go();
         for (final String l in last4s) {

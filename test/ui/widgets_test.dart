@@ -456,4 +456,29 @@ void main() {
       await expectLater(_g, matchesGoldenFile('goldens/nav.png'));
     });
   });
+
+  group('credit card card layout', () {
+    for (final double scale in <double>[1.0, 1.3]) {
+      testWidgets('a long name and a large revealed outstanding fit the Home strip width (scale $scale)', (
+        WidgetTester tester,
+      ) async {
+        await pumpGolden(
+          tester,
+          const CreditCardCard(
+            width: 290,
+            name: 'HDFC Bank Card 9473',
+            last4: '9473',
+            outstandingPaise: 123456789,
+            limitUsed: 0.5,
+            dueInDays: 3,
+          ),
+          revealed: true,
+          textScale: scale,
+        );
+        expect(tester.takeException(), isNull);
+        expect(find.text('HDFC Bank Card 9473'), findsOneWidget);
+        await expectLater(_g, matchesGoldenFile('goldens/credit_card_long_name_$scale.png'));
+      });
+    }
+  });
 }

@@ -251,58 +251,73 @@ class CreditCardCard extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: <Widget>[
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          Container(
-                            width: 30,
-                            height: 30,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: white,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              name[0].toUpperCase(),
-                              style: s.copyWith(
-                                color: t.creditCard,
-                                fontWeight: FontWeight.w700,
+                      Expanded(
+                        child: Row(
+                          children: <Widget>[
+                            Container(
+                              width: 30,
+                              height: 30,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: white,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                name[0].toUpperCase(),
+                                style: s.copyWith(
+                                  color: t.creditCard,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 10),
-                          Text(
-                            name,
-                            style: s.copyWith(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 16,
+                            const SizedBox(width: 10),
+                            // Long names ("HDFC Bank Card 9473") truncate
+                            // rather than push the amount off the card.
+                            Flexible(
+                              child: Text(
+                                name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: s.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 16,
+                                ),
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: <Widget>[
-                          Text(
-                            'OUTSTANDING',
-                            style: s.copyWith(
-                              fontSize: 10,
-                              letterSpacing: 2,
-                              color: white.withValues(alpha: 0.8),
-                            ),
+                      const SizedBox(width: 12),
+                      ConstrainedBox(
+                        // Huge amounts shrink; normal ones keep full size.
+                        constraints: const BoxConstraints(maxWidth: 150),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerRight,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: <Widget>[
+                              Text(
+                                'OUTSTANDING',
+                                style: s.copyWith(
+                                  fontSize: 10,
+                                  letterSpacing: 2,
+                                  color: white.withValues(alpha: 0.8),
+                                ),
+                              ),
+                              AmountText(
+                                outstandingPaise,
+                                sensitive: true,
+                                style: s.copyWith(
+                                  fontSize: 21,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -0.5,
+                                ),
+                              ),
+                            ],
                           ),
-                          AmountText(
-                            outstandingPaise,
-                            sensitive: true,
-                            style: s.copyWith(
-                              fontSize: 21,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: -0.5,
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     ],
                   ),
@@ -310,14 +325,19 @@ class CreditCardCard extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: <Widget>[
-                      Text(
-                        '•••• •••• •••• ${last4.isEmpty ? '••••' : last4}',
-                        style: s.copyWith(
-                          fontSize: 14,
-                          letterSpacing: 3,
-                          color: white.withValues(alpha: 0.9),
+                      Flexible(
+                        child: Text(
+                          '•••• •••• •••• ${last4.isEmpty ? '••••' : last4}',
+                          maxLines: 1,
+                          overflow: TextOverflow.clip,
+                          style: s.copyWith(
+                            fontSize: 14,
+                            letterSpacing: 3,
+                            color: white.withValues(alpha: 0.9),
+                          ),
                         ),
                       ),
+                      const SizedBox(width: 8),
                       Container(
                         width: 38,
                         height: 28,
@@ -338,19 +358,26 @@ class CreditCardCard extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: <Widget>[
-                      Text(
-                        '${(limitUsed * 100).round()}% of limit used',
-                        style: s.copyWith(
-                          fontSize: 12.5,
-                          color: white.withValues(alpha: 0.85),
+                      Flexible(
+                        child: Text(
+                          '${(limitUsed * 100).round()}% of limit used',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: s.copyWith(
+                            fontSize: 12.5,
+                            color: white.withValues(alpha: 0.85),
+                          ),
                         ),
                       ),
+                      const SizedBox(width: 8),
                       Text(
                         dueInDays == null
                             ? 'Due date not set'
                             : (dueInDays == 0
                                   ? 'Due today'
-                                  : (dueInDays == 1 ? 'Due in 1 day' : 'Due in $dueInDays days')),
+                                  : (dueInDays == 1
+                                        ? 'Due in 1 day'
+                                        : 'Due in $dueInDays days')),
                         style: s.copyWith(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,

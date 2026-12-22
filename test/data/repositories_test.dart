@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phoebe/data/db/database.dart';
+import 'package:phoebe/data/db/tables.dart';
 import 'package:phoebe/data/repositories/accounts_repository.dart';
 import 'package:phoebe/data/repositories/categories_repository.dart';
 import 'package:phoebe/data/repositories/transactions_repository.dart';
@@ -249,6 +250,28 @@ void linkedCardTests() {
       expect(AccountsRepository.parseLast4List(' 9473, 9977 9473'), <String>['9473', '9977']);
       expect(AccountsRepository.parseLast4List('947'), isNull);
       expect(AccountsRepository.parseLast4List('9473,abcd'), isNull);
+    });
+
+    test('a card becomes a debit card of a bank account: link, move transactions, remove the card', () async {
+      final int bank = await repo.add(AccountsCompanion.insert(name: 'HDFC', type: AccountType.bank, last4: const Value<String?>('1270')));
+      final int card = await repo.add(AccountsCompanion.insert(name: 'HDFC Bank Card 9473', type: AccountType.creditCard, last4: const Value<String?>('9473')));
+      final TransactionsRepository txns = TransactionsRepository(db, now: () => 1);
+      final int t = await txns.add(NewTransaction(
+        accountId: card, direction: TxnDirection.debit, amountPaise: 29900, occurredAt: 5, kind: TxnKind.expense));
+
+      await repo.makeDebitCardOf(cardId: card, bankId: bank);
+
+      expect(await repo.linkedCards(bank), <String>['9473']);
+      expect((await (db.select(db.transactions)..where((Transactions x) => x.id.equals(t))).getSingle()).accountId, bank);
+      expect(await repo.byId(card), isNull);
+    });
+
+    test('only a card can become a debit card, and only of a bank account', () async {
+      final int bank = await repo.add(AccountsCompanion.insert(name: 'HDFC', type: AccountType.bank));
+      final int other = await repo.add(AccountsCompanion.insert(name: 'Other', type: AccountType.bank));
+      final int card = await repo.add(AccountsCompanion.insert(name: 'Card', type: AccountType.creditCard));
+      expect(() => repo.makeDebitCardOf(cardId: other, bankId: bank), throwsArgumentError);
+      expect(() => repo.makeDebitCardOf(cardId: card, bankId: card), throwsArgumentError);
     });
 
     test('setLinkedCards replaces the list', () async {
