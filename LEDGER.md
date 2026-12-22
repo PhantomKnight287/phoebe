@@ -4,7 +4,7 @@ This file is the memory of the project. Whoever (human or agent) works next
 reads it **first**, does the next task, and updates it **last**. Conversation
 context does not survive; this file does.
 
-Last updated: 2026-12-22 (M2 framework session). Update the date each time.
+Last updated: 2026-12-22 (M2 parsers session). Update the date each time.
 
 ## How to resume (do this every session)
 
@@ -26,7 +26,7 @@ Last updated: 2026-12-22 (M2 framework session). Update the date each time.
 |---|---|
 | M0 Scaffold and design system | Done, except the on-device check (see blockers) |
 | M1 Data layer and manual entry | Done in code and tests; Android debug APK builds (2026-12-22); on-device check pending |
-| M2 SMS capture, parser framework, debug inbox | **In progress.** Framework, capture, debug inbox done; **parsers blocked on SMS samples** |
+| M2 SMS capture, parser framework, debug inbox | **In progress.** 20 HDFC parsers, dedup, linked cards done; on-device check with the user pending |
 | M3 Notification listener | Not started. Needs user notification samples |
 | M4 Dedup and categorisation | Not started |
 | M5 Transfers and credit cards | Not started |
@@ -74,9 +74,28 @@ the debug inbox.
 - [x] Debug inbox screen (Unhandled | Ignored | All, sender chips, sheet with
       Copy message / Try again), reachable from Settings > Developer. Settings
       > Capture: Allow SMS access, Import past bank SMS.
-- [ ] **Blocked: SMS samples** (see "Questions for the user"). Then: one parser
-      per format with fixtures, negative fixtures, add to `parsers/all.dart`.
-- [ ] On device: grant SMS, import history, check the debug inbox shows the
+- [x] SMS pulled over adb (user approved, 2026-12-22): 2,992 HDFC messages
+      2023-07..2026-12. **20 parsers** in `parsers/hdfc/`, 3-4 anonymised
+      fixtures each, 16 negative fixtures. New ignore rules: promo sender
+      (`-P`), future deduct, declined, statement, no rupee amount.
+- [x] **Dedup pulled forward from M4** (`domain/dedup/dedup.dart`): same ref
+      => same; same format twice => different; else 10 min (card bill
+      credits: 5 days). Merges enrich empty fields, never user-edited ones.
+- [x] **Schema v2**: `account_cards` (data class `LinkedCard`) links debit
+      cards to a bank account; "Debit card last 4" in the account form.
+      Migration test added. Saving an account re-reads failed events; a
+      changed parser set (`sync_state.parser_set`) does too.
+- [x] Local-only checks (gitignored `test/_local/`, need
+      `PHOEBE_SMS_JSON=<dump>`): `coverage_test`, `pipeline_test`,
+      `bless_test` (fills fixture `expect` for human review). Real dump
+      result: 2991 events -> 1206 txns (100 triple, 52 double merges),
+      890 ignored, 643 failed (mostly 2023-24 formats).
+- [ ] Parsers for 2023-mid-2024 formats (~450 msgs): "Money Transfer:Rs",
+      "Amt Sent Rs", "HDFC Bank: Rs. credited to a/c", "Used Rs On HDFCBank
+      Card", "HDFC Bank: Rs debited", "Alert!You've spent". Also UPI LITE
+      top-up, UPI reversal on credit card (no last4; match original by UPI
+      ref in M5), old PIXEL messages with `<last 4 digits>` placeholder.
+- [ ] On device (app installed 2026-12-22, user doing it): grant SMS, import history, check the debug inbox shows the
       bank SMS, send a test SMS while the app is closed and confirm it is
       captured (WorkManager headless run, secure storage in background isolate).
 - [ ] When M2 acceptance is met: `CHANGELOG.md` entry.
@@ -144,7 +163,7 @@ domain logic can be built against hand-written `ParsedTxn` objects).
 
 ## Questions for the user
 
-- **SMS samples for M2 (asked 2026-12-22).** For each bank account and card,
+- (Answered 2026-12-22 by pulling SMS over adb.) **SMS samples for M2.** For each bank account and card,
   3 to 5 real messages of each type you get: UPI debit, UPI credit, card
   swipe/online spend, ATM withdrawal, NEFT/IMPS in and out, refund/reversal,
   card bill payment received, salary credit. Also 2 or 3 messages that must
@@ -155,8 +174,10 @@ domain logic can be built against hand-written `ParsedTxn` objects).
   balances, but keep wording, spacing and punctuation. Easiest route once the
   app is on the phone: Settings > Import past bank SMS, then Settings > Debug
   inbox > tap a message > Copy message (copies sender, time and text).
-- Which banks and cards (names and last 4) should be set up as accounts, so
-  the last4 matching can be tested against your real set?
+- User said one account (HDFC Bank 1270). SMS also show debit cards 9473
+  (current) and 9977 (old) and credit cards 9751, 3453 (RuPay), 2809 (PIXEL),
+  6366 (PIXEL Play). Asked which cards are theirs/active; until answered,
+  card messages stay failed ("No account ending ...").
 
 ## Decision log (newest last)
 
@@ -201,6 +222,12 @@ domain logic can be built against hand-written `ParsedTxn` objects).
 - Registry: a parser returning null just passes; only the ignore list marks
   `ignored`. Everything no parser reads is `failed` ("No parser matched") so
   it shows in the debug inbox.
+- 2026-12-22: HDFC dates do not follow the plan's four formats (`22-12`,
+  `22/12/26`, `2026-12-21:18:22:00`, `Dec 21 2026 6:22PM`, `17/NOV/2026`);
+  each parser reads its own via `istFrom`/`inferYear`/`exactOrReceived`.
+- USD AutoPay alerts are never parsed (no rupee amount); the rupee debit
+  comes in the matching debit-card "Spent" SMS.
+- Card bill payments still count as spend on the bank side until M5.
 - UI isolate and background isolate may open the SQLCipher file together;
   `busy_timeout = 5000` added, and the `inbox_lock` row (10-min stale timeout)
   serialises processing. Drift streams in the UI do not see background writes
