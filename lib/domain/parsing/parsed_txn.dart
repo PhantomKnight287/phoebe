@@ -23,6 +23,7 @@ class ParsedTxn {
     this.category,
     this.note,
     this.institution,
+    this.cardProduct,
   });
 
   final TxnDirection direction;
@@ -50,6 +51,10 @@ class ParsedTxn {
   /// Bank name for an account created from this message ("HDFC Bank").
   final String? institution;
 
+  /// A card's product name when the message gives no number ("Pixel Play").
+  /// Resolved against account names.
+  final String? cardProduct;
+
   /// The shape fixture files use (`test/fixtures/<parser_id>/NN.json`).
   Map<String, Object?> toJson() => <String, Object?>{
         'direction': direction.name,
@@ -67,5 +72,22 @@ class ParsedTxn {
         'category': category,
         'note': note,
         'institution': institution,
+        'cardProduct': cardProduct,
       };
+}
+
+/// Card product names that appear instead of a number, longest first, so
+/// "Pixel" never claims a "Pixel Play" card.
+const List<String> knownCardProducts = <String>['Pixel Play', 'Pixel'];
+
+/// Whether an account [name] refers to card [product].
+bool nameMatchesCardProduct(String name, String product) {
+  final String n = name.toLowerCase();
+  final String p = product.toLowerCase();
+  if (!n.contains(p)) return false;
+  for (final String longer in knownCardProducts) {
+    final String l = longer.toLowerCase();
+    if (l.length > p.length && l.startsWith(p) && n.contains(l)) return false;
+  }
+  return true;
 }

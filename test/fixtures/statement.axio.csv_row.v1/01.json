@@ -5,13 +5,19 @@
   "expect": {
     "direction": "debit",
     "amountPaise": 2000,
+    "occurredAt": "2026-12-21T20:18:00+05:30",
     "accountLast4": "1270",
     "instrument": "bank",
     "merchantRaw": "PUNE MAHANAGAR PARIVAHAN",
+    "vpa": null,
+    "refNo": null,
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null,
     "kind": "expense",
     "category": "Transport",
-    "institution": "HDFC Bank",
     "note": null,
-    "occurredAt": "2026-12-21T20:18:00+05:30"
+    "institution": "HDFC Bank",
+    "cardProduct": null
   }
 }

@@ -1,0 +1,23 @@
+{
+  "source": "sms",
+  "origin": "AD-HDFCBK",
+  "receivedAt": "2024-11-18T22:25:48+05:30",
+  "expect": {
+    "direction": "credit",
+    "amountPaise": 700000,
+    "occurredAt": "2024-11-18T22:25:48+05:30",
+    "accountLast4": "1270",
+    "instrument": "bank",
+    "merchantRaw": "user5511@axl",
+    "vpa": "user5511@axl",
+    "refNo": "412527390339",
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null,
+    "kind": null,
+    "category": null,
+    "note": null,
+    "institution": null,
+    "cardProduct": null
+  }
+}

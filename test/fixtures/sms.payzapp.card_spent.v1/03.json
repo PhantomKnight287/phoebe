@@ -1,0 +1,23 @@
+{
+  "source": "sms",
+  "origin": "VM-PAYZAP",
+  "receivedAt": "2025-04-20T12:36:52+05:30",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 50525,
+    "occurredAt": "2025-04-20T12:36:00+05:30",
+    "accountLast4": "2809",
+    "instrument": "creditCard",
+    "merchantRaw": "ZOMATO",
+    "vpa": null,
+    "refNo": null,
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null,
+    "kind": null,
+    "category": null,
+    "note": null,
+    "institution": "HDFC Bank",
+    "cardProduct": null
+  }
+}

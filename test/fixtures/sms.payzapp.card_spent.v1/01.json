@@ -1,0 +1,23 @@
+{
+  "source": "sms",
+  "origin": "AD-PAYZAP-S",
+  "receivedAt": "2026-03-12T14:34:11+05:30",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 60107,
+    "occurredAt": "2026-03-12T14:34:00+05:30",
+    "accountLast4": "2809",
+    "instrument": "creditCard",
+    "merchantRaw": "RAILWAY",
+    "vpa": null,
+    "refNo": null,
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null,
+    "kind": null,
+    "category": null,
+    "note": null,
+    "institution": "HDFC Bank",
+    "cardProduct": null
+  }
+}

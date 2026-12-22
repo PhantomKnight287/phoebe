@@ -11,6 +11,8 @@ import 'package:phoebe/data/repositories/raw_events_repository.dart';
 import 'package:phoebe/domain/enums.dart';
 import 'package:phoebe/domain/import/axio.dart';
 import 'package:phoebe/domain/parsing/parsers/axio_csv/csv_row.dart';
+import 'package:phoebe/domain/parsing/parsers/payzapp/card_payment_received.dart';
+import 'package:phoebe/domain/time.dart';
 import 'package:phoebe/domain/parsing/extract.dart';
 import 'package:phoebe/domain/parsing/parsed_txn.dart';
 import 'package:phoebe/domain/parsing/parser.dart';
@@ -459,6 +461,44 @@ void main() {
       ]);
       expect(r.unresolved, 1);
       expect(await txns(), isEmpty);
+    });
+  });
+
+  group('card product names (no number in the message)', () {
+    late InboxProcessor pz;
+    setUp(() => pz = InboxProcessor(db, ParserRegistry(<TxnParser>[PayzappCardPaymentReceived()]), now: () => now));
+
+    // Shape of a PayZapp card-payment SMS (values made up).
+    void payment(String product) => inbox.add(
+          'Dear Customer,\nPayment of Rs 100.00 received towards HDFC Bank $product Credit Card on 19/11/26 16:12.\nClick https://x.y/z to view limit.',
+          origin: 'AX-PAYZAP-S',
+          at: fromIst(2026, 11, 19, 16, 13),
+        );
+
+    test('resolves to the one card whose name contains the product', () async {
+      final int play = await account('HDFC Pixel Play 2809', AccountType.creditCard, '2809');
+      await account('HDFC Regalia', AccountType.creditCard, '9751');
+      payment('Pixel Play');
+      await pz.run(inbox);
+      final Txn t = (await txns()).single;
+      expect(t.accountId, play);
+      expect(t.kind, TxnKind.transfer);
+    });
+
+    test('"Pixel" does not match a "Pixel Play" card', () async {
+      await account('HDFC Pixel Play 2809', AccountType.creditCard, '2809');
+      final int pixel = await account('My Pixel card', AccountType.creditCard, '1111');
+      payment('Pixel');
+      await pz.run(inbox);
+      expect((await txns()).single.accountId, pixel);
+    });
+
+    test('no match or two matches stays failed and creates nothing', () async {
+      payment('Pixel Play');
+      await pz.run(inbox);
+      expect((await events()).single.status, RawStatus.failed);
+      expect((await events()).single.error, contains('Pixel Play'));
+      expect(await db.select(db.accounts).get(), isEmpty);
     });
   });
 

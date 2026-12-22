@@ -30,5 +30,6 @@ class HdfcPixelCardSpentUpi extends HdfcSmsParser {
         merchantRaw: x.group(2),
         vpa: x.group(2),
         refNo: x.group(3),
+        cardProduct: 'Pixel',
       );
 }

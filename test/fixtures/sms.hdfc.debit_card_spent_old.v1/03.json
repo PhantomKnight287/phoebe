@@ -1,0 +1,23 @@
+{
+  "source": "sms",
+  "origin": "BP-HDFCBK",
+  "receivedAt": "2023-09-10T16:59:51+05:30",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 118800,
+    "occurredAt": "2023-09-10T16:59:00+05:30",
+    "accountLast4": "9977",
+    "instrument": "debitCard",
+    "merchantRaw": "WWW AMAZON IN",
+    "vpa": null,
+    "refNo": null,
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": 12345678,
+    "kind": null,
+    "category": null,
+    "note": null,
+    "institution": null,
+    "cardProduct": null
+  }
+}

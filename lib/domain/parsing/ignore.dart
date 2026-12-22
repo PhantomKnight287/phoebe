@@ -45,11 +45,15 @@ final RegExp _mandateSetup =
 /// has its own alert.
 final RegExp _autopayActivation = RegExp(r'^AutoPay activation successful\.', caseSensitive: false);
 
+/// "Decline!" and "Payment Failed!" notices (PayZapp): no money moved.
+final RegExp _declineNotice = RegExp(r'^(Decline!|Payment Failed!)');
+
 final List<IgnoreRule> defaultIgnoreRules = <IgnoreRule>[
   IgnoreRule('ignore.promo_sender.v1', (String t, RawMessage m) => _promoSender.hasMatch(m.origin.trim())),
   IgnoreRule('ignore.future_debit.v1', (String t, RawMessage m) => _futureDebit.hasMatch(t)),
   IgnoreRule('ignore.future_deduct.v1', (String t, RawMessage m) => _futureDeduct.hasMatch(t)),
   IgnoreRule('ignore.declined.v1', (String t, RawMessage m) => _declined.hasMatch(t)),
+  IgnoreRule('ignore.decline_notice.v1', (String t, RawMessage m) => _declineNotice.hasMatch(m.body)),
   IgnoreRule('ignore.otp.v1', (String t, RawMessage m) => _otp.hasMatch(t) && !_pastTxn.hasMatch(t)),
   IgnoreRule('ignore.statement.v1', (String t, RawMessage m) => _statement.hasMatch(t) && !_pastTxn.hasMatch(t)),
   IgnoreRule('ignore.mandate_setup.v1', (String t, RawMessage m) => _mandateSetup.hasMatch(t) && !_pastTxn.hasMatch(t)),

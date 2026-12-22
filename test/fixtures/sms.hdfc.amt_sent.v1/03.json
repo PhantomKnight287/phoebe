@@ -1,0 +1,23 @@
+{
+  "source": "sms",
+  "origin": "VD-HDFCBK",
+  "receivedAt": "2024-03-20T20:06:31+05:30",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 23900,
+    "occurredAt": "2024-03-20T20:06:31+05:30",
+    "accountLast4": "1270",
+    "instrument": "bank",
+    "merchantRaw": "Jio Prepaid Recharges",
+    "vpa": null,
+    "refNo": "492242066144",
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null,
+    "kind": null,
+    "category": null,
+    "note": null,
+    "institution": null,
+    "cardProduct": null
+  }
+}

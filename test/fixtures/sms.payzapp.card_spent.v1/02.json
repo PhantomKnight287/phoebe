@@ -1,0 +1,23 @@
+{
+  "source": "sms",
+  "origin": "VD-PAYZAP-S",
+  "receivedAt": "2025-11-10T10:47:35+05:30",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 51328,
+    "occurredAt": "2025-11-10T10:47:00+05:30",
+    "accountLast4": "2809",
+    "instrument": "creditCard",
+    "merchantRaw": "PROTON AG* PROTON AG",
+    "vpa": null,
+    "refNo": null,
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null,
+    "kind": null,
+    "category": null,
+    "note": null,
+    "institution": "HDFC Bank",
+    "cardProduct": null
+  }
+}

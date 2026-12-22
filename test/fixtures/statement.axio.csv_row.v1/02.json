@@ -5,10 +5,19 @@
   "expect": {
     "direction": "debit",
     "amountPaise": 949900,
+    "occurredAt": "2023-08-03T11:58:00+05:30",
     "accountLast4": "9977",
     "instrument": "debitCard",
+    "merchantRaw": "SAMSUNG INDIA ELECTR",
+    "vpa": null,
+    "refNo": null,
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null,
     "kind": "expense",
     "category": "Shopping",
-    "occurredAt": "2023-08-03T11:58:00+05:30"
+    "note": null,
+    "institution": "HDFC Bank",
+    "cardProduct": null
   }
 }

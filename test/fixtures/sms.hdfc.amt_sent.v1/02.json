@@ -1,0 +1,23 @@
+{
+  "source": "sms",
+  "origin": "VM-HDFCBK",
+  "receivedAt": "2024-10-31T18:46:23+05:30",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 3055404,
+    "occurredAt": "2024-10-31T18:46:23+05:30",
+    "accountLast4": "1270",
+    "instrument": "bank",
+    "merchantRaw": "Amazon India",
+    "vpa": null,
+    "refNo": "653356623304",
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null,
+    "kind": null,
+    "category": null,
+    "note": null,
+    "institution": null,
+    "cardProduct": null
+  }
+}

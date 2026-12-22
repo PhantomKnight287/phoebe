@@ -1,0 +1,23 @@
+{
+  "source": "sms",
+  "origin": "CP-HDFCBK-S",
+  "receivedAt": "2026-12-10T15:36:08+05:30",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 8000,
+    "occurredAt": "2026-12-10T15:36:08+05:30",
+    "accountLast4": "3453",
+    "instrument": "creditCard",
+    "merchantRaw": "*8051@ybl",
+    "vpa": "*8051@ybl",
+    "refNo": "729239118054",
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null,
+    "kind": null,
+    "category": null,
+    "note": null,
+    "institution": null,
+    "cardProduct": null
+  }
+}

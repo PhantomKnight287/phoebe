@@ -5,9 +5,19 @@
   "expect": {
     "direction": "credit",
     "amountPaise": 299101,
+    "occurredAt": "2024-09-09T07:10:00+05:30",
     "accountLast4": null,
-    "kind": "refund",
+    "instrument": "bank",
+    "merchantRaw": "REV-UPI",
+    "vpa": null,
+    "refNo": null,
+    "looksLikeCardBillPayment": false,
     "looksLikeRefund": true,
-    "occurredAt": "2024-09-09T07:10:00+05:30"
+    "availableBalancePaise": null,
+    "kind": "refund",
+    "category": null,
+    "note": null,
+    "institution": "HDFC Bank",
+    "cardProduct": null
   }
 }

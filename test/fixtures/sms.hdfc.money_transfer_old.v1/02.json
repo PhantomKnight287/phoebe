@@ -1,0 +1,23 @@
+{
+  "source": "sms",
+  "origin": "JX-HDFCBK",
+  "receivedAt": "2023-12-06T11:30:19+05:30",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 200,
+    "occurredAt": "2023-12-06T11:30:19+05:30",
+    "accountLast4": "1270",
+    "instrument": "bank",
+    "merchantRaw": "Amazon India",
+    "vpa": null,
+    "refNo": "584000156810",
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null,
+    "kind": null,
+    "category": null,
+    "note": null,
+    "institution": null,
+    "cardProduct": null
+  }
+}

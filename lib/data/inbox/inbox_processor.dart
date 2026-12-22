@@ -54,7 +54,7 @@ class InboxProcessor {
   static const String parserSetKey = 'parser_set';
 
   /// Bump when account resolution changes, so failed events are retried.
-  static const int resolverVersion = 2;
+  static const int resolverVersion = 3;
 
   /// A lock older than this is from a killed run and may be taken over.
   static const int lockTimeoutMs = 10 * 60 * 1000;
@@ -298,6 +298,21 @@ class InboxProcessor {
   /// a bank account for account numbers. Two or more matches stay failed.
   Future<(Account?, String?)> _resolveAccount(ParsedTxn t, String parserId) async {
     final String? last4 = t.accountLast4;
+    final String? product = t.cardProduct;
+    if (last4 == null && product != null) {
+      final List<Account> named = (await (_db.select(_db.accounts)
+                ..where((Accounts a) => a.isArchived.equals(false) & a.type.equals(AccountType.creditCard.name)))
+              .get())
+          .where((Account a) => nameMatchesCardProduct(a.name, product))
+          .toList();
+      if (named.length == 1) return (named.single, null);
+      return (
+        null,
+        named.isEmpty
+            ? 'Message names the card only as "$product": include "$product" in that card\'s name'
+            : 'more than one card is named "$product"',
+      );
+    }
     if (last4 == null) return (null, 'Message names no account (no last 4 digits)');
     final Set<int> linked = (await (_db.selectOnly(_db.accountCards)
               ..addColumns(<Expression<Object>>[_db.accountCards.accountId])
@@ -355,7 +370,7 @@ class InboxProcessor {
   static String institutionFor(String parserId) {
     final List<String> parts = parserId.split('.');
     final String key = parts.length > 1 ? parts[1] : parserId;
-    return const <String, String>{'hdfc': 'HDFC Bank', 'axis': 'Axis Bank'}[key] ?? key.toUpperCase();
+    return const <String, String>{'hdfc': 'HDFC Bank', 'axis': 'Axis Bank', 'payzapp': 'HDFC Bank'}[key] ?? key.toUpperCase();
   }
 
   Future<bool> _locked(Future<void> Function() body) async {

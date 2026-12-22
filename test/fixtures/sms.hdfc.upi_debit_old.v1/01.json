@@ -1,0 +1,23 @@
+{
+  "source": "sms",
+  "origin": "CP-HDFCBK",
+  "receivedAt": "2023-09-01T11:26:59+05:30",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 2000,
+    "occurredAt": "2023-09-01T11:26:59+05:30",
+    "accountLast4": "1270",
+    "instrument": "bank",
+    "merchantRaw": "user2028@paytm",
+    "vpa": "user2028@paytm",
+    "refNo": "025044014549",
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null,
+    "kind": null,
+    "category": null,
+    "note": null,
+    "institution": null,
+    "cardProduct": null
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "source": "sms",
+  "origin": "JM-HDFCBK",
+  "receivedAt": "2023-12-10T13:36:26+05:30",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 58700,
+    "occurredAt": "2023-12-10T13:36:00+05:30",
+    "accountLast4": "9977",
+    "instrument": "debitCard",
+    "merchantRaw": "Steam Purchase",
+    "vpa": null,
+    "refNo": null,
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": 12345678,
+    "kind": null,
+    "category": null,
+    "note": null,
+    "institution": null,
+    "cardProduct": null
+  }
+}

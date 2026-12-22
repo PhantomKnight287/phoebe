@@ -1,0 +1,23 @@
+{
+  "source": "sms",
+  "origin": "VM-HDFCBK",
+  "receivedAt": "2023-11-16T20:19:07+05:30",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 67554,
+    "occurredAt": "2023-11-16T20:19:07+05:30",
+    "accountLast4": "1270",
+    "instrument": "bank",
+    "merchantRaw": "Zomato Online Order",
+    "vpa": null,
+    "refNo": "348115294150",
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null,
+    "kind": null,
+    "category": null,
+    "note": null,
+    "institution": null,
+    "cardProduct": null
+  }
+}

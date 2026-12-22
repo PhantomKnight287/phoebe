@@ -13,6 +13,11 @@
     "refNo": "738545323358",
     "looksLikeCardBillPayment": false,
     "looksLikeRefund": false,
-    "availableBalancePaise": null
+    "availableBalancePaise": null,
+    "kind": null,
+    "category": null,
+    "note": null,
+    "institution": null,
+    "cardProduct": "Pixel"
   }
 }

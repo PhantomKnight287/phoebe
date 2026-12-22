@@ -13,6 +13,11 @@
     "refNo": "171454590167",
     "looksLikeCardBillPayment": false,
     "looksLikeRefund": false,
-    "availableBalancePaise": null
+    "availableBalancePaise": null,
+    "kind": null,
+    "category": null,
+    "note": null,
+    "institution": null,
+    "cardProduct": null
   }
 }

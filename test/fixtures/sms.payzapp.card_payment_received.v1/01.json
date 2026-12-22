@@ -1,0 +1,23 @@
+{
+  "source": "sms",
+  "origin": "AX-PAYZAP-S",
+  "receivedAt": "2026-11-19T16:12:11+05:30",
+  "expect": {
+    "direction": "credit",
+    "amountPaise": 348871,
+    "occurredAt": "2026-11-19T16:12:00+05:30",
+    "accountLast4": null,
+    "instrument": "creditCard",
+    "merchantRaw": null,
+    "vpa": null,
+    "refNo": null,
+    "looksLikeCardBillPayment": true,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null,
+    "kind": null,
+    "category": null,
+    "note": null,
+    "institution": "HDFC Bank",
+    "cardProduct": "Pixel Play"
+  }
+}

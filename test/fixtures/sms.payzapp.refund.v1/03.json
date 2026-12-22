@@ -1,0 +1,23 @@
+{
+  "source": "sms",
+  "origin": "JM-PAYZAP",
+  "receivedAt": "2024-12-20T10:10:57+05:30",
+  "expect": {
+    "direction": "credit",
+    "amountPaise": 200,
+    "occurredAt": "2024-12-20T10:10:00+05:30",
+    "accountLast4": "2809",
+    "instrument": "creditCard",
+    "merchantRaw": "PAYZAPP",
+    "vpa": null,
+    "refNo": null,
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": true,
+    "availableBalancePaise": null,
+    "kind": null,
+    "category": null,
+    "note": null,
+    "institution": "HDFC Bank",
+    "cardProduct": "Pixel"
+  }
+}

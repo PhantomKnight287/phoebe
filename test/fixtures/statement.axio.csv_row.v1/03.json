@@ -5,10 +5,19 @@
   "expect": {
     "direction": "debit",
     "amountPaise": 129145,
+    "occurredAt": "2026-12-19T10:21:00+05:30",
     "accountLast4": "2809",
     "instrument": "creditCard",
+    "merchantRaw": "PROTON AG",
+    "vpa": null,
+    "refNo": null,
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null,
     "kind": "expense",
     "category": null,
-    "occurredAt": "2026-12-19T10:21:00+05:30"
+    "note": null,
+    "institution": "HDFC Bank",
+    "cardProduct": null
   }
 }

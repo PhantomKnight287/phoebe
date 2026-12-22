@@ -1,0 +1,6 @@
+{
+  "source": "sms",
+  "origin": "VM-PAYZAP-S",
+  "receivedAt": "2025-10-31T13:13:15+05:30",
+  "ignored": "ignore.decline_notice.v1"
+}

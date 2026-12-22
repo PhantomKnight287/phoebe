@@ -5,11 +5,19 @@
   "expect": {
     "direction": "credit",
     "amountPaise": 1339900,
+    "occurredAt": "2026-11-17T12:52:00+05:30",
+    "accountLast4": "3453",
     "instrument": "creditCard",
+    "merchantRaw": "PAYMENT RECEIVED",
+    "vpa": null,
+    "refNo": null,
+    "looksLikeCardBillPayment": true,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null,
     "kind": "transfer",
     "category": "Transfers",
-    "looksLikeCardBillPayment": true,
     "note": "BillPay/Credit Card payment",
-    "occurredAt": "2026-11-17T12:52:00+05:30"
+    "institution": "HDFC Bank",
+    "cardProduct": null
   }
 }

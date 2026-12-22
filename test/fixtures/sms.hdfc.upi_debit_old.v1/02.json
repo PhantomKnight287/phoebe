@@ -1,0 +1,23 @@
+{
+  "source": "sms",
+  "origin": "AD-HDFCBK",
+  "receivedAt": "2023-08-20T20:46:12+05:30",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 2000,
+    "occurredAt": "2023-08-20T20:46:12+05:30",
+    "accountLast4": "1270",
+    "instrument": "bank",
+    "merchantRaw": "zomato-orderpaytm",
+    "vpa": "zomato-orderpaytm",
+    "refNo": "555611401135",
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null,
+    "kind": null,
+    "category": null,
+    "note": null,
+    "institution": null,
+    "cardProduct": null
+  }
+}

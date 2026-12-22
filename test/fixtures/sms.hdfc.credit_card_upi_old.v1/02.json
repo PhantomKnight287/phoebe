@@ -1,0 +1,23 @@
+{
+  "source": "sms",
+  "origin": "AD-HDFCBK",
+  "receivedAt": "2024-09-09T13:05:40+05:30",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 299101,
+    "occurredAt": "2024-09-09T13:05:40+05:30",
+    "accountLast4": "9751",
+    "instrument": "creditCard",
+    "merchantRaw": "user8019@hdfcbank",
+    "vpa": "user8019@hdfcbank",
+    "refNo": "050715471008",
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null,
+    "kind": null,
+    "category": null,
+    "note": null,
+    "institution": null,
+    "cardProduct": null
+  }
+}

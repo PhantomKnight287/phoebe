@@ -1,4 +1,14 @@
 import '../parser.dart';
+import 'hdfc/credit_card_upi_v2.dart';
+import 'hdfc/money_transfer_old.dart';
+import 'hdfc/amt_sent.dart';
+import 'hdfc/upi_credit_old.dart';
+import 'hdfc/credit_card_upi_old.dart';
+import 'hdfc/upi_debit_old.dart';
+import 'hdfc/debit_card_spent_old.dart';
+import 'payzapp/card_spent.dart';
+import 'payzapp/card_payment_received.dart';
+import 'payzapp/refund.dart';
 import 'axio_csv/csv_row.dart';
 import 'axis/account_credited.dart';
 import 'axis/account_debit.dart';
@@ -56,5 +66,15 @@ final List<TxnParser> allParsers = <TxnParser>[
   AxisCreditCardSpent(),
   AxisCardPaymentReceived(),
   AxisAccountDebit(),
+  HdfcCreditCardUpiV2(),
+  HdfcMoneyTransferOld(),
+  HdfcAmtSent(),
+  HdfcUpiCreditOld(),
+  HdfcCreditCardUpiOld(),
+  HdfcUpiDebitOld(),
+  HdfcDebitCardSpentOld(),
+  PayzappCardSpent(),
+  PayzappCardPaymentReceived(),
+  PayzappRefund(),
   AxioCsvRow(),
 ];

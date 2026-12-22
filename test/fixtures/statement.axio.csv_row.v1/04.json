@@ -5,8 +5,19 @@
   "expect": {
     "direction": "credit",
     "amountPaise": 2000000,
+    "occurredAt": "2025-06-15T01:31:00+05:30",
+    "accountLast4": "1270",
+    "instrument": "bank",
+    "merchantRaw": "ACME SERVICES PVT LTD",
+    "vpa": null,
+    "refNo": null,
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null,
     "kind": "income",
     "category": "Income",
-    "occurredAt": "2025-06-15T01:31:00+05:30"
+    "note": null,
+    "institution": "HDFC Bank",
+    "cardProduct": null
   }
 }

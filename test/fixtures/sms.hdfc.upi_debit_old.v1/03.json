@@ -1,0 +1,23 @@
+{
+  "source": "sms",
+  "origin": "AD-HDFCBK",
+  "receivedAt": "2023-07-27T16:04:39+05:30",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 25000,
+    "occurredAt": "2023-07-27T16:04:39+05:30",
+    "accountLast4": "1270",
+    "instrument": "bank",
+    "merchantRaw": "paytmqr1jvtsf92x6paytm",
+    "vpa": "paytmqr1jvtsf92x6paytm",
+    "refNo": "138802720007",
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null,
+    "kind": null,
+    "category": null,
+    "note": null,
+    "institution": null,
+    "cardProduct": null
+  }
+}
