@@ -1,0 +1,68 @@
+import 'ignore.dart';
+import 'parsed_txn.dart';
+import 'parser.dart';
+import 'raw_message.dart';
+
+sealed class ParseOutcome {
+  const ParseOutcome();
+}
+
+class Parsed extends ParseOutcome {
+  const Parsed(this.txn, this.parserId);
+  final ParsedTxn txn;
+  final String parserId;
+}
+
+class Ignored extends ParseOutcome {
+  const Ignored(this.reason);
+
+  /// The ignore rule's id, recorded as the raw event's `parser_id`.
+  final String reason;
+}
+
+/// No parser read the message. It stays visible in the debug inbox.
+class Unhandled extends ParseOutcome {
+  const Unhandled(this.error);
+  final String error;
+}
+
+/// Ignore list first, then parsers in priority order; the first parser that
+/// returns a transaction wins (plan §5.3). Never throws.
+class ParserRegistry {
+  ParserRegistry(List<TxnParser> parsers, {List<IgnoreRule>? ignoreRules})
+      : _parsers = List<TxnParser>.unmodifiable(parsers),
+        _ignore = ignoreRules ?? defaultIgnoreRules {
+    final Set<String> seen = <String>{};
+    for (final TxnParser p in _parsers) {
+      if (!isValidParserId(p.id)) throw ArgumentError.value(p.id, 'id', 'not a versioned parser id');
+      if (!seen.add(p.id)) throw ArgumentError.value(p.id, 'id', 'duplicate parser id');
+    }
+  }
+
+  final List<TxnParser> _parsers;
+  final List<IgnoreRule> _ignore;
+
+  List<String> get parserIds => <String>[for (final TxnParser p in _parsers) p.id];
+
+  ParseOutcome run(RawMessage m) {
+    final String? reason = ignoreReason(m, _ignore);
+    if (reason != null) return Ignored(reason);
+
+    final List<String> errors = <String>[];
+    for (final TxnParser p in _parsers) {
+      try {
+        if (!p.canHandle(m)) continue;
+        final ParsedTxn? t = p.parse(m);
+        if (t == null) continue;
+        if (t.amountPaise <= 0) {
+          errors.add('${p.id}: amount ${t.amountPaise} is not positive');
+          continue;
+        }
+        return Parsed(t, p.id);
+      } catch (e) {
+        errors.add('${p.id}: $e');
+      }
+    }
+    return Unhandled(errors.isEmpty ? 'No parser matched' : errors.join('; '));
+  }
+}

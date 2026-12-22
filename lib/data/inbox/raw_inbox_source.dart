@@ -1,0 +1,26 @@
+import '../../domain/enums.dart';
+
+/// One row captured by Kotlin into the plain `raw_inbox.db` (plan §2).
+class InboxRow {
+  const InboxRow({
+    required this.id,
+    required this.source,
+    required this.origin,
+    required this.receivedAt,
+    required this.body,
+    this.title = '',
+  });
+  final int id;
+  final RawSource source;
+  final String origin;
+  final int receivedAt;
+  final String title;
+  final String body;
+}
+
+/// Where captured messages wait before Dart moves them into the encrypted
+/// database. Rows are deleted as soon as they are safely stored.
+abstract class RawInboxSource {
+  Future<List<InboxRow>> read({int limit = 200});
+  Future<void> delete(List<int> ids);
+}

@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../../domain/enums.dart';
+import '../../domain/parsing/parsed_txn.dart';
 import '../../domain/time.dart';
 import '../db/database.dart';
 import '../db/tables.dart';
@@ -62,6 +63,48 @@ class TransactionsRepository {
         updatedAt: n,
       ),
     );
+  }
+
+  /// A transaction read from a captured message, linked to its raw event
+  /// through `transaction_sources`. Not user-edited; confidence 70 until
+  /// categorisation (M4) raises or lowers it. Call inside a DB transaction.
+  Future<int> addParsed(Account account, ParsedTxn t, {required int rawEventId}) async {
+    if (t.amountPaise <= 0) {
+      throw ArgumentError.value(t.amountPaise, 'amountPaise', 'must be positive');
+    }
+    final int n = _now();
+    final int id = await _db.into(_db.transactions).insert(
+      TransactionsCompanion.insert(
+        accountId: account.id,
+        direction: t.direction,
+        amountPaise: t.amountPaise,
+        occurredAt: t.occurredAt,
+        kind: parsedKind(account.type, t),
+        merchantRaw: Value<String>(t.merchantRaw ?? ''),
+        refNo: Value<String?>(t.refNo),
+        counterpartyVpa: Value<String?>(t.vpa),
+        confidence: const Value<int>(70),
+        userEdited: const Value<bool>(false),
+        createdAt: n,
+        updatedAt: n,
+      ),
+    );
+    await _db.into(_db.transactionSources).insert(
+          TransactionSourcesCompanion.insert(transactionId: id, rawEventId: rawEventId),
+        );
+    return id;
+  }
+
+  /// First guess at a parsed transaction's kind. A credit on a card is never
+  /// income: it is a bill payment (transfer) or a refund. The transfer
+  /// matcher (M5) refines this.
+  static TxnKind parsedKind(AccountType type, ParsedTxn t) {
+    if (t.direction == TxnDirection.debit) return TxnKind.expense;
+    if (t.looksLikeRefund) return TxnKind.refund;
+    if (type == AccountType.creditCard) {
+      return t.looksLikeCardBillPayment ? TxnKind.transfer : TxnKind.refund;
+    }
+    return TxnKind.income;
   }
 
   /// A transfer between two of the user's accounts: a debit on [fromId], a

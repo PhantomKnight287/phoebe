@@ -1,0 +1,276 @@
+import 'package:drift/drift.dart' hide isNull, isNotNull;
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:phoebe/data/db/database.dart';
+import 'package:phoebe/data/inbox/inbox_processor.dart';
+import 'package:phoebe/data/inbox/raw_inbox_source.dart';
+import 'package:phoebe/data/repositories/raw_events_repository.dart';
+import 'package:phoebe/domain/enums.dart';
+import 'package:phoebe/domain/parsing/extract.dart';
+import 'package:phoebe/domain/parsing/parsed_txn.dart';
+import 'package:phoebe/domain/parsing/parser.dart';
+import 'package:phoebe/domain/parsing/raw_message.dart';
+import 'package:phoebe/domain/parsing/registry.dart';
+
+// A synthetic test-only format: "TEST <debit|credit> <amount> card <last4> [kind]".
+// It exists to drive the framework; it is not any bank's message.
+class TestParser extends TxnParser {
+  @override
+  String get id => 'sms.test.synthetic.v1';
+  final RegExp _re = RegExp(r'^TEST (debit|credit) (Rs\.\S+)(?: (card|acct) (\d{4}))?( refund| bill)?( throw)?$');
+  @override
+  bool canHandle(RawMessage m) => m.body.startsWith('TEST ');
+  @override
+  ParsedTxn? parse(RawMessage m) {
+    final RegExpMatch? x = _re.firstMatch(m.body);
+    if (x == null) return null;
+    if (x.group(6) != null) throw StateError('parser bug');
+    return ParsedTxn(
+      direction: x.group(1) == 'debit' ? TxnDirection.debit : TxnDirection.credit,
+      amountPaise: amountsInPaise(x.group(2)!).first,
+      occurredAt: m.receivedAt,
+      accountLast4: x.group(4),
+      instrument: switch (x.group(3)) {
+        'card' => InstrumentHint.creditCard,
+        'acct' => InstrumentHint.bank,
+        _ => InstrumentHint.unknown,
+      },
+      merchantRaw: 'SHOP',
+      refNo: '123456789012',
+      looksLikeRefund: x.group(5) == ' refund',
+      looksLikeCardBillPayment: x.group(5) == ' bill',
+    );
+  }
+}
+
+class FakeInbox implements RawInboxSource {
+  final List<InboxRow> rows = <InboxRow>[];
+  int _next = 1;
+  void add(String body, {String origin = 'AB-TESTER', int at = 5000}) =>
+      rows.add(InboxRow(id: _next++, source: RawSource.sms, origin: origin, receivedAt: at, body: body));
+  @override
+  Future<List<InboxRow>> read({int limit = 200}) async => rows.take(limit).toList();
+  @override
+  Future<void> delete(List<int> ids) async => rows.removeWhere((InboxRow r) => ids.contains(r.id));
+}
+
+void main() {
+  late PhoebeDatabase db;
+  late RawEventsRepository raw;
+  late InboxProcessor proc;
+  late FakeInbox inbox;
+  int now = 100000;
+
+  setUp(() {
+    db = PhoebeDatabase(NativeDatabase.memory());
+    raw = RawEventsRepository(db);
+    inbox = FakeInbox();
+    now = 100000;
+    proc = InboxProcessor(db, ParserRegistry(<TxnParser>[TestParser()]), now: () => now);
+  });
+  tearDown(() => db.close());
+
+  Future<int> account(String name, AccountType type, String? last4, {bool archived = false}) =>
+      db.into(db.accounts).insert(AccountsCompanion.insert(
+            name: name,
+            type: type,
+            last4: Value<String?>(last4),
+            isArchived: Value<bool>(archived),
+          ));
+
+  Future<List<Txn>> txns() => db.select(db.transactions).get();
+  Future<List<RawEvent>> events() => db.select(db.rawEvents).get();
+
+  group('raw events repository', () {
+    test('inserting the same message twice keeps one row and returns its id', () async {
+      const RawMessage m = RawMessage(source: RawSource.sms, origin: 'AB-X', receivedAt: 1, body: 'hello');
+      final (int a, bool fresh) = await raw.insertIfNew(m);
+      await raw.insertIfNew(const RawMessage(source: RawSource.sms, origin: 'AB-Y', receivedAt: 1, body: 'other'));
+      final (int b, bool again) = await raw.insertIfNew(m);
+      expect(fresh, isTrue);
+      expect(again, isFalse);
+      expect(b, a);
+      expect((await events()).length, 2);
+    });
+  });
+
+  group('drain', () {
+    test('moves inbox rows into raw events and deletes them from the inbox', () async {
+      inbox.add('one');
+      inbox.add('two');
+      expect(await proc.drain(inbox), 2);
+      expect(inbox.rows, isEmpty);
+      final List<RawEvent> e = await events();
+      expect(e.map((RawEvent r) => r.body), <String>['one', 'two']);
+      expect(e.every((RawEvent r) => r.status == RawStatus.pending), isTrue);
+    });
+
+    test('a row drained twice (crash before delete) stays one event', () async {
+      inbox.add('one');
+      await proc.drain(inbox);
+      inbox.add('one'); // same body, sender and time
+      expect(await proc.drain(inbox), 0);
+      expect((await events()).length, 1);
+    });
+  });
+
+  group('process', () {
+    test('a parsed message on a known card becomes a transaction linked to its event', () async {
+      final int card = await account('Card', AccountType.creditCard, '1234');
+      inbox.add('TEST debit Rs.250.50 card 1234');
+      await proc.run(inbox);
+
+      final List<Txn> t = await txns();
+      expect(t, hasLength(1));
+      expect(t.single.accountId, card);
+      expect(t.single.amountPaise, 25050);
+      expect(t.single.direction, TxnDirection.debit);
+      expect(t.single.kind, TxnKind.expense);
+      expect(t.single.userEdited, isFalse);
+      expect(t.single.confidence, 70);
+      expect(t.single.merchantRaw, 'SHOP');
+      expect(t.single.refNo, '123456789012');
+
+      final RawEvent e = (await events()).single;
+      expect(e.status, RawStatus.parsed);
+      expect(e.parserId, 'sms.test.synthetic.v1');
+      expect(e.processedAt, now);
+      final List<TransactionSource> s = await db.select(db.transactionSources).get();
+      expect(s.single.transactionId, t.single.id);
+      expect(s.single.rawEventId, e.id);
+    });
+
+    test('ignored messages are marked with the rule id and make no transaction', () async {
+      inbox.add('Your OTP is 1234');
+      await proc.run(inbox);
+      final RawEvent e = (await events()).single;
+      expect(e.status, RawStatus.ignored);
+      expect(e.parserId, 'ignore.otp.v1');
+      expect(await txns(), isEmpty);
+    });
+
+    test('unknown formats fail with a reason', () async {
+      inbox.add('some unknown message');
+      await proc.run(inbox);
+      final RawEvent e = (await events()).single;
+      expect(e.status, RawStatus.failed);
+      expect(e.error, 'No parser matched');
+    });
+
+    test('a throwing parser fails the event, not the run', () async {
+      inbox.add('TEST debit Rs.1 card 1234 throw');
+      inbox.add('another unknown');
+      await proc.run(inbox);
+      final List<RawEvent> e = await events();
+      expect(e.map((RawEvent r) => r.status), <RawStatus>[RawStatus.failed, RawStatus.failed]);
+      expect(e.first.error, contains('parser bug'));
+    });
+
+    test('unknown last4 stays failed', () async {
+      await account('Card', AccountType.creditCard, '1234');
+      inbox.add('TEST debit Rs.10 card 9999');
+      await proc.run(inbox);
+      final RawEvent e = (await events()).single;
+      expect(e.status, RawStatus.failed);
+      expect(e.parserId, 'sms.test.synthetic.v1');
+      expect(e.error, contains('9999'));
+      expect(await txns(), isEmpty);
+    });
+
+    test('missing last4 stays failed', () async {
+      await account('Card', AccountType.creditCard, '1234');
+      inbox.add('TEST debit Rs.10');
+      await proc.run(inbox);
+      expect((await events()).single.status, RawStatus.failed);
+    });
+
+    test('ambiguous last4 stays failed; the instrument hint can settle it', () async {
+      await account('Bank', AccountType.bank, '1234');
+      final int card = await account('Card', AccountType.creditCard, '1234');
+      await account('Other bank', AccountType.bank, '1234');
+      inbox.add('TEST debit Rs.10 acct 1234', at: 1);
+      inbox.add('TEST debit Rs.20 card 1234', at: 2);
+      await proc.run(inbox);
+      final List<RawEvent> e = await events();
+      expect(e[0].status, RawStatus.failed);
+      expect(e[0].error, contains('more than one'));
+      expect(e[1].status, RawStatus.parsed);
+      expect((await txns()).single.accountId, card);
+    });
+
+    test('archived accounts are not matched', () async {
+      await account('Old card', AccountType.creditCard, '1234', archived: true);
+      inbox.add('TEST debit Rs.10 card 1234');
+      await proc.run(inbox);
+      expect((await events()).single.status, RawStatus.failed);
+    });
+
+    test('credit kinds: bank credit is income, refund is refund, card bill credit is transfer', () async {
+      await account('Bank', AccountType.bank, '1111');
+      await account('Card', AccountType.creditCard, '2222');
+      inbox.add('TEST credit Rs.100 acct 1111', at: 1);
+      inbox.add('TEST credit Rs.100 acct 1111 refund', at: 2);
+      inbox.add('TEST credit Rs.100 card 2222 bill', at: 3);
+      inbox.add('TEST credit Rs.100 card 2222', at: 4);
+      await proc.run(inbox);
+      expect((await txns()).map((Txn t) => t.kind),
+          <TxnKind>[TxnKind.income, TxnKind.refund, TxnKind.transfer, TxnKind.refund]);
+    });
+
+    test('running twice changes nothing', () async {
+      await account('Card', AccountType.creditCard, '1234');
+      inbox.add('TEST debit Rs.10 card 1234');
+      inbox.add('nope');
+      await proc.run(inbox);
+      await proc.run(inbox);
+      await proc.processPending();
+      expect(await txns(), hasLength(1));
+      expect(await db.select(db.transactionSources).get(), hasLength(1));
+    });
+  });
+
+  group('reprocess', () {
+    test('retries failed events after the account is added, and is idempotent', () async {
+      inbox.add('TEST debit Rs.10 card 1234', at: 5000);
+      await proc.run(inbox);
+      expect((await events()).single.status, RawStatus.failed);
+
+      await account('Card', AccountType.creditCard, '1234');
+      await proc.reprocess(from: 0);
+      expect((await events()).single.status, RawStatus.parsed);
+      expect(await txns(), hasLength(1));
+
+      await proc.reprocess(from: 0);
+      expect(await txns(), hasLength(1));
+      expect(await db.select(db.transactionSources).get(), hasLength(1));
+    });
+
+    test('only touches events received on or after the date', () async {
+      inbox.add('old unknown', at: 1000);
+      inbox.add('new unknown', at: 9000);
+      await proc.run(inbox);
+      now = 200000;
+      await proc.reprocess(from: 5000);
+      final List<RawEvent> e = await events();
+      expect(e[0].processedAt, 100000);
+      expect(e[1].processedAt, 200000);
+    });
+  });
+
+  group('lock', () {
+    test('a fresh lock held elsewhere makes the run skip', () async {
+      await db.into(db.syncState).insert(SyncStateCompanion.insert(key: InboxProcessor.lockKey, value: '$now'));
+      inbox.add('nope');
+      expect(await proc.run(inbox), isFalse);
+      expect(inbox.rows, hasLength(1));
+    });
+
+    test('a stale lock is taken over, and the lock is released after a run', () async {
+      await db.into(db.syncState).insert(
+          SyncStateCompanion.insert(key: InboxProcessor.lockKey, value: '${now - InboxProcessor.lockTimeoutMs - 1}'));
+      inbox.add('nope');
+      expect(await proc.run(inbox), isTrue);
+      expect(await db.select(db.syncState).get(), isEmpty);
+    });
+  });
+}
