@@ -670,6 +670,224 @@ class AccountsCompanion extends UpdateCompanion<Account> {
   }
 }
 
+class $AccountCardsTable extends AccountCards
+    with TableInfo<$AccountCardsTable, LinkedCard> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AccountCardsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _accountIdMeta = const VerificationMeta(
+    'accountId',
+  );
+  @override
+  late final GeneratedColumn<int> accountId = GeneratedColumn<int>(
+    'account_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES accounts (id)',
+    ),
+  );
+  static const VerificationMeta _last4Meta = const VerificationMeta('last4');
+  @override
+  late final GeneratedColumn<String> last4 = GeneratedColumn<String>(
+    'last4',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [accountId, last4];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'account_cards';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LinkedCard> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('account_id')) {
+      context.handle(
+        _accountIdMeta,
+        accountId.isAcceptableOrUnknown(data['account_id']!, _accountIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_accountIdMeta);
+    }
+    if (data.containsKey('last4')) {
+      context.handle(
+        _last4Meta,
+        last4.isAcceptableOrUnknown(data['last4']!, _last4Meta),
+      );
+    } else if (isInserting) {
+      context.missing(_last4Meta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {accountId, last4};
+  @override
+  LinkedCard map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LinkedCard(
+      accountId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}account_id'],
+      )!,
+      last4: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}last4'],
+      )!,
+    );
+  }
+
+  @override
+  $AccountCardsTable createAlias(String alias) {
+    return $AccountCardsTable(attachedDatabase, alias);
+  }
+}
+
+class LinkedCard extends DataClass implements Insertable<LinkedCard> {
+  final int accountId;
+  final String last4;
+  const LinkedCard({required this.accountId, required this.last4});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['account_id'] = Variable<int>(accountId);
+    map['last4'] = Variable<String>(last4);
+    return map;
+  }
+
+  AccountCardsCompanion toCompanion(bool nullToAbsent) {
+    return AccountCardsCompanion(
+      accountId: Value(accountId),
+      last4: Value(last4),
+    );
+  }
+
+  factory LinkedCard.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LinkedCard(
+      accountId: serializer.fromJson<int>(json['accountId']),
+      last4: serializer.fromJson<String>(json['last4']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'accountId': serializer.toJson<int>(accountId),
+      'last4': serializer.toJson<String>(last4),
+    };
+  }
+
+  LinkedCard copyWith({int? accountId, String? last4}) => LinkedCard(
+    accountId: accountId ?? this.accountId,
+    last4: last4 ?? this.last4,
+  );
+  LinkedCard copyWithCompanion(AccountCardsCompanion data) {
+    return LinkedCard(
+      accountId: data.accountId.present ? data.accountId.value : this.accountId,
+      last4: data.last4.present ? data.last4.value : this.last4,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LinkedCard(')
+          ..write('accountId: $accountId, ')
+          ..write('last4: $last4')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(accountId, last4);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LinkedCard &&
+          other.accountId == this.accountId &&
+          other.last4 == this.last4);
+}
+
+class AccountCardsCompanion extends UpdateCompanion<LinkedCard> {
+  final Value<int> accountId;
+  final Value<String> last4;
+  final Value<int> rowid;
+  const AccountCardsCompanion({
+    this.accountId = const Value.absent(),
+    this.last4 = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AccountCardsCompanion.insert({
+    required int accountId,
+    required String last4,
+    this.rowid = const Value.absent(),
+  }) : accountId = Value(accountId),
+       last4 = Value(last4);
+  static Insertable<LinkedCard> custom({
+    Expression<int>? accountId,
+    Expression<String>? last4,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (accountId != null) 'account_id': accountId,
+      if (last4 != null) 'last4': last4,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AccountCardsCompanion copyWith({
+    Value<int>? accountId,
+    Value<String>? last4,
+    Value<int>? rowid,
+  }) {
+    return AccountCardsCompanion(
+      accountId: accountId ?? this.accountId,
+      last4: last4 ?? this.last4,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (accountId.present) {
+      map['account_id'] = Variable<int>(accountId.value);
+    }
+    if (last4.present) {
+      map['last4'] = Variable<String>(last4.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AccountCardsCompanion(')
+          ..write('accountId: $accountId, ')
+          ..write('last4: $last4, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $RawEventsTable extends RawEvents
     with TableInfo<$RawEventsTable, RawEvent> {
   @override
@@ -7166,6 +7384,7 @@ abstract class _$PhoebeDatabase extends GeneratedDatabase {
   _$PhoebeDatabase(QueryExecutor e) : super(e);
   $PhoebeDatabaseManager get managers => $PhoebeDatabaseManager(this);
   late final $AccountsTable accounts = $AccountsTable(this);
+  late final $AccountCardsTable accountCards = $AccountCardsTable(this);
   late final $RawEventsTable rawEvents = $RawEventsTable(this);
   late final $CategoriesTable categories = $CategoriesTable(this);
   late final $MerchantsTable merchants = $MerchantsTable(this);
@@ -7189,6 +7408,7 @@ abstract class _$PhoebeDatabase extends GeneratedDatabase {
   @override
   List<DatabaseSchemaEntity> get allSchemaEntities => [
     accounts,
+    accountCards,
     rawEvents,
     categories,
     merchants,
@@ -7236,6 +7456,24 @@ typedef $$AccountsTableUpdateCompanionBuilder = AccountsCompanion Function({
 final class $$AccountsTableReferences
     extends BaseReferences<_$PhoebeDatabase, $AccountsTable, Account> {
   $$AccountsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static MultiTypedResultKey<$AccountCardsTable, List<LinkedCard>>
+  _accountCardsRefsTable(_$PhoebeDatabase db) => MultiTypedResultKey.fromTable(
+    db.accountCards,
+    aliasName: 'accounts__id__account_cards__account_id',
+  );
+
+  $$AccountCardsTableProcessedTableManager get accountCardsRefs {
+    final manager = $$AccountCardsTableTableManager(
+      $_db,
+      $_db.accountCards,
+    ).filter((f) => f.accountId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_accountCardsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 
   static MultiTypedResultKey<$TransactionsTable, List<Txn>>
   _transactionsRefsTable(_$PhoebeDatabase db) => MultiTypedResultKey.fromTable(
@@ -7320,6 +7558,31 @@ class $$AccountsTableFilterComposer
     column: $table.sortOrder,
     builder: (column) => ColumnFilters(column),
   );
+
+  Expression<bool> accountCardsRefs(
+    Expression<bool> Function($$AccountCardsTableFilterComposer f) f,
+  ) {
+    final $$AccountCardsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.accountCards,
+      getReferencedColumn: (t) => t.accountId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountCardsTableFilterComposer(
+            $db: $db,
+            $table: $db.accountCards,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 
   Expression<bool> transactionsRefs(
     Expression<bool> Function($$TransactionsTableFilterComposer f) f,
@@ -7464,6 +7727,31 @@ class $$AccountsTableAnnotationComposer
   GeneratedColumn<int> get sortOrder =>
       $composableBuilder(column: $table.sortOrder, builder: (column) => column);
 
+  Expression<T> accountCardsRefs<T extends Object>(
+    Expression<T> Function($$AccountCardsTableAnnotationComposer a) f,
+  ) {
+    final $$AccountCardsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.accountCards,
+      getReferencedColumn: (t) => t.accountId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountCardsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.accountCards,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
   Expression<T> transactionsRefs<T extends Object>(
     Expression<T> Function($$TransactionsTableAnnotationComposer a) f,
   ) {
@@ -7503,7 +7791,7 @@ class $$AccountsTableTableManager
           $$AccountsTableUpdateCompanionBuilder,
           (Account, $$AccountsTableReferences),
           Account,
-          PrefetchHooks Function({bool transactionsRefs})
+          PrefetchHooks Function({bool accountCardsRefs, bool transactionsRefs})
         > {
   $$AccountsTableTableManager(_$PhoebeDatabase db, $AccountsTable table)
     : super(
@@ -7576,36 +7864,61 @@ class $$AccountsTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({transactionsRefs = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [if (transactionsRefs) db.transactions],
-              addJoins: null,
-              getPrefetchedDataCallback: (items) async {
-                return [
-                  if (transactionsRefs)
-                    await $_getPrefetchedDataByColumns<
-                      Account,
-                      $AccountsTable,
-                      Txn,
-                      $TransactionsTable
-                    >(
-                      currentTable: table,
-                      referencedTable: $$AccountsTableReferences
-                          ._transactionsRefsTable(db),
-                      managerFromTypedResult: (p0) => $$AccountsTableReferences(
-                        db,
-                        table,
-                        p0,
-                      ).transactionsRefs,
-                      currentColumn: 'id',
-                      referencedColumn: 'account_id',
-                      typedResults: items,
-                    ),
-                ];
+          prefetchHooksCallback:
+              ({accountCardsRefs = false, transactionsRefs = false}) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (accountCardsRefs) db.accountCards,
+                    if (transactionsRefs) db.transactions,
+                  ],
+                  addJoins: null,
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (accountCardsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Account,
+                          $AccountsTable,
+                          LinkedCard,
+                          $AccountCardsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$AccountsTableReferences
+                              ._accountCardsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$AccountsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).accountCardsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'account_id',
+                          typedResults: items,
+                        ),
+                      if (transactionsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Account,
+                          $AccountsTable,
+                          Txn,
+                          $TransactionsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$AccountsTableReferences
+                              ._transactionsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$AccountsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).transactionsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'account_id',
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
               },
-            );
-          },
         ),
       );
 }
@@ -7622,7 +7935,265 @@ typedef $$AccountsTableProcessedTableManager =
       $$AccountsTableUpdateCompanionBuilder,
       (Account, $$AccountsTableReferences),
       Account,
-      PrefetchHooks Function({bool transactionsRefs})
+      PrefetchHooks Function({bool accountCardsRefs, bool transactionsRefs})
+    >;
+typedef $$AccountCardsTableCreateCompanionBuilder =
+    AccountCardsCompanion Function({
+      required int accountId,
+      required String last4,
+      Value<int> rowid,
+    });
+typedef $$AccountCardsTableUpdateCompanionBuilder =
+    AccountCardsCompanion Function({
+      Value<int> accountId,
+      Value<String> last4,
+      Value<int> rowid,
+    });
+
+final class $$AccountCardsTableReferences
+    extends BaseReferences<_$PhoebeDatabase, $AccountCardsTable, LinkedCard> {
+  $$AccountCardsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $AccountsTable _accountIdTable(_$PhoebeDatabase db) =>
+      db.accounts.createAlias('account_cards__account_id__accounts__id');
+
+  $$AccountsTableProcessedTableManager get accountId {
+    final $_column = $_itemColumn<int>('account_id')!;
+
+    final manager = $$AccountsTableTableManager(
+      $_db,
+      $_db.accounts,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_accountIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$AccountCardsTableFilterComposer
+    extends Composer<_$PhoebeDatabase, $AccountCardsTable> {
+  $$AccountCardsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get last4 => $composableBuilder(
+    column: $table.last4,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$AccountsTableFilterComposer get accountId {
+    final $$AccountsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.accountId,
+      referencedTable: $db.accounts,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountsTableFilterComposer(
+            $db: $db,
+            $table: $db.accounts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$AccountCardsTableOrderingComposer
+    extends Composer<_$PhoebeDatabase, $AccountCardsTable> {
+  $$AccountCardsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get last4 => $composableBuilder(
+    column: $table.last4,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$AccountsTableOrderingComposer get accountId {
+    final $$AccountsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.accountId,
+      referencedTable: $db.accounts,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountsTableOrderingComposer(
+            $db: $db,
+            $table: $db.accounts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$AccountCardsTableAnnotationComposer
+    extends Composer<_$PhoebeDatabase, $AccountCardsTable> {
+  $$AccountCardsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get last4 =>
+      $composableBuilder(column: $table.last4, builder: (column) => column);
+
+  $$AccountsTableAnnotationComposer get accountId {
+    final $$AccountsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.accountId,
+      referencedTable: $db.accounts,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.accounts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$AccountCardsTableTableManager
+    extends
+        RootTableManager<
+          _$PhoebeDatabase,
+          $AccountCardsTable,
+          LinkedCard,
+          $$AccountCardsTableFilterComposer,
+          $$AccountCardsTableOrderingComposer,
+          $$AccountCardsTableAnnotationComposer,
+          $$AccountCardsTableCreateCompanionBuilder,
+          $$AccountCardsTableUpdateCompanionBuilder,
+          (LinkedCard, $$AccountCardsTableReferences),
+          LinkedCard,
+          PrefetchHooks Function({bool accountId})
+        > {
+  $$AccountCardsTableTableManager(_$PhoebeDatabase db, $AccountCardsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AccountCardsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AccountCardsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AccountCardsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> accountId = const Value.absent(),
+                Value<String> last4 = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AccountCardsCompanion(
+                accountId: accountId,
+                last4: last4,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required int accountId,
+                required String last4,
+                Value<int> rowid = const Value.absent(),
+              }) => AccountCardsCompanion.insert(
+                accountId: accountId,
+                last4: last4,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$AccountCardsTable, LinkedCard>(table),
+                  $$AccountCardsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({accountId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (accountId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.accountId,
+                        referencedTable: $$AccountCardsTableReferences
+                            ._accountIdTable(db),
+                        referencedColumn: $$AccountCardsTableReferences
+                            ._accountIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$AccountCardsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$PhoebeDatabase,
+      $AccountCardsTable,
+      LinkedCard,
+      $$AccountCardsTableFilterComposer,
+      $$AccountCardsTableOrderingComposer,
+      $$AccountCardsTableAnnotationComposer,
+      $$AccountCardsTableCreateCompanionBuilder,
+      $$AccountCardsTableUpdateCompanionBuilder,
+      (LinkedCard, $$AccountCardsTableReferences),
+      LinkedCard,
+      PrefetchHooks Function({bool accountId})
     >;
 typedef $$RawEventsTableCreateCompanionBuilder = RawEventsCompanion Function({
   Value<int> id,
@@ -13973,6 +14544,8 @@ class $PhoebeDatabaseManager {
   $PhoebeDatabaseManager(this._db);
   $$AccountsTableTableManager get accounts =>
       $$AccountsTableTableManager(_db, _db.accounts);
+  $$AccountCardsTableTableManager get accountCards =>
+      $$AccountCardsTableTableManager(_db, _db.accountCards);
   $$RawEventsTableTableManager get rawEvents =>
       $$RawEventsTableTableManager(_db, _db.rawEvents);
   $$CategoriesTableTableManager get categories =>

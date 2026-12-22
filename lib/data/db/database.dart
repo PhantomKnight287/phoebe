@@ -9,6 +9,7 @@ part 'database.g.dart';
 @DriftDatabase(
   tables: <Type>[
     Accounts,
+    AccountCards,
     RawEvents,
     Categories,
     Merchants,
@@ -31,12 +32,14 @@ class PhoebeDatabase extends _$PhoebeDatabase {
   /// Bump with every schema change and add a step to [_upgradeSteps].
   /// Migrations are additive: never drop or recreate user data.
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
-  /// `from -> to` steps, run in order. Empty at v1.
-  /// Example for v2: `2: (m, db) async { await m.addColumn(...); }`
+  /// `from -> to` steps, run in order.
   static final Map<int, Future<void> Function(Migrator, PhoebeDatabase)>
-  _upgradeSteps = <int, Future<void> Function(Migrator, PhoebeDatabase)>{};
+  _upgradeSteps = <int, Future<void> Function(Migrator, PhoebeDatabase)>{
+    // v2 (M2): linked card numbers per account.
+    2: (Migrator m, PhoebeDatabase db) => m.createTable(db.accountCards),
+  };
 
   @override
   MigrationStrategy get migration => MigrationStrategy(

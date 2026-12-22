@@ -13,6 +13,7 @@ final int monthStart = DateTime.utc(2026, 12, 1).millisecondsSinceEpoch;
 final int monthEnd = DateTime.utc(2027, 1, 1).millisecondsSinceEpoch;
 
 void main() {
+  linkedCardTests();
   late PhoebeDatabase db;
   late AccountsRepository accounts;
   late TransactionsRepository txns;
@@ -229,5 +230,33 @@ void main() {
     await txns.add(NewTransaction(accountId: id, direction: TxnDirection.credit,
         amountPaise: 900, occurredAt: monthStart - day, kind: TxnKind.income));
     expect(await txns.watchIncome(from: monthStart, to: monthEnd).first, 5000);
+  });
+}
+
+void linkedCardTests() {
+  group('linked cards', () {
+    late PhoebeDatabase db;
+    late AccountsRepository repo;
+    setUp(() {
+      db = PhoebeDatabase(NativeDatabase.memory());
+      repo = AccountsRepository(db);
+    });
+    tearDown(() => db.close());
+
+    test('parseLast4List reads comma or space separated groups of four digits', () {
+      expect(AccountsRepository.parseLast4List(''), <String>[]);
+      expect(AccountsRepository.parseLast4List('9473'), <String>['9473']);
+      expect(AccountsRepository.parseLast4List(' 9473, 9977 9473'), <String>['9473', '9977']);
+      expect(AccountsRepository.parseLast4List('947'), isNull);
+      expect(AccountsRepository.parseLast4List('9473,abcd'), isNull);
+    });
+
+    test('setLinkedCards replaces the list', () async {
+      final int a = await repo.add(AccountsCompanion.insert(name: 'HDFC', type: AccountType.bank));
+      await repo.setLinkedCards(a, <String>['9473', '9977']);
+      expect(await repo.linkedCards(a), <String>['9473', '9977']);
+      await repo.setLinkedCards(a, <String>['1111']);
+      expect(await repo.linkedCards(a), <String>['1111']);
+    });
   });
 }

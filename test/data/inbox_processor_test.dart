@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phoebe/data/db/database.dart';
+import 'package:phoebe/data/db/tables.dart';
 import 'package:phoebe/data/inbox/inbox_processor.dart';
 import 'package:phoebe/data/inbox/raw_inbox_source.dart';
 import 'package:phoebe/data/repositories/raw_events_repository.dart';
@@ -12,19 +13,23 @@ import 'package:phoebe/domain/parsing/parser.dart';
 import 'package:phoebe/domain/parsing/raw_message.dart';
 import 'package:phoebe/domain/parsing/registry.dart';
 
-// A synthetic test-only format: "TEST <debit|credit> <amount> card <last4> [kind]".
+// A synthetic test-only format:
+// "<TEST|OTHER> <debit|credit> <amount> [card|acct NNNN] [ref N] [m=MERCHANT] [refund|bill] [throw]".
 // It exists to drive the framework; it is not any bank's message.
 class TestParser extends TxnParser {
+  TestParser([this.prefix = 'TEST', this.id = 'sms.test.synthetic.v1']);
+  final String prefix;
   @override
-  String get id => 'sms.test.synthetic.v1';
-  final RegExp _re = RegExp(r'^TEST (debit|credit) (Rs\.\S+)(?: (card|acct) (\d{4}))?( refund| bill)?( throw)?$');
+  final String id;
+  late final RegExp _re = RegExp(
+      '^$prefix (debit|credit) (Rs\\.\\S+)(?: (card|acct) (\\d{4}))?(?: ref (\\d+))?(?: m=(\\S+))?( refund| bill)?( throw)?\$');
   @override
-  bool canHandle(RawMessage m) => m.body.startsWith('TEST ');
+  bool canHandle(RawMessage m) => m.body.startsWith('$prefix ');
   @override
   ParsedTxn? parse(RawMessage m) {
     final RegExpMatch? x = _re.firstMatch(m.body);
     if (x == null) return null;
-    if (x.group(6) != null) throw StateError('parser bug');
+    if (x.group(8) != null) throw StateError('parser bug');
     return ParsedTxn(
       direction: x.group(1) == 'debit' ? TxnDirection.debit : TxnDirection.credit,
       amountPaise: amountsInPaise(x.group(2)!).first,
@@ -35,10 +40,10 @@ class TestParser extends TxnParser {
         'acct' => InstrumentHint.bank,
         _ => InstrumentHint.unknown,
       },
-      merchantRaw: 'SHOP',
-      refNo: '123456789012',
-      looksLikeRefund: x.group(5) == ' refund',
-      looksLikeCardBillPayment: x.group(5) == ' bill',
+      merchantRaw: x.group(6),
+      refNo: x.group(5),
+      looksLikeRefund: x.group(7) == ' refund',
+      looksLikeCardBillPayment: x.group(7) == ' bill',
     );
   }
 }
@@ -66,7 +71,7 @@ void main() {
     raw = RawEventsRepository(db);
     inbox = FakeInbox();
     now = 100000;
-    proc = InboxProcessor(db, ParserRegistry(<TxnParser>[TestParser()]), now: () => now);
+    proc = InboxProcessor(db, ParserRegistry(<TxnParser>[TestParser(), TestParser('OTHER', 'sms.test.other.v1')]), now: () => now);
   });
   tearDown(() => db.close());
 
@@ -117,7 +122,7 @@ void main() {
   group('process', () {
     test('a parsed message on a known card becomes a transaction linked to its event', () async {
       final int card = await account('Card', AccountType.creditCard, '1234');
-      inbox.add('TEST debit Rs.250.50 card 1234');
+      inbox.add('TEST debit Rs.250.50 card 1234 ref 123456789012 m=SHOP');
       await proc.run(inbox);
 
       final List<Txn> t = await txns();
@@ -257,6 +262,81 @@ void main() {
     });
   });
 
+  group('linked cards', () {
+    test('a debit card linked to a bank account resolves to that account', () async {
+      final int bank = await account('Bank', AccountType.bank, '1111');
+      await db.into(db.accountCards).insert(AccountCardsCompanion.insert(accountId: bank, last4: '2222'));
+      inbox.add('TEST debit Rs.10 acct 2222');
+      await proc.run(inbox);
+      expect((await txns()).single.accountId, bank);
+    });
+  });
+
+  group('dedup', () {
+    test('the same payment in two formats becomes one transaction with two sources, enriched', () async {
+      await account('Card', AccountType.creditCard, '1234');
+      inbox.add('TEST debit Rs.10 card 1234', at: 5000);
+      inbox.add('OTHER debit Rs.10 card 1234 ref 999 m=SHOP', at: 5000 + 60000);
+      await proc.run(inbox);
+      final Txn t = (await txns()).single;
+      expect(t.merchantRaw, 'SHOP');
+      expect(t.refNo, '999');
+      expect(await db.select(db.transactionSources).get(), hasLength(2));
+      expect((await events()).every((RawEvent e) => e.status == RawStatus.parsed), isTrue);
+    });
+
+    test('two payments in the same format stay separate even a minute apart', () async {
+      await account('Card', AccountType.creditCard, '1234');
+      inbox.add('TEST debit Rs.20 card 1234', at: 5000);
+      inbox.add('TEST debit Rs.20 card 1234', at: 5000 + 60000);
+      await proc.run(inbox);
+      expect(await txns(), hasLength(2));
+    });
+
+    test('other formats 11 minutes apart stay separate', () async {
+      await account('Card', AccountType.creditCard, '1234');
+      inbox.add('TEST debit Rs.20 card 1234', at: 0);
+      inbox.add('OTHER debit Rs.20 card 1234', at: 11 * 60000);
+      await proc.run(inbox);
+      expect(await txns(), hasLength(2));
+    });
+
+    test('a user-edited transaction is linked but never overwritten', () async {
+      await account('Card', AccountType.creditCard, '1234');
+      inbox.add('TEST debit Rs.10 card 1234', at: 5000);
+      await proc.run(inbox);
+      final Txn first = (await txns()).single;
+      await (db.update(db.transactions)..where((Transactions t) => t.id.equals(first.id)))
+          .write(const TransactionsCompanion(userEdited: Value<bool>(true)));
+      inbox.add('OTHER debit Rs.10 card 1234 m=SHOP', at: 6000);
+      await proc.run(inbox);
+      final Txn t = (await txns()).single;
+      expect(t.merchantRaw, '');
+      expect(await db.select(db.transactionSources).get(), hasLength(2));
+    });
+
+    test('card bill credits two days apart merge', () async {
+      await account('Card', AccountType.creditCard, '1234');
+      inbox.add('TEST credit Rs.500 card 1234 bill', at: 0);
+      inbox.add('OTHER credit Rs.500 card 1234 bill', at: 2 * 86400000);
+      await proc.run(inbox);
+      expect(await txns(), hasLength(1));
+    });
+  });
+
+  group('parser updates', () {
+    test('a new parser set re-reads failed events on the next run', () async {
+      await account('Card', AccountType.creditCard, '1234');
+      final InboxProcessor old = InboxProcessor(db, ParserRegistry(const <TxnParser>[]), now: () => now);
+      inbox.add('TEST debit Rs.10 card 1234');
+      await old.run(inbox);
+      expect((await events()).single.status, RawStatus.failed);
+      await proc.run(inbox); // proc has the TEST parser
+      expect((await events()).single.status, RawStatus.parsed);
+      expect(await txns(), hasLength(1));
+    });
+  });
+
   group('lock', () {
     test('a fresh lock held elsewhere makes the run skip', () async {
       await db.into(db.syncState).insert(SyncStateCompanion.insert(key: InboxProcessor.lockKey, value: '$now'));
@@ -270,7 +350,7 @@ void main() {
           SyncStateCompanion.insert(key: InboxProcessor.lockKey, value: '${now - InboxProcessor.lockTimeoutMs - 1}'));
       inbox.add('Rs.1 nope');
       expect(await proc.run(inbox), isTrue);
-      expect(await db.select(db.syncState).get(), isEmpty);
+      expect((await db.select(db.syncState).get()).map((SyncStateData d) => d.key), isNot(contains(InboxProcessor.lockKey)));
     });
   });
 }

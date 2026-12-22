@@ -18,6 +18,18 @@ class Accounts extends Table {
   IntColumn get sortOrder => integer().withDefault(const Constant(0))();
 }
 
+/// Extra card numbers that move money in an account, e.g. a debit card on a
+/// bank account (added in schema v2). Messages naming the card's last 4
+/// resolve to the account.
+@DataClassName('LinkedCard')
+class AccountCards extends Table {
+  IntColumn get accountId => integer().references(Accounts, #id)();
+  TextColumn get last4 => text()();
+
+  @override
+  Set<Column> get primaryKey => {accountId, last4};
+}
+
 class RawEvents extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get source => textEnum<RawSource>()();

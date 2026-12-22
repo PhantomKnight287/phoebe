@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../domain/dedup/dedup.dart';
 import '../../domain/enums.dart';
 import '../../domain/parsing/parsed_txn.dart';
 import '../../domain/parsing/raw_message.dart';
@@ -24,6 +25,10 @@ class InboxProcessor {
 
   static const String lockKey = 'inbox_lock';
 
+  /// The parser ids the last run used. When it changes (an app update with
+  /// new or fixed parsers), every unparsed event is read again.
+  static const String parserSetKey = 'parser_set';
+
   /// A lock older than this is from a killed run and may be taken over.
   static const int lockTimeoutMs = 10 * 60 * 1000;
 
@@ -37,8 +42,21 @@ class InboxProcessor {
   /// holds the lock.
   Future<bool> run(RawInboxSource inbox) => _locked(() async {
         await drain(inbox);
+        await _retryIfParsersChanged();
         await processPending();
       });
+
+  Future<void> _retryIfParsersChanged() async {
+    final String current = _registry.parserIds.join(',');
+    final SyncStateData? stored = await (_db.select(_db.syncState)
+          ..where((SyncState s) => s.key.equals(parserSetKey)))
+        .getSingleOrNull();
+    if (stored?.value == current) return;
+    await _raw.resetUnparsed(from: 0);
+    await _db.into(_db.syncState).insertOnConflictUpdate(
+          SyncStateCompanion.insert(key: parserSetKey, value: current),
+        );
+  }
 
   /// Re-runs the current parsers over unparsed events since [from] (UTC
   /// millis). Running it twice changes nothing.
@@ -110,9 +128,81 @@ class InboxProcessor {
           await _raw.mark(e.id, RawStatus.failed, parserId: parserId, error: why, at: at);
           return;
         }
-        await _txns.addParsed(account, txn, rawEventId: e.id);
+        final Txn? existing = await _findSame(account, txn, parserId);
+        if (existing != null) {
+          await _attach(existing, txn, e.id);
+        } else {
+          await _txns.addParsed(account, txn, rawEventId: e.id);
+        }
         await _raw.mark(e.id, RawStatus.parsed, parserId: parserId, at: at);
     }
+  }
+
+  /// An existing parsed transaction this message is another sighting of
+  /// (plan §6 step 3), closest in time first.
+  Future<Txn?> _findSame(Account account, ParsedTxn t, String parserId) async {
+    final List<Txn> candidates = await (_db.select(_db.transactions)
+          ..where((Transactions x) =>
+              x.accountId.equals(account.id) &
+              x.direction.equals(t.direction.name) &
+              x.amountPaise.equals(t.amountPaise) &
+              x.occurredAt.isBetweenValues(t.occurredAt - cardBillWindowMs, t.occurredAt + cardBillWindowMs)))
+        .get();
+    if (candidates.isEmpty) return null;
+    candidates.sort((Txn a, Txn b) =>
+        (a.occurredAt - t.occurredAt).abs().compareTo((b.occurredAt - t.occurredAt).abs()));
+    final Sighting incoming = Sighting(
+      occurredAt: t.occurredAt,
+      refNo: t.refNo,
+      parserIds: <String>{parserId},
+      cardBill: t.looksLikeCardBillPayment,
+    );
+    for (final Txn c in candidates) {
+      final Set<String> parsers = await _sourceParsers(c.id);
+      if (parsers.isEmpty) continue; // manual entries are never merged
+      final Sighting known = Sighting(
+        occurredAt: c.occurredAt,
+        refNo: c.refNo,
+        parserIds: parsers,
+        cardBill: c.kind == TxnKind.transfer && c.direction == TxnDirection.credit,
+      );
+      if (sameTransaction(known, incoming)) return c;
+    }
+    return null;
+  }
+
+  Future<Set<String>> _sourceParsers(int txnId) async {
+    final List<TypedResult> rows = await (_db.select(_db.transactionSources).join(<Join>[
+      innerJoin(_db.rawEvents, _db.rawEvents.id.equalsExp(_db.transactionSources.rawEventId)),
+    ])
+          ..where(_db.transactionSources.transactionId.equals(txnId)))
+        .get();
+    return <String>{
+      for (final TypedResult r in rows)
+        if (r.readTable(_db.rawEvents).parserId != null) r.readTable(_db.rawEvents).parserId!,
+    };
+  }
+
+  /// Links the raw event to [existing] and fills fields it lacks. Never
+  /// touches a transaction the user edited (plan §6).
+  Future<void> _attach(Txn existing, ParsedTxn t, int rawEventId) async {
+    await _db.into(_db.transactionSources).insert(
+          TransactionSourcesCompanion.insert(transactionId: existing.id, rawEventId: rawEventId),
+        );
+    if (existing.userEdited) return;
+    final String? merchant = t.merchantRaw;
+    await (_db.update(_db.transactions)..where((Transactions x) => x.id.equals(existing.id))).write(
+      TransactionsCompanion(
+        merchantRaw: existing.merchantRaw.isEmpty && merchant != null
+            ? Value<String>(merchant)
+            : const Value<String>.absent(),
+        refNo: existing.refNo == null && t.refNo != null ? Value<String?>(t.refNo) : const Value<String?>.absent(),
+        counterpartyVpa: existing.counterpartyVpa == null && t.vpa != null
+            ? Value<String?>(t.vpa)
+            : const Value<String?>.absent(),
+        updatedAt: Value<int>(_now()),
+      ),
+    );
   }
 
   /// The one active account with the message's last4 (narrowed by the
@@ -127,8 +217,13 @@ class InboxProcessor {
       InstrumentHint.wallet => AccountType.wallet,
       InstrumentHint.unknown => null,
     };
+    final List<int> linked = await (_db.selectOnly(_db.accountCards)
+          ..addColumns(<Expression<Object>>[_db.accountCards.accountId])
+          ..where(_db.accountCards.last4.equals(last4)))
+        .map((TypedResult r) => r.read(_db.accountCards.accountId)!)
+        .get();
     final SimpleSelectStatement<Accounts, Account> q = _db.select(_db.accounts)
-      ..where((Accounts a) => a.last4.equals(last4) & a.isArchived.equals(false));
+      ..where((Accounts a) => (a.last4.equals(last4) | a.id.isIn(linked)) & a.isArchived.equals(false));
     if (type != null) q.where((Accounts a) => a.type.equals(type.name));
     final List<Account> found = await q.get();
     if (found.isEmpty) return (null, 'No account ending $last4');

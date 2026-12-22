@@ -58,6 +58,31 @@ class AccountsRepository {
 
   Future<void> update(Account account) => _db.update(_db.accounts).replace(account);
 
+  /// "9473, 9977" -> ['9473', '9977'] (duplicates dropped). Null if any
+  /// group is not exactly four digits.
+  static List<String>? parseLast4List(String input) {
+    final List<String> parts =
+        input.split(RegExp(r'[\s,]+')).where((String p) => p.isNotEmpty).toList();
+    if (parts.any((String p) => !RegExp(r'^\d{4}$').hasMatch(p))) return null;
+    return parts.toSet().toList();
+  }
+
+  /// Card numbers linked to an account, e.g. its debit cards.
+  Future<List<String>> linkedCards(int accountId) async => <String>[
+        for (final LinkedCard c in await (_db.select(_db.accountCards)
+              ..where((AccountCards c) => c.accountId.equals(accountId))
+              ..orderBy(<OrderClauseGenerator<AccountCards>>[(AccountCards c) => OrderingTerm.asc(c.last4)]))
+            .get())
+          c.last4,
+      ];
+
+  Future<void> setLinkedCards(int accountId, List<String> last4s) => _db.transaction(() async {
+        await (_db.delete(_db.accountCards)..where((AccountCards c) => c.accountId.equals(accountId))).go();
+        for (final String l in last4s) {
+          await _db.into(_db.accountCards).insert(AccountCardsCompanion.insert(accountId: accountId, last4: l));
+        }
+      });
+
   /// Accounts with history are archived, not deleted, so transactions keep
   /// their account.
   Future<void> archive(int id) => (_db.update(_db.accounts)

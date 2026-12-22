@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/db/database.dart';
 import '../../domain/enums.dart';
 import '../../domain/money.dart';
+import '../../data/repositories/accounts_repository.dart';
 import '../../providers.dart';
 import '../../ui/haptics.dart';
 import '../../ui/icons.dart';
@@ -37,6 +38,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
   final TextEditingController _name = TextEditingController();
   final TextEditingController _institution = TextEditingController();
   final TextEditingController _last4 = TextEditingController();
+  final TextEditingController _cards = TextEditingController();
   final TextEditingController _opening = TextEditingController();
   final TextEditingController _limit = TextEditingController();
   final TextEditingController _statementDay = TextEditingController();
@@ -60,13 +62,16 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
       _limit.text = a.creditLimitPaise == null ? '' : _rupees(a.creditLimitPaise!);
       _statementDay.text = a.statementDay?.toString() ?? '';
       _dueDay.text = a.dueDay?.toString() ?? '';
+      ref.read(accountsRepositoryProvider).linkedCards(a.id).then((List<String> c) {
+        if (mounted && _cards.text.isEmpty) _cards.text = c.join(', ');
+      });
     }
   }
 
   @override
   void dispose() {
     for (final TextEditingController c in <TextEditingController>[
-      _name, _institution, _last4, _opening, _limit, _statementDay, _dueDay,
+      _name, _institution, _last4, _cards, _opening, _limit, _statementDay, _dueDay,
     ]) {
       c.dispose();
     }
@@ -102,6 +107,9 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     if (last4.isNotEmpty && !RegExp(r'^\d{4}$').hasMatch(last4)) {
       return _fail('Last 4 digits must be exactly four numbers');
     }
+    final List<String>? cards =
+        _type == AccountType.bank ? AccountsRepository.parseLast4List(_cards.text) : <String>[];
+    if (cards == null) return _fail('Debit card numbers must be four digits each');
     if (_isCard) {
       if (_statementDay.text.trim().isNotEmpty && _day(_statementDay) == null) {
         return _fail('Statement day must be 1 to 31');
@@ -117,7 +125,9 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     final repo = ref.read(accountsRepositoryProvider);
     final String? l4 = last4.isEmpty ? null : last4;
     final String inst = _type == AccountType.cash ? '' : _institution.text.trim();
+    final int id;
     if (_editing) {
+      id = widget.existing!.id;
       await repo.update(widget.existing!.copyWith(
         name: name,
         type: _type,
@@ -129,7 +139,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
         dueDay: Value<int?>(_isCard ? _day(_dueDay) : null),
       ));
     } else {
-      await repo.add(AccountsCompanion.insert(
+      id = await repo.add(AccountsCompanion.insert(
         name: name,
         type: _type,
         institution: Value<String>(inst),
@@ -140,6 +150,9 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
         dueDay: Value<int?>(_isCard ? _day(_dueDay) : null),
       ));
     }
+    await repo.setLinkedCards(id, cards);
+    // A new or changed account may resolve messages that failed before.
+    ref.read(inboxProcessorProvider).reprocess(from: 0).ignore();
     await Haptics.success();
     if (mounted) Navigator.of(context).pop();
   }
@@ -210,6 +223,16 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
                 hint: '1270',
                 keyboardType: TextInputType.number,
                 maxLength: 4,
+              ),
+            ],
+            if (_type == AccountType.bank) ...<Widget>[
+              const SizedBox(height: 14),
+              PhoebeTextField(
+                controller: _cards,
+                label: 'Debit card last 4 (optional)',
+                hint: '9473, or several separated by commas',
+                keyboardType: TextInputType.number,
+                maxLength: 30,
               ),
             ],
             const SizedBox(height: 14),
