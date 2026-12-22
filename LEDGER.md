@@ -342,6 +342,12 @@ assets/fonts/      Geist (OFL licence included)
   Family keys must compare by value (use an index, not a `Set`).
 - Widget tests that open a modal sheet: pump several 200 ms frames before
   tapping inside it, or the tap lands off screen.
+- **Android SMS bodies often end with `\n`** (810 of 3,218 HDFC SMS). The
+  registry trims trailing whitespace before parsing. Never `rstrip` bodies
+  when dumping real SMS for tests: it hid this bug for a day.
+- Processing lock has a heartbeat (`owner|millis`, stale after 90 s); a
+  skipped UI run retries itself after that. Debug builds log status counts
+  and failure reasons as `Phoebe:` lines in logcat (`adb logcat | grep Phoebe:`).
 - `RegExp.matchAsPrefix` returns `Match?`; cast to `RegExpMatch?` for groups.
 
 - Import UI from `package:material_ui/material_ui.dart` (the scaffold's choice

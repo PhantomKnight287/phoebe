@@ -1,4 +1,6 @@
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'data/db/database.dart';
@@ -173,12 +175,55 @@ final FutureProvider<bool> smsPermissionProvider = FutureProvider<bool>(
 /// swallowed: failed events stay visible in the debug inbox instead.
 Future<void> processInboxNow(WidgetRef ref) async {
   try {
+    final Stopwatch sw = Stopwatch()..start();
     final bool ran = await ref.read(inboxProcessorProvider).run(ref.read(rawInboxProvider));
-    debugPrint('Phoebe: process_inbox ${ran ? 'ran' : 'skipped (another run holds the lock)'}');
+    debugPrint('Phoebe: process_inbox ${ran ? 'ran in ${sw.elapsedMilliseconds} ms' : 'skipped (another run holds the lock)'}');
+    if (!ran) {
+      // The holder may be a run that was killed; its lock goes stale, so
+      // try once more after that instead of waiting for the next resume.
+      Future<void>.delayed(const Duration(milliseconds: InboxProcessor.lockStaleMs + 5000), () {
+        if (ref.context.mounted) processInboxNow(ref);
+      });
+    }
+    if (kDebugMode) await _logInboxState(ref.read(databaseProvider));
   } catch (e, st) {
     debugPrint('Phoebe: process_inbox failed: $e\n$st');
   }
   ref.invalidate(lastRunProvider);
+}
+
+/// Debug builds only: status counts and the commonest failure reasons, so
+/// the phone's log shows what processing did without opening the database.
+Future<void> _logInboxState(PhoebeDatabase db) async {
+  final List<RawEvent> all = await db.select(db.rawEvents).get();
+  final Map<String, int> byStatus = <String, int>{};
+  final Map<String, int> reasons = <String, int>{};
+  for (final RawEvent e in all) {
+    byStatus[e.status.name] = (byStatus[e.status.name] ?? 0) + 1;
+    if (e.status == RawStatus.failed) {
+      final String k = '${e.origin} ${e.parserId ?? '-'}: ${e.error}';
+      reasons[k] = (reasons[k] ?? 0) + 1;
+    }
+  }
+  debugPrint('Phoebe: events ${all.length} $byStatus');
+  final List<MapEntry<String, int>> top = reasons.entries.toList()..sort((a, b) => b.value - a.value);
+  for (final MapEntry<String, int> r in top.take(12)) {
+    debugPrint('Phoebe: failed x${r.value} ${r.key}');
+  }
+  final Map<String, int> shapes = <String, int>{};
+  for (final RawEvent e in all) {
+    if (e.status != RawStatus.failed || !RegExp('HDFC|PAYZAP', caseSensitive: false).hasMatch(e.origin)) continue;
+    final String t = e.body.replaceAll(RegExp(r'\s+'), ' ').replaceAll(RegExp(r'\d'), '9');
+    final String k = t.substring(0, t.length < 50 ? t.length : 50);
+    shapes[k] = (shapes[k] ?? 0) + 1;
+  }
+  final List<MapEntry<String, int>> ts = shapes.entries.toList()..sort((a, b) => b.value - a.value);
+  for (final MapEntry<String, int> r in ts.take(25)) {
+    debugPrint('Phoebe: hdfc-failed x${r.value} ${r.key}');
+  }
+  for (final RawEvent e in all.where((RawEvent e) => e.status == RawStatus.failed && e.body.startsWith('Credit Alert!')).take(3)) {
+    debugPrint('Phoebe: sample ${e.origin} at=${e.receivedAt} err=${e.error} body=${jsonEncode(e.body)}');
+  }
 }
 
 /// Drains new messages, then re-reads every failed or ignored event with the

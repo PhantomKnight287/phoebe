@@ -140,6 +140,13 @@ void main() {
       expect(later.calls, 0);
     });
 
+    test('parsers see the body without trailing whitespace (Android SMS bodies often end in a newline)', () {
+      final AnchoredParser p = AnchoredParser();
+      final ParseOutcome o = ParserRegistry(<TxnParser>[p]).run(msg('Rs.5 ends here\n  '));
+      expect(o, isA<Parsed>());
+      expect(p.seen, 'Rs.5 ends here');
+    });
+
     test('no match is unhandled', () {
       expect(ParserRegistry(const <TxnParser>[]).run(msg('Rs.1 x')), isA<Unhandled>());
     });
@@ -187,4 +194,17 @@ void main() {
       );
     });
   });
+}
+
+class AnchoredParser extends TxnParser {
+  String? seen;
+  @override
+  String get id => 'sms.a.anchored.v1';
+  @override
+  bool canHandle(RawMessage m) => true;
+  @override
+  ParsedTxn? parse(RawMessage m) {
+    seen = m.body;
+    return RegExp(r'ends here$').hasMatch(m.body) ? txn(500) : null;
+  }
 }

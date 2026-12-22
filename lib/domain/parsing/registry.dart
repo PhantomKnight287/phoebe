@@ -44,7 +44,17 @@ class ParserRegistry {
 
   List<String> get parserIds => <String>[for (final TxnParser p in _parsers) p.id];
 
-  ParseOutcome run(RawMessage m) {
+  ParseOutcome run(RawMessage original) {
+    // Android's SMS store often keeps a trailing newline; parsers anchor at
+    // the end of the text, so they see it trimmed. The stored body is kept
+    // exactly as captured.
+    final RawMessage m = RawMessage(
+      source: original.source,
+      origin: original.origin,
+      receivedAt: original.receivedAt,
+      title: original.title.trimRight(),
+      body: original.body.trimRight(),
+    );
     final String? reason = ignoreReason(m, _ignore);
     if (reason != null) return Ignored(reason);
 

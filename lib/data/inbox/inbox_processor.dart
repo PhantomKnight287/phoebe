@@ -83,7 +83,7 @@ class InboxProcessor {
   static const String parserSetKey = 'parser_set';
 
   /// Bump when account resolution changes, so failed events are retried.
-  static const int resolverVersion = 3;
+  static const int resolverVersion = 4;
 
   /// A run refreshes its lock as it goes; a lock not refreshed for this long
   /// belongs to a run that was killed (force-stop, app update) and is taken
