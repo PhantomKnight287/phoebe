@@ -7,11 +7,11 @@ import '../../domain/enums.dart';
 import '../../domain/money.dart';
 import '../../domain/time.dart';
 import '../../providers.dart';
+import 'note_sheet.dart';
 import '../../ui/haptics.dart';
 import '../../ui/icons.dart';
 import '../../ui/theme/tokens.dart';
 import '../../ui/theme/typography.dart';
-import '../../ui/widgets/fields.dart';
 import '../../ui/widgets/keys.dart';
 import '../../ui/widgets/picker.dart';
 import '../../ui/widgets/raised.dart';
@@ -200,36 +200,8 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   }
 
   Future<void> _editNote() async {
-    final TextEditingController c = TextEditingController(text: _note);
-    final String? result = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
-      builder: (BuildContext ctx) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
-        child: SheetScaffold(
-          title: 'Note',
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              PhoebeTextField(
-                controller: c,
-                hint: 'What was it?',
-                autofocus: true,
-                maxLength: 120,
-                textInputAction: TextInputAction.done,
-                onSubmitted: (String v) => Navigator.of(ctx).pop(v),
-              ),
-              const SizedBox(height: 12),
-              PrimaryKey(label: 'Done', onTap: () => Navigator.of(ctx).pop(c.text)),
-            ],
-          ),
-        ),
-      ),
-    );
-    c.dispose();
-    if (result != null) setState(() => _note = result);
+    final String? result = await showNoteEditor(context, _note, saveLabel: 'Done');
+    if (result != null && mounted) setState(() => _note = result);
   }
 
   @override

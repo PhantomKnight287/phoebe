@@ -18,7 +18,9 @@ import '../../ui/widgets/raised.dart';
 import '../../ui/widgets/rows.dart';
 import '../../ui/widgets/sheet.dart';
 import '../common/txn_format.dart';
+import '../categories/category_form_screen.dart';
 import 'add_transaction_screen.dart';
+import 'note_sheet.dart';
 
 /// Transaction detail bottom sheet (plan §9.4, mock detail.html).
 /// M1 scope: category, edit, delete, provenance. Groups, funds, rules and
@@ -102,7 +104,12 @@ class _TxnDetail extends ConsumerWidget {
                       _Kv(label: 'Account', value: accountLabel(v.account)),
                       _Kv(label: 'When', value: whenLabel(v.txn.occurredAt, now)),
                       _Kv(label: 'Kind', value: kindLabel(v.txn.kind)),
-                      if (v.txn.note.trim().isNotEmpty) _Kv(label: 'Note', value: v.txn.note.trim()),
+                      _Kv(
+                        label: 'Note',
+                        value: v.txn.note.trim().isEmpty ? 'Add a note' : v.txn.note.trim(),
+                        muted: v.txn.note.trim().isEmpty,
+                        onTap: () => _editNote(context, ref, v),
+                      ),
                     ],
                   ),
                 ),
@@ -140,6 +147,13 @@ class _TxnDetail extends ConsumerWidget {
     );
   }
 
+  Future<void> _editNote(BuildContext context, WidgetRef ref, TxnView v) async {
+    final String? note = await showNoteEditor(context, v.txn.note);
+    if (note == null) return;
+    await ref.read(transactionsRepositoryProvider).setNote(v.txn.id, note);
+    await Haptics.success();
+  }
+
   Future<void> _pickCategory(BuildContext context, WidgetRef ref, TxnView v) async {
     final PhoebeTokens t = context.tokens;
     final List<Category> cats = await ref.read(categoriesRepositoryProvider).all();
@@ -151,6 +165,7 @@ class _TxnDetail extends ConsumerWidget {
       selected: v.txn.categoryId ?? -1,
       options: <PickerOption<int>>[
         const PickerOption<int>(value: -1, label: 'None'),
+        const PickerOption<int>(value: -2, label: 'New category…'),
         for (final Category c in cats)
           PickerOption<int>(
             value: c.id,
@@ -164,10 +179,18 @@ class _TxnDetail extends ConsumerWidget {
       ],
     );
     if (picked == null) return;
+    int? chosen = picked;
+    if (picked == -2) {
+      if (!context.mounted) return;
+      chosen = await Navigator.of(context).push<int>(
+        MaterialPageRoute<int>(builder: (_) => const CategoryFormScreen()),
+      );
+      if (chosen == null) return;
+    }
     await ref.read(transactionsRepositoryProvider).updateFields(
           v.txn.id,
-          categoryId: picked == -1 ? null : picked,
-          clearCategory: picked == -1,
+          categoryId: chosen == -1 ? null : chosen,
+          clearCategory: chosen == -1,
         );
   }
 
@@ -195,10 +218,13 @@ final _txnProvider = StreamProvider.family<TxnView?, int>(
 );
 
 class _Kv extends StatelessWidget {
-  const _Kv({required this.label, required this.value, this.onTap});
+  const _Kv({required this.label, required this.value, this.onTap, this.muted = false});
   final String label;
   final String value;
   final VoidCallback? onTap;
+
+  /// A placeholder value ("Add a note"), drawn quieter.
+  final bool muted;
 
   @override
   Widget build(BuildContext context) {
@@ -215,7 +241,10 @@ class _Kv extends StatelessWidget {
             child: Text(
               value,
               textAlign: TextAlign.right,
-              style: PhoebeText.body(t).copyWith(fontWeight: FontWeight.w600),
+              style: PhoebeText.body(t).copyWith(
+                fontWeight: muted ? FontWeight.w400 : FontWeight.w600,
+                color: muted ? t.textTertiary : null,
+              ),
             ),
           ),
           if (onTap != null) ...<Widget>[

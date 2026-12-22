@@ -242,6 +242,23 @@ domain logic can be built against hand-written `ParsedTxn` objects).
   and the card account is deleted (`AccountsRepository.makeDebitCardOf`).
   `CreditCardCard` no longer overflows with long names (name truncates,
   amount scales down above 150 px); goldens `credit_card_long_name_*`.
+- 2026-12-22: **Notes** on any transaction (incl. transfers) from the detail
+  sheet (`TransactionsRepository.setNote`, does not set user_edited); one
+  shared `showNoteEditor`. **Custom categories**: Settings > Organise >
+  Categories (add/edit/delete any category, 49 Lucide icons, the 12 category
+  colour tokens, counts-as-spend switch); "New category…" in the detail
+  sheet's category picker. Deleting a category uncategorises its
+  transactions and drops its rules, group links and budgets.
+- 2026-12-22: **More parsers** (user report): HDFC credit-card UPI v2
+  (payee `*2917 ybl`), six 2023-24 HDFC formats, PayZapp (`XX-PAYZAP`)
+  card spend / card payment / refund, "Decline!"/"Payment Failed!" ignored.
+  Messages naming only a card product ("Pixel Play") resolve to the single
+  card account whose **name** contains it (`nameMatchesCardProduct`; "Pixel"
+  never matches "Pixel Play"). Real data: unhandled since 2023 624 -> 203;
+  Axio import then adds only 33 new transactions (1733 merged).
+  `resolverVersion` 3. Open: user said 9 Nov and 22 Nov messages were wrong
+  but they parse fine here (credits from VPAs, kind transfer from Axio) --
+  asked what looks wrong.
 - 2026-12-22: **Axio CSV import** (Settings > Import Axio export; Android
   OpenDocument picker in `MainActivity`, method `pickTextFile`). Each row is
   a `statement` raw event (origin `axio`, body = 11 fields as JSON) parsed by

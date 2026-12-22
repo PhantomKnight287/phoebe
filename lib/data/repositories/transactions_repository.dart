@@ -173,6 +173,13 @@ class TransactionsRepository {
     );
   }
 
+  /// Saves a note. A note is the user's own text, but it does not freeze the
+  /// rest of the transaction, so `user_edited` is left as it is.
+  Future<void> setNote(int id, String note) =>
+      (_db.update(_db.transactions)..where((Transactions t) => t.id.equals(id))).write(
+        TransactionsCompanion(note: Value<String>(note.trim()), updatedAt: Value<int>(_now())),
+      );
+
   /// Deletes the transaction, its links and sources. A transfer is two legs,
   /// so deleting one leg deletes the other too (never leave half a transfer).
   /// Manual data only in M1; parsed transactions will be hidden instead.

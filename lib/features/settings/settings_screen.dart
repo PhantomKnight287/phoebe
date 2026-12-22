@@ -10,6 +10,7 @@ import '../../ui/theme/tokens.dart';
 import '../../ui/theme/typography.dart';
 import '../../ui/widgets/raised.dart';
 import '../../data/inbox/axio_import.dart';
+import '../categories/categories_screen.dart';
 import '../debug_inbox/debug_inbox_screen.dart';
 import '../debug_kitchen_sink/kitchen_sink_screen.dart';
 
@@ -80,6 +81,16 @@ class SettingsScreen extends ConsumerWidget {
                     },
                   ),
                 ],
+              ),
+            ),
+            const SizedBox(height: 24),
+            Text('Organise', style: PhoebeText.label(t).copyWith(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 8),
+            _NavRow(
+              label: 'Categories',
+              caption: 'Add your own, rename, recolour or remove.',
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const CategoriesScreen()),
               ),
             ),
             const SizedBox(height: 24),

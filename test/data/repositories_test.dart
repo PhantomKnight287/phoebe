@@ -14,6 +14,7 @@ final int monthStart = DateTime.utc(2026, 12, 1).millisecondsSinceEpoch;
 final int monthEnd = DateTime.utc(2027, 1, 1).millisecondsSinceEpoch;
 
 void main() {
+  categoryAndNoteTests();
   linkedCardTests();
   late PhoebeDatabase db;
   late AccountsRepository accounts;
@@ -280,6 +281,66 @@ void linkedCardTests() {
       expect(await repo.linkedCards(a), <String>['9473', '9977']);
       await repo.setLinkedCards(a, <String>['1111']);
       expect(await repo.linkedCards(a), <String>['1111']);
+    });
+  });
+}
+
+void categoryAndNoteTests() {
+  group('custom categories', () {
+    late PhoebeDatabase db;
+    late CategoriesRepository cats;
+    setUp(() {
+      db = PhoebeDatabase(NativeDatabase.memory());
+      cats = CategoriesRepository(db);
+    });
+    tearDown(() => db.close());
+
+    test('add puts a new category last', () async {
+      final int id = await cats.add(name: 'Pets', icon: 'dog', colorToken: 'amber');
+      final List<Category> all = await cats.all();
+      expect(all.last.id, id);
+      expect(all.last.countsAsSpend, isTrue);
+      expect(all, hasLength(22));
+    });
+
+    test('names are unique, ignoring case and spaces', () async {
+      expect(() => cats.add(name: ' groceries ', icon: 'dog', colorToken: 'amber'), throwsArgumentError);
+      expect(() => cats.add(name: '  ', icon: 'dog', colorToken: 'amber'), throwsArgumentError);
+    });
+
+    test('update changes name, icon, colour and spend flag', () async {
+      final int id = await cats.add(name: 'Pets', icon: 'dog', colorToken: 'amber');
+      await cats.update(id, name: 'Pet care', icon: 'heart', colorToken: 'rose', countsAsSpend: false);
+      final Category c = (await cats.all()).firstWhere((Category c) => c.id == id);
+      expect(<Object>[c.name, c.icon, c.colorToken, c.countsAsSpend], <Object>['Pet care', 'heart', 'rose', false]);
+      final String taken = (await cats.all()).first.name;
+      expect(() => cats.update(id, name: taken), throwsArgumentError);
+    });
+
+    test('delete leaves its transactions uncategorised', () async {
+      final int id = await cats.add(name: 'Pets', icon: 'dog', colorToken: 'amber');
+      final int acc = await AccountsRepository(db).add(AccountsCompanion.insert(name: 'Cash', type: AccountType.cash));
+      final int t = await TransactionsRepository(db, now: () => 1).add(NewTransaction(
+          accountId: acc, direction: TxnDirection.debit, amountPaise: 100, occurredAt: 1, kind: TxnKind.expense, categoryId: id));
+      await cats.delete(id);
+      expect((await cats.all()).any((Category c) => c.id == id), isFalse);
+      expect((await (db.select(db.transactions)..where((Transactions x) => x.id.equals(t))).getSingle()).categoryId, isNull);
+    });
+  });
+
+  group('notes', () {
+    test('setNote saves a note without marking the transaction user-edited', () async {
+      final PhoebeDatabase db = PhoebeDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      final int acc = await AccountsRepository(db).add(AccountsCompanion.insert(name: 'Cash', type: AccountType.cash));
+      final int id = await db.into(db.transactions).insert(TransactionsCompanion.insert(
+          accountId: acc, direction: TxnDirection.debit, amountPaise: 100, occurredAt: 1, kind: TxnKind.expense, createdAt: 1, updatedAt: 1));
+      final TransactionsRepository txns = TransactionsRepository(db, now: () => 5);
+      await txns.setNote(id, '  Dinner with Asha  ');
+      final Txn t = await (db.select(db.transactions)..where((Transactions x) => x.id.equals(id))).getSingle();
+      expect(t.note, 'Dinner with Asha');
+      expect(t.userEdited, isFalse);
+      expect(t.updatedAt, 5);
     });
   });
 }
