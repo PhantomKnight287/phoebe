@@ -1,0 +1,176 @@
+import 'package:drift/drift.dart' show Value;
+import 'package:drift/native.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:phoebe/data/db/database.dart';
+import 'package:phoebe/domain/enums.dart';
+import 'package:phoebe/features/debug_inbox/debug_inbox_screen.dart';
+import 'package:phoebe/features/settings/settings_screen.dart';
+import 'package:phoebe/platform/sms_bridge.dart';
+import 'package:phoebe/providers.dart';
+import 'package:phoebe/ui/theme/theme.dart';
+
+void main() {
+  late PhoebeDatabase db;
+  setUp(() => db = PhoebeDatabase(NativeDatabase.memory()));
+
+  Future<void> event(String body, RawStatus status, {String origin = 'AB-ONE', String? error, String? parser, int at = 1}) =>
+      db.into(db.rawEvents).insert(RawEventsCompanion.insert(
+            source: RawSource.sms,
+            origin: Value<String>(origin),
+            receivedAt: at,
+            body: body,
+            contentHash: body,
+            status: Value<RawStatus>(status),
+            error: Value<String?>(error),
+            parserId: Value<String?>(parser),
+          ));
+
+  Future<void> settle(WidgetTester tester) async {
+    for (int i = 0; i < 2; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  Future<void> pump(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [databaseProvider.overrideWithValue(db), clockProvider.overrideWithValue(() => 10)],
+      child: MaterialApp(theme: buildPhoebeTheme(), home: const DebugInboxScreen()),
+    ));
+    await settle(tester);
+  }
+
+  Future<void> teardown(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+
+  testWidgets('lists unhandled messages by default, not parsed or ignored ones', (WidgetTester tester) async {
+    await event('failed body', RawStatus.failed, error: 'No parser matched', at: 3);
+    await event('pending body', RawStatus.pending, at: 2);
+    await event('ignored body', RawStatus.ignored, parser: 'ignore.otp.v1');
+    await event('parsed body', RawStatus.parsed);
+    await pump(tester);
+    expect(find.text('failed body'), findsOneWidget);
+    expect(find.text('pending body'), findsOneWidget);
+    expect(find.text('No parser matched'), findsOneWidget);
+    expect(find.text('ignored body'), findsNothing);
+    expect(find.text('parsed body'), findsNothing);
+
+    await tester.tap(find.text('Ignored'));
+    await settle(tester);
+    expect(find.text('ignored body'), findsOneWidget);
+    expect(find.text('ignore.otp.v1'), findsOneWidget);
+    expect(find.text('failed body'), findsNothing);
+
+    await tester.tap(find.text('All'));
+    await settle(tester);
+    expect(find.text('parsed body'), findsOneWidget);
+    await teardown(tester);
+  });
+
+  testWidgets('filters by sender', (WidgetTester tester) async {
+    await event('from one', RawStatus.failed, origin: 'AB-ONE');
+    await event('from two', RawStatus.failed, origin: 'XY-TWO');
+    await pump(tester);
+    await tester.tap(find.text('XY-TWO').first);
+    await settle(tester);
+    expect(find.text('from two'), findsOneWidget);
+    expect(find.text('from one'), findsNothing);
+    await tester.tap(find.text('All senders'));
+    await settle(tester);
+    expect(find.text('from one'), findsOneWidget);
+    await teardown(tester);
+  });
+
+  testWidgets('empty state', (WidgetTester tester) async {
+    await pump(tester);
+    expect(find.text('Nothing waiting. Every captured message was read or ignored.'), findsOneWidget);
+    await teardown(tester);
+  });
+
+  testWidgets('a message opens in a sheet and can be copied for a sample', (WidgetTester tester) async {
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (MethodCall c) async {
+      if (c.method == 'Clipboard.setData') copied = (c.arguments as Map<Object?, Object?>)['text'] as String?;
+      return null;
+    });
+    await event('Rs.10 something unknown', RawStatus.failed, error: 'No parser matched');
+    await pump(tester);
+    await tester.tap(find.text('Rs.10 something unknown'));
+    for (int i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(find.text('Copy message'), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
+    await tester.tap(find.text('Copy message'));
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 150)));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(copied, contains('Rs.10 something unknown'));
+    expect(copied, contains('AB-ONE'));
+    await teardown(tester);
+  });
+
+  group('settings', () {
+    Future<FakeSms> pumpSettings(WidgetTester tester) async {
+      final FakeSms sms = FakeSms();
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(ProviderScope(
+        overrides: [databaseProvider.overrideWithValue(db), smsBridgeProvider.overrideWithValue(sms)],
+        child: MaterialApp(theme: buildPhoebeTheme(), home: const SettingsScreen()),
+      ));
+      await settle(tester);
+      return sms;
+    }
+
+    testWidgets('SMS access can be granted, then past SMS imported', (WidgetTester tester) async {
+      final FakeSms sms = await pumpSettings(tester);
+      expect(find.text('Allow SMS access'), findsOneWidget);
+      await tester.tap(find.text('Allow SMS access'));
+      await settle(tester);
+      expect(sms.granted, isTrue);
+      expect(find.text('Import past bank SMS'), findsOneWidget);
+      await tester.tap(find.text('Import past bank SMS'));
+      await settle(tester);
+      expect(sms.imports, 1);
+      expect(find.text('Queued 3 messages.'), findsOneWidget);
+      await teardown(tester);
+    });
+
+    testWidgets('debug inbox opens from Settings', (WidgetTester tester) async {
+      await pumpSettings(tester);
+      await tester.scrollUntilVisible(find.text('Debug inbox'), 200);
+      await tester.tap(find.text('Debug inbox'));
+      for (int i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      await settle(tester);
+      expect(find.byType(DebugInboxScreen), findsOneWidget);
+      await teardown(tester);
+    });
+  });
+}
+
+class FakeSms implements SmsBridge {
+  bool granted = false;
+  int imports = 0;
+  @override
+  Future<bool> hasPermission() async => granted;
+  @override
+  Future<bool> requestPermission() async => granted = true;
+  @override
+  Future<SmsImportResult> importHistory({required int afterId}) async {
+    imports++;
+    return const SmsImportResult(imported: 3, maxId: 9);
+  }
+}
