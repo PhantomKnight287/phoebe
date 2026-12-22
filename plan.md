@@ -126,7 +126,12 @@ test/
 All amounts are `int` paise. All timestamps are UTC epoch millis, displayed in IST.
 
 **accounts**
-`id, name, type (bank|credit_card|wallet|cash), institution, last4 (nullable), opening_balance_paise, credit_limit_paise (cc only), statement_day (cc), due_day (cc), is_archived, sort_order`
+`id, name, type (bank|credit_card|wallet|cash), institution, last4 (nullable), opening_balance_paise, credit_limit_paise (cc only), statement_day (cc), due_day (cc), credit_line_id (nullable, cc only), is_archived, sort_order`
+
+**account_cards**: extra card numbers that draw on an account, e.g. a debit card on a bank account (schema v2): `account_id, last4`
+
+**credit_lines**: one credit limit shared by several card accounts (§6.2)
+`id, name, institution, limit_paise (nullable), statement_day (nullable), due_day (nullable), created_at`. When a card belongs to a line, the line's limit, statement day and due day are used, and the card's own `credit_limit_paise`, `statement_day` and `due_day` are ignored.
 
 **raw_events**
 `id, source (notification|sms|email|statement|manual), origin (package name / SMS sender id / email from), received_at, title, body, content_hash UNIQUE, status (pending|parsed|ignored|failed), parser_id, error, processed_at`
@@ -260,6 +265,18 @@ Runs in `process_inbox`, after `imap_poll` and on app resume. It's a single seri
 - **Refund:** a credit from a merchant that has a prior debit of ≥ the amount within 60 days becomes `kind=refund`, linked to the original. It reduces spend in that category for the month of the original.
 - **Cashback** is `kind=cashback` and is excluded from income.
 - All automatic links can be undone from the transaction detail screen.
+
+### 6.2 Shared credit limits (credit lines)
+
+Several cards can draw on **one credit limit**: an add-on card (Axis Scapia 6478 with add-on 3101, whose SMS carry one falling "Avl limit" series), a RuPay/UPI variant of a card (HDFC Pixel Play 2809 and 6366), or a virtual card. Each card stays its own account, so spend per card is still visible, and they join one **credit line**.
+
+- **Shared:** limit, available limit, statement day and due day belong to the line. Outstanding for the line = the sum of its cards' outstanding. Limit used = line outstanding ÷ line limit. Spend on any member card lowers the line's available limit, and a bill payment to any member card (or one naming only the product, §5.3 card products) reduces the line.
+- **Available limit from messages:** parsers capture `availableLimitPaise` when a message states it ("Avl limit: INR 53690.35", "YOUR AVAILABLE LIMIT IS RS. 19874.95"). The latest value across the line's cards corrects the computed available limit, the same way `availableBalance` corrects bank balances. If a card has no limit set, `outstanding + available` gives an estimate, shown as "≈".
+- **Suggesting a line:** when two cards from the same issuer report available limits that form one series (each message's limit equals the previous one from either card minus the new spend, within ₹1), the Review queue offers "These cards share a limit: combine?". It's never automatic: the user confirms.
+- **Managing it:** a card's edit screen has "Shares a limit with…". Pick another card to create a line (or join its line), set the shared limit, statement day and due day once, and "Stop sharing" to leave. The last card leaving deletes the line. Transactions never move between accounts.
+- **Transfer matching (§6.1):** a bill payment matches the line, not only the exact card number: the bank-side debit pairs with a credit on any member card within 5 days.
+- **Statements (§5.5):** a statement covers the line. Reconcile against the transactions of all member cards.
+- **Privacy (§8.11):** the line's limit, available limit and outstanding are masked like every card amount.
 
 **Spend definition** used everywhere: `sum(debits where kind=expense and category.counts_as_spend) − refunds`. Card swipes count at swipe time. Bill payments never count.
 
@@ -494,10 +511,10 @@ The owner does not want income, net or balances visible in public. Sensitive amo
 ## 9. Screens
 
 1. **Onboarding / Permissions.** A checklist with live status: Notification access, SMS, Post notifications, Battery optimisation exemption, Samsung "Never sleeping apps" (deep-link to Device Care where possible and show the steps as text otherwise). Then add accounts (bank, card, wallet, with last4 and statement/due days for cards), pick bank/card apps to listen to, and run the SMS history import.
-2. **Home.** Month pill, the big **spent this month** number (Hero) with income and net beneath it (masked by default, §8.11), an eye button to reveal, a 30-day bar strip, a stacked category colour bar with legend, "Needs review (n)" as a single row if n > 0, an Accounts strip (bank and credit-card cards with outstanding and due date), then the recent transactions card (§8.4).
+2. **Home.** Month pill, the big **spent this month** number (Hero) with income and net beneath it (masked by default, §8.11), an eye button to reveal, a 30-day bar strip, a stacked category colour bar with legend, "Needs review (n)" as a single row if n > 0, an Accounts strip (bank and credit-card cards with outstanding and due date; cards on a shared credit line appear once, as the line, §6.2), then the recent transactions card (§8.4).
 3. **Activity.** Infinite list grouped by day, a search field (merchant, note, amount) and filter pills (account, category, kind, date range).
 4. **Transaction detail** (bottom sheet). Amount, merchant, date and time, and account, all editable. Category picker. Groups row (computed membership plus include/exclude toggles). "Paid from fund" row. A "Apply to all from this merchant" toggle (creates a user rule). Kind (expense/transfer/refund/…). Link/unlink transfer. Note. Hide. A **Sources** section listing each raw event that contributed, with its full text, for trust and debugging.
-5. **Accounts.** Shown as Axio/CRED-style cards (see §8.4): a vertical list of **split cards** for bank, wallet and cash accounts, and a real **credit-card card** for each credit card. Bank and wallet balances (derived from opening balance plus transactions, corrected by the latest `availableBalance` seen in a message). Cards show outstanding, available limit, statement date and due date, with "due in N days" in `caution` when ≤ 5 days.
+5. **Accounts.** Shown as Axio/CRED-style cards (see §8.4): a vertical list of **split cards** for bank, wallet and cash accounts, and a real **credit-card card** for each credit card. Bank and wallet balances (derived from opening balance plus transactions, corrected by the latest `availableBalance` seen in a message). Cards show outstanding, available limit, statement date and due date, with "due in N days" in `caution` when ≤ 5 days. Cards on one **credit line** (§6.2) are drawn as one credit-card card for the line: combined outstanding, the shared limit-used bar and due date, and a row of member chips ("••6478 ₹12,400 · ••3101 ₹2,100", masked by default). Tapping a chip filters Activity to that card.
 6. **Insights.** Month selector with a segmented control for **Categories | Groups**: category breakdown bars, group totals (listed, not as shares of a whole), 6-month trend and budgets for categories and groups (progress as a thin bar that turns `caution` only when over). Tapping a group opens group detail (§7A.1).
 6a. **Groups management** (from Insights). Create or edit a group, pick member categories, set kind (ongoing/event) with dates, and toggle trip mode.
 6b. **Funds.** Described in §7A.2.
@@ -555,8 +572,8 @@ Dedup engine with enrichment, normalisation, seed rules, user rules, learned mer
 *Accept:* one payment seen via notification, SMS and email gives exactly one transaction with 3 sources. Zomato/Blinkit/TPDDL/IGL/MNGL categorise correctly with zero taps. An unknown merchant raises a sticky notification that survives "Clear all", comes back after a swipe-away, and goes away only when a category is chosen (from the notification, without opening the app). A history import raises no notifications.
 
 **M5: Transfers and credit cards**
-Transfer matcher (CC bill, self, wallet, refund, cashback), the spend definition applied in all aggregates, card account balances and due dates, and undo for links.
-*Accept:* a month with card swipes and a card bill payment shows spend equal to the swipes only, and the bill payment appears as a transfer.
+Transfer matcher (CC bill, self, wallet, refund, cashback), the spend definition applied in all aggregates, card account balances and due dates, **shared credit lines (§6.2)** with available limit from messages and the "share a limit?" suggestion, and undo for links.
+*Accept:* a month with card swipes and a card bill payment shows spend equal to the swipes only, and the bill payment appears as a transfer. With Axis 6478 and add-on 3101 on one line, spends on either card lower one available limit that matches the latest "Avl limit" in the SMS, the line shows one due date, and a bill payment to 6478 clears outstanding for both.
 
 **M6: Email (IMAP)**
 Setup screen, secure storage, poll task, 90-day backfill and email parsers. **Ask for email samples.**

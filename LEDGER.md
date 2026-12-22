@@ -242,6 +242,12 @@ domain logic can be built against hand-written `ParsedTxn` objects).
   and the card account is deleted (`AccountsRepository.makeDebitCardOf`).
   `CreditCardCard` no longer overflows with long names (name truncates,
   amount scales down above 150 px); goldens `credit_card_long_name_*`.
+- 2026-12-22 (user request): plan §6.2 **shared credit limits** ("credit
+  lines"): new table `credit_lines` and `accounts.credit_line_id` (schema
+  change in M5), cards stay separate accounts, line owns limit/statement/due
+  day, `availableLimitPaise` from SMS, Review suggests lines from one
+  available-limit series (Axis 6478 + add-on 3101; maybe HDFC 2809 + 6366),
+  user confirms. Part of M5; acceptance updated.
 - 2026-12-22 (user request): plan §7.4 is now a **sticky categorisation
   notification** that forces a category choice: ongoing + no-clear,
   re-posted after a swipe-away (`deleteIntent`, Android 14+ allows swipes),
