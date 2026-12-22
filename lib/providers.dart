@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'data/db/database.dart';
@@ -172,9 +173,33 @@ final FutureProvider<bool> smsPermissionProvider = FutureProvider<bool>(
 /// swallowed: failed events stay visible in the debug inbox instead.
 Future<void> processInboxNow(WidgetRef ref) async {
   try {
-    await ref.read(inboxProcessorProvider).run(ref.read(rawInboxProvider));
-  } catch (_) {}
+    final bool ran = await ref.read(inboxProcessorProvider).run(ref.read(rawInboxProvider));
+    debugPrint('Phoebe: process_inbox ${ran ? 'ran' : 'skipped (another run holds the lock)'}');
+  } catch (e, st) {
+    debugPrint('Phoebe: process_inbox failed: $e\n$st');
+  }
+  ref.invalidate(lastRunProvider);
 }
+
+/// Drains new messages, then re-reads every failed or ignored event with the
+/// current parsers and accounts. Returns false if another run is busy.
+Future<bool> retryAllNow(WidgetRef ref) async {
+  bool ran = false;
+  try {
+    final InboxProcessor p = ref.read(inboxProcessorProvider);
+    ran = await p.run(ref.read(rawInboxProvider));
+    if (ran) ran = await p.reprocess(from: 0);
+    debugPrint('Phoebe: retry all ${ran ? 'ran' : 'skipped (busy)'}');
+  } catch (e, st) {
+    debugPrint('Phoebe: retry all failed: $e\n$st');
+  }
+  ref.invalidate(lastRunProvider);
+  return ran;
+}
+
+final FutureProvider<RunSummary?> lastRunProvider = FutureProvider<RunSummary?>(
+  (Ref ref) => InboxProcessor.lastRun(ref.watch(databaseProvider)),
+);
 
 /// Filter for the debug inbox: which statuses are listed.
 const Set<RawStatus> debugInboxDefault = <RawStatus>{RawStatus.failed, RawStatus.pending, RawStatus.ignored};

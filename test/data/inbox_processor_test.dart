@@ -503,19 +503,67 @@ void main() {
   });
 
   group('lock', () {
-    test('a fresh lock held elsewhere makes the run skip', () async {
-      await db.into(db.syncState).insert(SyncStateCompanion.insert(key: InboxProcessor.lockKey, value: '$now'));
+    test('a lock refreshed within the stale window makes the run skip', () async {
+      await db.into(db.syncState).insert(SyncStateCompanion.insert(key: InboxProcessor.lockKey, value: 'other|${now - 1000}'));
       inbox.add('Rs.1 nope');
       expect(await proc.run(inbox), isFalse);
       expect(inbox.rows, hasLength(1));
     });
 
-    test('a stale lock is taken over, and the lock is released after a run', () async {
+    test('a lock not refreshed for the stale window (a killed run) is taken over and released', () async {
       await db.into(db.syncState).insert(
-          SyncStateCompanion.insert(key: InboxProcessor.lockKey, value: '${now - InboxProcessor.lockTimeoutMs - 1}'));
+          SyncStateCompanion.insert(key: InboxProcessor.lockKey, value: 'other|${now - InboxProcessor.lockStaleMs - 1}'));
       inbox.add('Rs.1 nope');
       expect(await proc.run(inbox), isTrue);
       expect((await db.select(db.syncState).get()).map((SyncStateData d) => d.key), isNot(contains(InboxProcessor.lockKey)));
     });
+
+    test('a lock in the old format (timestamp only) still works', () async {
+      await db.into(db.syncState).insert(
+          SyncStateCompanion.insert(key: InboxProcessor.lockKey, value: '${now - InboxProcessor.lockStaleMs - 1}'));
+      expect(await proc.run(inbox), isTrue);
+    });
   });
+
+  group('robustness', () {
+    test('an error on one event marks it failed and the run carries on', () async {
+      // Two categories with one name make the category lookup throw.
+      await db.into(db.categories).insert(CategoriesCompanion.insert(name: 'Dup', icon: 'tag', colorToken: 'sky'));
+      await db.into(db.categories).insert(CategoriesCompanion.insert(name: 'Dup', icon: 'tag', colorToken: 'sky'));
+      final InboxProcessor p = InboxProcessor(db, ParserRegistry(<TxnParser>[TestParser(), _CategoryParser()]), now: () => now);
+      await account('Card', AccountType.creditCard, '1234');
+      inbox.add('CAT debit Rs.1', at: 1);
+      inbox.add('TEST debit Rs.10 card 1234', at: 2);
+      expect(await p.run(inbox), isTrue);
+      final List<RawEvent> e = await events();
+      expect(e[0].status, RawStatus.failed);
+      expect(e[0].error, startsWith('Internal error'));
+      expect(e[1].status, RawStatus.parsed);
+    });
+
+    test('each run records a summary', () async {
+      inbox.add('Rs.1 nope');
+      await proc.run(inbox);
+      final RunSummary? s = await InboxProcessor.lastRun(db);
+      expect(s, isNotNull);
+      expect(s!.at, now);
+      expect(s.processed, 1);
+    });
+  });
+}
+
+class _CategoryParser extends TxnParser {
+  @override
+  String get id => 'sms.test.category.v1';
+  @override
+  bool canHandle(RawMessage m) => m.body.startsWith('CAT ');
+  @override
+  ParsedTxn? parse(RawMessage m) => ParsedTxn(
+        direction: TxnDirection.debit,
+        amountPaise: 100,
+        occurredAt: m.receivedAt,
+        accountLast4: '1234',
+        instrument: InstrumentHint.creditCard,
+        category: 'Dup',
+      );
 }

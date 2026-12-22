@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/db/database.dart';
+import '../../data/inbox/inbox_processor.dart';
 import '../../domain/enums.dart';
 import '../../domain/time.dart';
 import '../../providers.dart';
@@ -36,11 +37,20 @@ class _DebugInboxScreenState extends ConsumerState<DebugInboxScreen> {
   String? _origin;
   bool _busy = false;
 
-  Future<void> _processNow() async {
+  String? _note;
+
+  Future<void> _retryAll() async {
     if (_busy) return;
-    setState(() => _busy = true);
-    await processInboxNow(ref);
-    if (mounted) setState(() => _busy = false);
+    setState(() {
+      _busy = true;
+      _note = null;
+    });
+    final bool ran = await retryAllNow(ref);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _note = ran ? null : 'Another run is in progress; try again in a minute.';
+    });
   }
 
   @override
@@ -75,14 +85,21 @@ class _DebugInboxScreenState extends ConsumerState<DebugInboxScreen> {
                   const SizedBox(width: 12),
                   Expanded(child: Text('Debug inbox', style: PhoebeText.title(t))),
                   RaisedPill(
-                    label: _busy ? 'Working…' : 'Process now',
+                    label: _busy ? 'Working…' : 'Retry failed',
                     accent: true,
-                    onTap: _busy ? null : _processNow,
+                    onTap: _busy ? null : _retryAll,
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 16),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Dim.screenPad, 10, Dim.screenPad, 0),
+              child: Text(
+                _note ?? _runLine(ref.watch(lastRunProvider).asData?.value, now),
+                style: PhoebeText.caption(t),
+              ),
+            ),
+            const SizedBox(height: 12),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: Dim.screenPad),
               child: PhoebeSegmented(
@@ -141,6 +158,13 @@ class _DebugInboxScreenState extends ConsumerState<DebugInboxScreen> {
       ),
     );
   }
+}
+
+String _runLine(RunSummary? r, int now) {
+  if (r == null) return 'Not processed yet.';
+  final String base = 'Last processed ${whenLabel(r.at, now)}: ${r.processed} messages'
+      '${r.failed > 0 ? ', ${r.failed} errors' : ''}.';
+  return r.error == null ? base : '$base Stopped: ${r.error}';
 }
 
 final StreamProvider<List<String>> _originsProvider = StreamProvider<List<String>>(

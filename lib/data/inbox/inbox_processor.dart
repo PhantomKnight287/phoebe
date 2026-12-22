@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:math';
+
 import 'package:drift/drift.dart';
 
 import '../../domain/dedup/dedup.dart';
@@ -10,6 +13,32 @@ import '../db/tables.dart';
 import '../repositories/raw_events_repository.dart';
 import '../repositories/transactions_repository.dart';
 import 'raw_inbox_source.dart';
+
+/// What the last processing run did, shown in the debug inbox.
+class RunSummary {
+  const RunSummary({required this.at, required this.processed, required this.failed, this.error});
+  final int at;
+  final int processed;
+  final int failed;
+  final String? error;
+
+  String toJson() => jsonEncode(<String, Object?>{'at': at, 'processed': processed, 'failed': failed, 'error': error});
+
+  static RunSummary? fromJson(String? s) {
+    if (s == null) return null;
+    try {
+      final Map<String, dynamic> m = jsonDecode(s) as Map<String, dynamic>;
+      return RunSummary(
+        at: m['at'] as int,
+        processed: m['processed'] as int,
+        failed: m['failed'] as int,
+        error: m['error'] as String?,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+}
 
 /// What an import did, for the user.
 class ImportResult {
@@ -56,8 +85,20 @@ class InboxProcessor {
   /// Bump when account resolution changes, so failed events are retried.
   static const int resolverVersion = 3;
 
-  /// A lock older than this is from a killed run and may be taken over.
-  static const int lockTimeoutMs = 10 * 60 * 1000;
+  /// A run refreshes its lock as it goes; a lock not refreshed for this long
+  /// belongs to a run that was killed (force-stop, app update) and is taken
+  /// over.
+  static const int lockStaleMs = 90 * 1000;
+
+  static const String lastRunKey = 'last_run';
+
+  static Future<RunSummary?> lastRun(PhoebeDatabase db) async => RunSummary.fromJson(
+        (await (db.select(db.syncState)..where((SyncState s) => s.key.equals(lastRunKey))).getSingleOrNull())?.value,
+      );
+
+  /// Identifies this processor's lock among isolates and processes.
+  final String _owner = '${DateTime.now().microsecondsSinceEpoch}-${Random().nextInt(1 << 30)}';
+  int _lastBeat = 0;
 
   final PhoebeDatabase _db;
   final ParserRegistry _registry;
@@ -71,7 +112,7 @@ class InboxProcessor {
         await drain(inbox);
         await _retryIfParsersChanged();
         await processPending();
-      });
+      }, summarise: true);
 
   Future<void> _retryIfParsersChanged() async {
     final String current = '${_registry.parserIds.join(',')}|resolver:$resolverVersion';
@@ -168,10 +209,30 @@ class InboxProcessor {
     }
   }
 
+  int _processed = 0;
+  int _failedHere = 0;
+
+  /// Processes every pending event, each in its own transaction. An error
+  /// on one event marks it failed and never stops the rest.
   Future<void> processPending() async {
     for (final RawEvent e in await _raw.pending()) {
-      await _db.transaction(() => _processOne(e));
+      try {
+        await _db.transaction(() => _processOne(e));
+      } catch (err) {
+        _failedHere++;
+        await _raw.mark(e.id, RawStatus.failed, error: 'Internal error: $err', at: _now());
+      }
+      _processed++;
+      await _heartbeat();
     }
+  }
+
+  Future<void> _heartbeat() async {
+    final int at = _now();
+    if (at - _lastBeat < 10000 && _processed % 50 != 0) return;
+    _lastBeat = at;
+    await (_db.update(_db.syncState)..where((SyncState s) => s.key.equals(lockKey) & s.value.like('$_owner|%')))
+        .write(SyncStateCompanion(value: Value<String>('$_owner|$at')));
   }
 
   Future<void> _processOne(RawEvent e) async {
@@ -373,23 +434,40 @@ class InboxProcessor {
     return const <String, String>{'hdfc': 'HDFC Bank', 'axis': 'Axis Bank', 'payzapp': 'HDFC Bank'}[key] ?? key.toUpperCase();
   }
 
-  Future<bool> _locked(Future<void> Function() body) async {
+  Future<bool> _locked(Future<void> Function() body, {bool summarise = false}) async {
     final int at = _now();
     final bool got = await _db.transaction(() async {
       final SyncStateData? held = await (_db.select(_db.syncState)
             ..where((SyncState s) => s.key.equals(lockKey)))
           .getSingleOrNull();
-      if (held != null && at - (int.tryParse(held.value) ?? 0) < lockTimeoutMs) return false;
+      if (held != null) {
+        // "owner|millis", or plain millis from older versions.
+        final int beat = int.tryParse(held.value.split('|').last) ?? 0;
+        if (at - beat < lockStaleMs) return false;
+      }
       await _db.into(_db.syncState).insertOnConflictUpdate(
-            SyncStateCompanion.insert(key: lockKey, value: '$at'),
+            SyncStateCompanion.insert(key: lockKey, value: '$_owner|$at'),
           );
       return true;
     });
     if (!got) return false;
+    _lastBeat = at;
+    _processed = 0;
+    _failedHere = 0;
+    String? error;
     try {
       await body();
+    } catch (e) {
+      error = '$e';
+      rethrow;
     } finally {
       await (_db.delete(_db.syncState)..where((SyncState s) => s.key.equals(lockKey))).go();
+      if (summarise) {
+        await _db.into(_db.syncState).insertOnConflictUpdate(SyncStateCompanion.insert(
+              key: lastRunKey,
+              value: RunSummary(at: _now(), processed: _processed, failed: _failedHere, error: error).toJson(),
+            ));
+      }
     }
     return true;
   }
