@@ -4,7 +4,7 @@ This file is the memory of the project. Whoever (human or agent) works next
 reads it **first**, does the next task, and updates it **last**. Conversation
 context does not survive; this file does.
 
-Last updated: 2026-12-21 (end of M1 session). Update the date each time.
+Last updated: 2026-12-22 (M2 framework session). Update the date each time.
 
 ## How to resume (do this every session)
 
@@ -25,8 +25,8 @@ Last updated: 2026-12-21 (end of M1 session). Update the date each time.
 | Milestone | State |
 |---|---|
 | M0 Scaffold and design system | Done, except the on-device check (see blockers) |
-| M1 Data layer and manual entry | Done in code and tests; Android build and on-device check pending (see blockers) |
-| M2 SMS capture, parser framework, debug inbox | **Next**. Needs user SMS samples (see blockers) |
+| M1 Data layer and manual entry | Done in code and tests; Android debug APK builds (2026-12-22); on-device check pending |
+| M2 SMS capture, parser framework, debug inbox | **In progress.** Framework, capture, debug inbox done; **parsers blocked on SMS samples** |
 | M3 Notification listener | Not started. Needs user notification samples |
 | M4 Dedup and categorisation | Not started |
 | M5 Transfers and credit cards | Not started |
@@ -37,23 +37,52 @@ Last updated: 2026-12-21 (end of M1 session). Update the date each time.
 
 ## Current milestone: M2 (SMS capture, parser framework, debug inbox)
 
-Plan §12 M2 and §5. Not started in code (a first draft was written and
-deliberately reverted on 2026-12-21; start clean). Suggested order, all pure
-Dart and testable without samples: parser contract (`RawMessage`, `ParsedTxn`,
-`TxnParser`, versioned ids), amount/date extractors (`Rs.`/`INR`/`₹`, the four
-date formats, reject impossible dates), conservative ignore list (OTP, future
-"will be debited"), registry (ignore, then first parser wins; a throwing parser
-or zero amount is `Unhandled`, never a crash), content hash, raw events
-repository, inbox processor (per-event DB transaction, idempotent, unknown or
-ambiguous last4 stays `failed`), fixture harness (`test/fixtures/<parser_id>/NN.txt`
-+ `NN.json`, no fixtures = failing test), debug inbox screen reachable from
-Settings. Then Kotlin `SmsReceiver`, `raw_inbox.db`, method channel,
-`workmanager` (plan §1, approved) `process_inbox`, historical SMS import.
-Gotcha found: Drift `insertOrIgnore` returns a stale row id on conflict, so
-check `content_hash` with a select before inserting. Add
-`TransactionsRepository.addParsed` (user_edited false, confidence 70, linked
-via `transaction_sources`). Build the framework, ignore list, registry, debug inbox and
-fixture harness, then STOP and ask for SMS samples (do not invent formats).
+Plan §12 M2, §5.2, §5.3, §6, §11. Acceptance: historical import produces
+correct transactions for the sample formats, and unknown formats show up in
+the debug inbox.
+
+- [x] Parser contract: `lib/domain/parsing/` (`RawMessage`, `ParsedTxn` +
+      `InstrumentHint`, `TxnParser`, versioned ids `<source>.<sender>.<format>.vN`
+      checked by the registry).
+- [x] Extractors (`extract.dart`): `amountsInPaise` (Rs/Rs./INR/₹, commas,
+      ≤2 decimals, never double), `parseDateIst`/`findDateIst` (the four §5.3
+      formats, impossible dates rejected), `occurredAt` (same day keeps the
+      received time, a future date is not trusted).
+- [x] Ignore list (`ignore.dart`): `ignore.future_debit.v1` ("will/to/shall be
+      (auto-)debited"), `ignore.otp.v1` (OTP words with no past-tense money verb).
+      Deliberately nothing else; promos and balance-only alerts land in the
+      debug inbox until real samples justify a rule.
+- [x] Registry: ignore, then first parser wins; throw / zero amount / no
+      match => `Unhandled`, never a crash. `parsers/all.dart` is **empty**.
+- [x] Content hash: pure-Dart SHA-256 (no `crypto` dep) over source, sender,
+      sent timestamp, title, whitespace-collapsed body.
+- [x] `RawEventsRepository`, `TransactionsRepository.addParsed`,
+      `InboxProcessor` (drain, per-event transaction, lock row in `sync_state`,
+      `reprocess(from)`, `reprocessOne`, idempotent; unknown/ambiguous/missing
+      last4 stays `failed`).
+- [x] Fixture harness: `test/fixtures/README.md`, `test/helpers/fixtures.dart`,
+      `test/domain/parsing/fixtures_test.dart` (parser without fixtures fails,
+      orphan folder fails, `_negative/` must never parse).
+- [x] Kotlin: `capture/RawInbox.kt`, `SmsReceiver.kt`, `SmsFilter.kt`
+      (`^[A-Z]{2}-[A-Z0-9]{6}` + user senders in SharedPreferences),
+      `SmsHistory.kt`, `InboxWork.kt`; SMS channel in `MainActivity`;
+      manifest permissions + receiver. **Android debug APK builds.**
+- [x] Dart side: `platform/raw_inbox_sqlite.dart`, `platform/sms_bridge.dart`,
+      `data/inbox/sms_import.dart` (cursor `last_sms_id`), `background/`
+      (workmanager entrypoint, `process_inbox` + 15-min periodic safety net),
+      processing on app start and resume.
+- [x] Debug inbox screen (Unhandled | Ignored | All, sender chips, sheet with
+      Copy message / Try again), reachable from Settings > Developer. Settings
+      > Capture: Allow SMS access, Import past bank SMS.
+- [ ] **Blocked: SMS samples** (see "Questions for the user"). Then: one parser
+      per format with fixtures, negative fixtures, add to `parsers/all.dart`.
+- [ ] On device: grant SMS, import history, check the debug inbox shows the
+      bank SMS, send a test SMS while the app is closed and confirm it is
+      captured (WorkManager headless run, secure storage in background isolate).
+- [ ] When M2 acceptance is met: `CHANGELOG.md` entry.
+
+While blocked, M4 (dedup, normalisation) and M5 (transfer matcher) domain
+logic can be built against hand-written `ParsedTxn` objects (no formats needed).
 
 ## M1 checklist (finished 2026-12-21; kept for reference)
 
@@ -96,15 +125,15 @@ app restart and is unreadable without the key.
 
 ## Blockers that need the human (do not guess; park the work and keep going elsewhere)
 
-- **On-device check of M0 and M1** (also: biometric prompt, FLAG_SECURE, Keystore key, data surviving restart). M1 Android changes are unbuilt: `FlutterFragmentActivity`, `USE_BIOMETRIC`, `NormalTheme` parent changed to `Theme.AppCompat.DayNight.NoActionBar`, `hooks: user_defines: sqlite3: source: sqlcipher` (the build hook downloads a SQLCipher binary for android-arm64; confirm it works offline-safe in the Gradle build). **On-device check of M0** on the Galaxy Z Flip 8, inner display and cover
+- **On-device check of M0, M1 and M2 capture** (also: biometric prompt, FLAG_SECURE, Keystore key, data surviving restart, SMS permission, receiver with app closed). As of 2026-12-22 `flutter build apk --debug --target-platform android-arm64` **succeeds** (KGP deprecation warning from workmanager_android only). Earlier note, kept for context: M1 Android changes were unbuilt: `FlutterFragmentActivity`, `USE_BIOMETRIC`, `NormalTheme` parent changed to `Theme.AppCompat.DayNight.NoActionBar`, `hooks: user_defines: sqlite3: source: sqlcipher` (the build hook downloads a SQLCipher binary for android-arm64; confirm it works offline-safe in the Gradle build). **On-device check of M0** on the Galaxy Z Flip 8, inner display and cover
   screen. No device was attached. Also confirm the real cover display size
   (mocks assume an illustrative 340x376 dp). The Android debug build
   (`flutter build apk --debug --target-platform android-arm64`) was started but
   stopped by the user; it has never completed, so **Android compilation is
   unverified**. Run it in the background and do not poll it. First Gradle run is slow.
 - **M2 needs real SMS samples** (3 to 5 anonymised per bank/card message type).
-  plan §0 and §5.3: do not invent bank message formats. Build the framework,
-  ignore list, registry, debug inbox and fixture harness, then stop and ask.
+  plan §0 and §5.3: do not invent bank message formats. Framework is built;
+  the request is under "Questions for the user".
 - **M3** needs notification samples (GPay, PhonePe, bank app, card app).
   **M6** needs email samples. **M8** needs a real card statement PDF.
 - Cover screen real dimensions (above).
@@ -115,7 +144,19 @@ domain logic can be built against hand-written `ParsedTxn` objects).
 
 ## Questions for the user
 
-- (none open besides the blockers above)
+- **SMS samples for M2 (asked 2026-12-22).** For each bank account and card,
+  3 to 5 real messages of each type you get: UPI debit, UPI credit, card
+  swipe/online spend, ATM withdrawal, NEFT/IMPS in and out, refund/reversal,
+  card bill payment received, salary credit. Also 2 or 3 messages that must
+  NOT count (OTP, "will be debited" mandate alert, balance alert, statement
+  due reminder, promo). For each: the sender id exactly as shown (e.g.
+  `AX-HDFCBK`), the received date/time, and the text verbatim. Replace names,
+  replace account digits beyond the last 4, change reference numbers and
+  balances, but keep wording, spacing and punctuation. Easiest route once the
+  app is on the phone: Settings > Import past bank SMS, then Settings > Debug
+  inbox > tap a message > Copy message (copies sender, time and text).
+- Which banks and cards (names and last 4) should be set up as accounts, so
+  the last4 matching can be tested against your real set?
 
 ## Decision log (newest last)
 
@@ -142,6 +183,28 @@ domain logic can be built against hand-written `ParsedTxn` objects).
 - Swapped `lucide_icons` for **`lucide_icons_flutter`**: the old package does
   not compile on Flutter 3.50 (`IconData` is final).
 - Telemetry for the Impeccable design tool was turned on at the user's request.
+- 2026-12-22 M2: **SHA-256 written in pure Dart** (`content_hash.dart`, tested
+  against NIST vectors) rather than adding `crypto` (not in plan §1).
+- `workmanager` added (plan §1). Kotlin enqueues the plugin's own
+  `BackgroundWorker` via its public `buildTaskInputData(dartTask, payload,
+  uniqueName)`, passing `filesDir` in the payload because the background
+  isolate has no `MainActivity` channel. App `build.gradle.kts` now declares
+  `androidx.work:work-runtime:2.11.2` (same version the plugin uses) and
+  `androidx.activity:activity-ktx` (permission launcher). Both are Android
+  libraries the approved plugins already pull in.
+- SMS capture filters senders in Kotlin for **both** the live receiver and the
+  import (bank-style ids + user list), so personal SMS are never stored.
+- Content hash uses the SMS **sent** timestamp (`SmsMessage.timestampMillis` /
+  provider `date_sent`), so the live and historical copies of one SMS dedupe.
+- Parsed credit on a credit-card account is never income: `transfer` if the
+  parser flags a bill payment, else `refund`. M5 refines this.
+- Registry: a parser returning null just passes; only the ignore list marks
+  `ignored`. Everything no parser reads is `failed` ("No parser matched") so
+  it shows in the debug inbox.
+- UI isolate and background isolate may open the SQLCipher file together;
+  `busy_timeout = 5000` added, and the `inbox_lock` row (10-min stale timeout)
+  serialises processing. Drift streams in the UI do not see background writes
+  until the next query; processing on resume covers that.
 
 ## Repo map
 
@@ -155,11 +218,17 @@ docs/refs/         Axio and Dime reference screenshots
 .impeccable/mocks/screens/index.html   all agreed screen mocks (open in a browser)
 .impeccable/mocks/decision/            earlier direction rounds (history only)
 .impeccable/surfaces/home.md           direction contract for Home
-lib/domain/        pure Dart (no Flutter imports): money.dart so far
+lib/domain/        pure Dart (no Flutter imports): money, time, enums,
+                   parsing/ (contract, extract, ignore, registry, hash, parsers/all.dart)
+lib/data/inbox/    InboxProcessor, RawInboxSource, SmsHistoryImporter
+lib/platform/      method channels, raw_inbox_sqlite.dart, sms_bridge.dart
+lib/background/    workmanager entrypoint + tasks
+android/.../capture/  Kotlin SMS receiver, raw inbox, history import, InboxWork
+test/fixtures/     parser fixtures (README.md explains the format)
 lib/ui/theme/      tokens.dart (ONLY place for colour literals), typography, theme
 lib/ui/widgets/    shared widgets (plan §8.7), golden-tested
 lib/ui/haptics.dart, lib/ui/icons.dart
-lib/features/      one folder per screen (only debug_kitchen_sink so far)
+lib/features/      one folder per screen (home, transactions, accounts, settings, debug_inbox, ...)
 test/              domain tests, widget tests, goldens in test/ui/goldens,
                    lint test forbidding colour literals, flutter_test_config.dart
                    loads real fonts for goldens
@@ -193,6 +262,13 @@ assets/fonts/      Geist (OFL licence included)
 - Put a fixed height on any slot in `PhoebeNavBar`: a bare `Center` expands to
   the screen when the bar sits in a `Scaffold`.
 - Name clash: `isNull` in drift vs flutter_test; `hide isNull` on drift.
+- `RaisedSurface`/`RaisedCard` already fire a light haptic on tap (default
+  `HapticKind.light`); do not call `Haptics.light()` again in `onTap`.
+- Riverpod 3 does not export `StreamProviderFamily`; let the type infer.
+  Family keys must compare by value (use an index, not a `Set`).
+- Widget tests that open a modal sheet: pump several 200 ms frames before
+  tapping inside it, or the tap lands off screen.
+- `RegExp.matchAsPrefix` returns `Match?`; cast to `RegExpMatch?` for groups.
 
 - Import UI from `package:material_ui/material_ui.dart` (the scaffold's choice
   on Flutter 3.50), not `package:flutter/material.dart`.
