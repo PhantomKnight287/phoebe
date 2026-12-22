@@ -11,9 +11,10 @@ const String dbFileName = 'phoebe.db';
 
 /// Opens the encrypted database in the app-private files directory.
 /// The key comes from the Android Keystore via [KeyStore].
-Future<PhoebeDatabase> openEncryptedDatabase({KeyStore? keyStore}) async {
+/// [filesDir] skips the method channel, which a background isolate lacks.
+Future<PhoebeDatabase> openEncryptedDatabase({KeyStore? keyStore, String? filesDir}) async {
   final String key = await loadOrCreateDbKey(keyStore ?? SecureKeyStore());
-  final String dir = await AppPaths.filesDir();
+  final String dir = filesDir ?? await AppPaths.filesDir();
   return PhoebeDatabase(encryptedExecutor(File('$dir/$dbFileName'), key));
 }
 
@@ -28,6 +29,8 @@ QueryExecutor encryptedExecutor(File file, String hexKey) {
         throw StateError('SQLCipher is not available; refusing to open');
       }
       rawDb.execute(keyPragma(hexKey));
+      // The UI and the background task may open the file at the same time.
+      rawDb.execute('PRAGMA busy_timeout = 5000;');
     },
   );
 }

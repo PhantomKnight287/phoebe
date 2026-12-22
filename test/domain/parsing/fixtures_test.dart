@@ -12,7 +12,7 @@ import 'package:phoebe/domain/parsing/registry.dart';
 import '../../helpers/fixtures.dart';
 
 /// Plan §5.3: every parser is driven by real, anonymised samples in
-/// test/fixtures/<parser_id>/. A parser without fixtures fails here, and so
+/// `test/fixtures/<parser_id>/`. A parser without fixtures fails here, and so
 /// does a fixture folder with no parser. `_negative/` holds messages that
 /// must never become transactions.
 void main() {

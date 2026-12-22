@@ -47,3 +47,10 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // Same version the workmanager plugin uses; needed to enqueue its worker
+    // from SmsReceiver (capture/InboxWork.kt).
+    implementation("androidx.work:work-runtime:2.11.2")
+    implementation("androidx.activity:activity-ktx:1.10.1")
+}

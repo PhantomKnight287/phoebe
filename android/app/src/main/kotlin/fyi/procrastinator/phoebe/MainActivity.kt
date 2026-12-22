@@ -1,15 +1,33 @@
 package fyi.procrastinator.phoebe
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.WindowManager
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import fyi.procrastinator.phoebe.capture.SmsHistory
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 // FlutterFragmentActivity (not FlutterActivity) is required by local_auth.
 class MainActivity : FlutterFragmentActivity() {
-    private val channelName = "fyi.procrastinator.phoebe/app"
+    private val appChannel = "fyi.procrastinator.phoebe/app"
+    private val smsChannel = "fyi.procrastinator.phoebe/sms"
     private var allowScreenshots = false
+    private var pendingPermission: MethodChannel.Result? = null
+    private val main = Handler(Looper.getMainLooper())
+
+    private val smsPermissions = arrayOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS)
+
+    private val permissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            pendingPermission?.success(hasSmsPermission())
+            pendingPermission = null
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -19,7 +37,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, appChannel)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "filesDir" -> result.success(filesDir.absolutePath)
@@ -31,6 +49,42 @@ class MainActivity : FlutterFragmentActivity() {
                     else -> result.notImplemented()
                 }
             }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, smsChannel)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "hasPermission" -> result.success(hasSmsPermission())
+                    "requestPermission" -> {
+                        if (hasSmsPermission()) {
+                            result.success(true)
+                        } else if (pendingPermission != null) {
+                            result.error("busy", "A permission request is already open", null)
+                        } else {
+                            pendingPermission = result
+                            permissionLauncher.launch(smsPermissions)
+                        }
+                    }
+                    "importHistory" -> {
+                        if (!hasSmsPermission()) {
+                            result.error("permission", "SMS permission not granted", null)
+                        } else {
+                            val afterId = (call.argument<Number>("afterId") ?: 0).toLong()
+                            Thread {
+                                try {
+                                    val out = SmsHistory.import(applicationContext, afterId)
+                                    main.post { result.success(out) }
+                                } catch (e: Exception) {
+                                    main.post { result.error("import", e.message, null) }
+                                }
+                            }.start()
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    private fun hasSmsPermission(): Boolean = smsPermissions.all {
+        ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
     }
 
     private fun applySecureFlag() {

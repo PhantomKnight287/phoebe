@@ -24,3 +24,12 @@ abstract class RawInboxSource {
   Future<List<InboxRow>> read({int limit = 200});
   Future<void> delete(List<int> ids);
 }
+
+/// No native side (tests, desktop): nothing is ever captured.
+class EmptyRawInbox implements RawInboxSource {
+  const EmptyRawInbox();
+  @override
+  Future<List<InboxRow>> read({int limit = 200}) async => const <InboxRow>[];
+  @override
+  Future<void> delete(List<int> ids) async {}
+}

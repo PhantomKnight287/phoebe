@@ -1,0 +1,34 @@
+import '../../platform/sms_bridge.dart';
+import '../repositories/settings_repository.dart';
+import 'inbox_processor.dart';
+import 'raw_inbox_source.dart';
+
+/// Plan §5.2 historical import: Kotlin queues past bank SMS into the raw
+/// inbox from the stored cursor, then the normal pipeline processes them.
+/// Re-running is safe: the cursor moves forward and content hashes dedupe.
+class SmsHistoryImporter {
+  SmsHistoryImporter({
+    required this.bridge,
+    required this.settings,
+    required this.processor,
+    required this.inbox,
+  });
+
+  static const String cursorKey = 'last_sms_id';
+
+  final SmsBridge bridge;
+  final SettingsRepository settings;
+  final InboxProcessor processor;
+  final RawInboxSource inbox;
+
+  /// Returns how many messages were queued.
+  Future<int> run() async {
+    final int after = int.tryParse(await settings.get(cursorKey) ?? '') ?? 0;
+    final SmsImportResult r = await bridge.importHistory(afterId: after);
+    // The rows are already durable in the raw inbox, so moving the cursor
+    // now cannot lose messages.
+    if (r.maxId > after) await settings.set(cursorKey, '${r.maxId}');
+    await processor.run(inbox);
+    return r.imported;
+  }
+}
