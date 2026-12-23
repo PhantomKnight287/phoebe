@@ -274,6 +274,7 @@ class InboxProcessor {
   Future<void> processPending() async {
     await _applyNewSeedRules();
     await _readOldLimits();
+    _knownAs.clear();
     final Categorizer categorizer = await _cats.load();
     for (final RawEvent e in await _raw.pending()) {
       try {
@@ -447,7 +448,9 @@ class InboxProcessor {
           .toList();
       if (named.length == 1) return (named.single, null);
       if (named.isEmpty) {
-        final Account? known = await _cardKnownAs(product);
+        final Account? known = _knownAs.containsKey(product)
+            ? _knownAs[product]
+            : _knownAs[product] = await _cardKnownAs(product);
         if (known != null) return (known, null);
       }
       return (
@@ -487,6 +490,10 @@ class InboxProcessor {
     if (found.length == 1) return (found.single, null);
     return (await _createAccount(t, last4, parserId), null);
   }
+
+  /// Answers of [_cardKnownAs] for the current pass. It searches every stored
+  /// message, far too slow to repeat for each of hundreds of events.
+  final Map<String, Account?> _knownAs = <String, Account?>{};
 
   /// The card whose own messages (which do give a number) call it [product].
   /// One product can come as two numbers, a card and its RuPay twin on the

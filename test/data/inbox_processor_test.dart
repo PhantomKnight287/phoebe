@@ -172,6 +172,18 @@ void main() {
       expect(e.error, 'No parser matched');
     });
 
+    test('looking a card up by product searches the messages once per pass, not once per event', () async {
+      final _SearchCounter counter = _SearchCounter();
+      final PhoebeDatabase counted = PhoebeDatabase(NativeDatabase.memory().interceptWith(counter));
+      addTearDown(counted.close);
+      for (int i = 0; i < 20; i++) {
+        inbox.add('Dear Customer,\nPayment of Rs ${i + 1} received towards HDFC Bank Pixel Play Credit Card on 19/11/26 16:12.\nClick https://x.y/z to view limit.',
+            origin: 'AX-PAYZAP-S', at: fromIst(2026, 11, 19) + i);
+      }
+      await InboxProcessor(counted, ParserRegistry(allParsers), now: () => fromIst(2026, 12, 1)).run(inbox);
+      expect(counter.searches, 1);
+    });
+
     test('a card named only by product is found through its other messages', () async {
       final InboxProcessor p = InboxProcessor(db, ParserRegistry(allParsers), now: () => fromIst(2026, 12, 1));
       final int at = fromIst(2026, 11, 19, 16, 12);
@@ -568,4 +580,13 @@ void main() {
       expect(s.processed, 1);
     });
   });
+}
+
+class _SearchCounter extends QueryInterceptor {
+  int searches = 0;
+  @override
+  Future<List<Map<String, Object?>>> runSelect(QueryExecutor executor, String statement, List<Object?> args) {
+    if (statement.contains('r.body LIKE')) searches++;
+    return executor.runSelect(statement, args);
+  }
 }
