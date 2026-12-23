@@ -66,11 +66,15 @@ class CategoryNotifier {
   static const int freshMs = 2 * dayMs;
 
   /// Notification id of a transaction; ids below 100 are reserved.
-  static int noteId(int txnId) => 100 + txnId;
+  static int noteId(int txnId) => _firstNoteId + txnId;
+  static const int _firstNoteId = 100;
+
+  /// Android adds its own header (id 0) when it groups our notifications.
+  static bool _ours(int id) => id == summaryId || id >= _firstNoteId;
 
   Future<void> sync() async {
     if (!await _poster.enabled()) return;
-    final Set<int> active = await _poster.active();
+    final Set<int> active = (await _poster.active()).where(_ours).toSet();
     final int oldest = _now() - freshMs;
     // Only recent spending asks, so an import never floods the shade. One
     // that is already up stays until it is answered.

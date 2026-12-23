@@ -19,8 +19,12 @@ class FakePoster implements NotePoster {
     shown[n.id] = n;
     posts.add((n.id, silent));
   }
+  final List<int> cancelled = <int>[];
   @override
-  Future<void> cancel(int id) async => shown.remove(id);
+  Future<void> cancel(int id) async {
+    cancelled.add(id);
+    shown.remove(id);
+  }
 }
 
 const int hour = 60 * 60 * 1000;
@@ -129,6 +133,14 @@ void main() {
     poster.posts.clear();
     await notifier.sync();
     expect(poster.posts.every(((int, bool) p) => p.$2), isTrue);
+  });
+
+  test("Android's own group header is not ours: never cancelled, and it does not silence us", () async {
+    poster.shown[0] = const CategoryNote(id: 0, title: '', body: '');
+    await txn('XYZ');
+    await notifier.sync();
+    expect(poster.cancelled, isEmpty);
+    expect(poster.posts.single.$2, isFalse);
   });
 
   test('nothing is posted without permission', () async {

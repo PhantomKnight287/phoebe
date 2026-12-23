@@ -122,7 +122,12 @@ logic can be built against hand-written `ParsedTxn` objects (no formats needed).
       data kept, existing transactions sorted, Review row and merchants
       shown, notifications posted (`ONGOING|NO_CLEAR`, 3 buttons) and the
       user confirms they persist.
-- [ ] **Still to do on device:** Settings > Allow notifications. Pay an unknown merchant:
+- [x] Same day: a category button works end to end (tap 22:41:16.9,
+      `choose_category` worker SUCCESS 22:41:18.5, never re-posted), and
+      tapping the body opens the app. But the app's process was alive.
+- [ ] **Still to do on device:** a category button after the process is gone
+      (`adb shell am kill fyi.procrastinator.phoebe`), a cold start from the
+      body, and the cover screen. Needs a new unknown payment. Original list: Settings > Allow notifications. Pay an unknown merchant:
       it appears; survives "Clear all"; swipe away, reopen the app: it is
       back; tap a category with the app closed: it goes and stays gone, and
       the next payment there is sorted; tap the body: the picker opens
