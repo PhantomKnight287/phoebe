@@ -10,6 +10,7 @@ import 'data/inbox/sms_import.dart';
 import 'data/repositories/raw_events_repository.dart';
 import 'data/repositories/accounts_repository.dart';
 import 'data/repositories/categories_repository.dart';
+import 'data/repositories/categorization_repository.dart';
 import 'data/repositories/settings_repository.dart';
 import 'data/repositories/transactions_repository.dart';
 import 'domain/enums.dart';
@@ -49,6 +50,20 @@ final Provider<TransactionsRepository> transactionsRepositoryProvider =
 final Provider<CategoriesRepository> categoriesRepositoryProvider =
     Provider<CategoriesRepository>(
       (Ref ref) => CategoriesRepository(ref.watch(databaseProvider)),
+    );
+
+final Provider<CategorizationRepository> categorizationRepositoryProvider =
+    Provider<CategorizationRepository>(
+      (Ref ref) => CategorizationRepository(
+        ref.watch(databaseProvider),
+        now: ref.watch(clockProvider),
+      ),
+    );
+
+/// Expenses waiting for the user to pick a category, newest first.
+final StreamProvider<List<TxnView>> needsCategoryProvider =
+    StreamProvider<List<TxnView>>(
+      (Ref ref) => ref.watch(categorizationRepositoryProvider).watchNeedsCategory(),
     );
 
 final StreamProvider<List<Category>> categoriesProvider =

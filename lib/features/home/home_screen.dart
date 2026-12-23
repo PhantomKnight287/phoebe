@@ -20,6 +20,7 @@ import '../../ui/widgets/rows.dart';
 import '../common/month_pill.dart';
 import '../common/txn_format.dart';
 import '../privacy/reveal.dart';
+import '../review/review_screen.dart';
 import '../settings/settings_screen.dart';
 import '../transactions/txn_detail_sheet.dart';
 
@@ -44,6 +45,7 @@ class HomeScreen extends ConsumerWidget {
     final List<TxnView> recent = ref.watch(recentTransactionsProvider).asData?.value ?? const <TxnView>[];
     final List<AccountSummary> accounts =
         ref.watch(accountSummariesProvider).asData?.value ?? const <AccountSummary>[];
+    final int waiting = ref.watch(needsCategoryProvider).asData?.value.length ?? 0;
     final int today = istStartOfDay(now);
 
     String? nameOf(int? id) => cats.where((Category c) => c.id == id).firstOrNull?.name;
@@ -129,6 +131,11 @@ class HomeScreen extends ConsumerWidget {
               ),
             ),
           ],
+          if (waiting > 0)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Dim.screenPad, 16, Dim.screenPad, 0),
+              child: _ReviewRow(count: waiting),
+            ),
           const SizedBox(height: Dim.sectionGap),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: Dim.screenPad),
@@ -207,6 +214,40 @@ class HomeScreen extends ConsumerWidget {
       spentThisMonthPaise: s.spentThisMonthPaise,
       tint: t.bankTints[i % t.bankTints.length],
       onTap: () => onOpenTab(3),
+    );
+  }
+}
+
+/// Pinned while anything needs a category (plan §7.4). It cannot be
+/// dismissed, only emptied.
+class _ReviewRow extends StatelessWidget {
+  const _ReviewRow({required this.count});
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final PhoebeTokens t = context.tokens;
+    return Semantics(
+      button: true,
+      child: RaisedCard(
+        accentEdge: true,
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const ReviewScreen()),
+        ),
+        child: Row(
+          children: <Widget>[
+            Expanded(
+              child: Text(
+                count == 1 ? '1 transaction needs a category' : '$count transactions need a category',
+                style: PhoebeText.headline(t),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Text('Review', style: PhoebeText.label(t).copyWith(color: t.accent, fontWeight: FontWeight.w600)),
+          ],
+        ),
+      ),
     );
   }
 }

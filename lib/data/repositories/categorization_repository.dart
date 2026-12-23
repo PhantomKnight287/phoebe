@@ -3,9 +3,28 @@ import 'package:drift/drift.dart';
 import '../../domain/categorize/categorizer.dart';
 import '../../domain/categorize/normalize.dart';
 import '../../domain/enums.dart';
+import '../../domain/time.dart';
 import '../db/database.dart';
 import '../db/tables.dart';
 import 'transactions_repository.dart';
+
+/// One question for the user: the waiting transactions of one merchant.
+class ReviewItem {
+  const ReviewItem(this.newest, this.count);
+  final TxnView newest;
+  final int count;
+}
+
+/// Groups [waiting] (newest first) by merchant, since one answer settles
+/// them all. Transactions that name no merchant each stay on their own.
+List<ReviewItem> groupForReview(List<TxnView> waiting) {
+  final Map<String, List<TxnView>> groups = <String, List<TxnView>>{};
+  for (final TxnView v in waiting) {
+    final String key = merchantKey(v.txn.merchantRaw, v.txn.counterpartyVpa);
+    groups.putIfAbsent(key.isEmpty ? '#${v.txn.id}' : key, () => <TxnView>[]).add(v);
+  }
+  return <ReviewItem>[for (final List<TxnView> g in groups.values) ReviewItem(g.first, g.length)];
+}
 
 /// Applies plan §7 to stored data: loads the rules, records the user's
 /// choices and finds what still needs one.
@@ -72,8 +91,9 @@ class CategorizationRepository {
 
   /// The user picked [categoryId] for a transaction. Remembers it for the
   /// merchant (a user rule plus the merchant's default) and gives it to the
-  /// merchant's other transactions that need a category. Returns the ids
-  /// that changed, [txnId] included.
+  /// merchant's other transactions that need a category. Choosing again
+  /// also moves the ones the earlier choice sorted, so a wrong tap can be
+  /// put right. Returns the ids that changed, [txnId] included.
   ///
   /// `user_edited` is left alone: confidence 100 already protects the
   /// category, and later messages may still fill in other fields.
@@ -82,8 +102,14 @@ class CategorizationRepository {
         final String key = merchantKey(t.merchantRaw, t.counterpartyVpa);
         final Set<int> ids = <int>{txnId};
         if (key.isNotEmpty) {
+          final int? before = (await _ruleQuery(key).getSingleOrNull())?.categoryId;
           await _remember(key, t, categoryId);
-          final List<Txn> waiting = await (_db.select(_db.transactions)..where((_) => _needs())).get();
+          final List<Txn> waiting = await (_db.select(_db.transactions)
+                ..where((Transactions x) => before == null
+                    ? _needs()
+                    : _needs() |
+                        (x.categoryId.equals(before) & x.confidence.equals(100) & x.userEdited.equals(false))))
+              .get();
           ids.addAll(<int>[
             for (final Txn w in waiting)
               if (merchantKey(w.merchantRaw, w.counterpartyVpa) == key) w.id,
@@ -97,14 +123,70 @@ class CategorizationRepository {
         return ids.toList();
       });
 
+  static RuleMatchType _ruleType(String key) => key.contains('@') ? RuleMatchType.vpa : RuleMatchType.exact;
+
+  /// The user rule made for exactly this merchant, if any.
+  SimpleSelectStatement<$MerchantRulesTable, MerchantRule> _ruleQuery(String key) => _db.select(_db.merchantRules)
+    ..where((MerchantRules r) =>
+        r.origin.equals(RuleOrigin.user.name) & r.matchType.equals(_ruleType(key).name) & r.pattern.equals(key))
+    ..limit(1);
+
+  /// The category this transaction's merchant always gets, or null.
+  Stream<int?> watchRuleFor(int txnId) async* {
+    final Txn? t = await (_db.select(_db.transactions)..where((Transactions x) => x.id.equals(txnId))).getSingleOrNull();
+    if (t == null) return;
+    yield* _ruleQuery(merchantKey(t.merchantRaw, t.counterpartyVpa))
+        .watchSingleOrNull()
+        .map((MerchantRule? r) => r?.categoryId);
+  }
+
+  /// Stops categorising this transaction's merchant automatically. What is
+  /// already categorised stays.
+  Future<void> forget(int txnId) => _db.transaction(() async {
+        final Txn t = await (_db.select(_db.transactions)..where((Transactions x) => x.id.equals(txnId))).getSingle();
+        final String key = merchantKey(t.merchantRaw, t.counterpartyVpa);
+        await _deleteRule(key);
+        await (_db.update(_db.merchants)..where((Merchants m) => m.normalizedKey.equals(key)))
+            .write(const MerchantsCompanion(defaultCategoryId: Value<int?>(null)));
+      });
+
+  Future<void> _deleteRule(String key) => (_db.delete(_db.merchantRules)
+        ..where((MerchantRules r) =>
+            r.origin.equals(RuleOrigin.user.name) & r.matchType.equals(_ruleType(key).name) & r.pattern.equals(key)))
+      .go();
+
+  /// Offered first when nothing has been used yet.
+  static const List<String> _defaults = <String>['Food & Dining', 'Groceries', 'Shopping'];
+
+  /// The categories to offer as one-tap answers: the most used on expenses
+  /// in the last 30 days, topped up with common ones.
+  Future<List<Category>> topCategories({int limit = 3}) async {
+    final Expression<int> uses = _db.transactions.id.count();
+    final List<int> used = await (_db.selectOnly(_db.transactions)
+          ..addColumns(<Expression<Object>>[_db.transactions.categoryId, uses])
+          ..where(_db.transactions.categoryId.isNotNull() &
+              _db.transactions.kind.equals(TxnKind.expense.name) &
+              _db.transactions.isHidden.equals(false) &
+              _db.transactions.occurredAt.isBiggerOrEqualValue(_now() - 30 * dayMs))
+          ..groupBy(<Expression<Object>>[_db.transactions.categoryId])
+          ..orderBy(<OrderingTerm>[OrderingTerm.desc(uses), OrderingTerm.asc(_db.transactions.categoryId)])
+          ..limit(limit))
+        .map((TypedResult r) => r.read(_db.transactions.categoryId)!)
+        .get();
+    final List<Category> all = await (_db.select(_db.categories)
+          ..orderBy(<OrderClauseGenerator<Categories>>[(Categories c) => OrderingTerm.asc(c.sortOrder)]))
+        .get();
+    final Map<int, Category> byId = <int, Category>{for (final Category c in all) c.id: c};
+    return <Category>{
+      for (final int id in used) byId[id]!,
+      for (final String n in _defaults) ...all.where((Category c) => c.name == n),
+    }.take(limit).toList();
+  }
+
   Future<void> _remember(String key, Txn t, int categoryId) async {
-    final RuleMatchType type = key.contains('@') ? RuleMatchType.vpa : RuleMatchType.exact;
-    await (_db.delete(_db.merchantRules)
-          ..where((MerchantRules r) =>
-              r.origin.equals(RuleOrigin.user.name) & r.matchType.equals(type.name) & r.pattern.equals(key)))
-        .go();
+    await _deleteRule(key);
     await _db.into(_db.merchantRules).insert(MerchantRulesCompanion.insert(
-          matchType: type,
+          matchType: _ruleType(key),
           pattern: key,
           categoryId: categoryId,
           origin: RuleOrigin.user,

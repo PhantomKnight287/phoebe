@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/db/database.dart';
 import '../../data/repositories/transactions_repository.dart';
+import '../../domain/categorize/normalize.dart';
 import '../../domain/enums.dart';
 import '../../domain/money.dart';
 import '../../domain/time.dart';
@@ -13,12 +14,11 @@ import '../../ui/theme/tokens.dart';
 import '../../ui/theme/typography.dart';
 import '../../ui/widgets/amounts.dart';
 import '../../ui/widgets/keys.dart';
-import '../../ui/widgets/picker.dart';
 import '../../ui/widgets/raised.dart';
 import '../../ui/widgets/rows.dart';
 import '../../ui/widgets/sheet.dart';
+import '../common/category_picker.dart';
 import '../common/txn_format.dart';
-import '../categories/category_form_screen.dart';
 import 'add_transaction_screen.dart';
 import 'note_sheet.dart';
 
@@ -113,6 +113,12 @@ class _TxnDetail extends ConsumerWidget {
                     ],
                   ),
                 ),
+                if (!isTransfer &&
+                    v.category != null &&
+                    merchantKey(v.txn.merchantRaw, v.txn.counterpartyVpa).isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 14),
+                  _AlwaysToggle(v),
+                ],
                 const SizedBox(height: 14),
                 Text('Source', style: PhoebeText.label(t).copyWith(fontWeight: FontWeight.w600)),
                 const SizedBox(height: 6),
@@ -155,43 +161,11 @@ class _TxnDetail extends ConsumerWidget {
   }
 
   Future<void> _pickCategory(BuildContext context, WidgetRef ref, TxnView v) async {
-    final PhoebeTokens t = context.tokens;
-    final List<Category> cats = await ref.read(categoriesRepositoryProvider).all();
-    if (!context.mounted) return;
-    // -1 means "no category".
-    final int? picked = await showPicker<int>(
-      context,
-      title: 'Category',
-      selected: v.txn.categoryId ?? -1,
-      options: <PickerOption<int>>[
-        const PickerOption<int>(value: -1, label: 'None'),
-        const PickerOption<int>(value: -2, label: 'New category…'),
-        for (final Category c in cats)
-          PickerOption<int>(
-            value: c.id,
-            label: c.name,
-            leading: CategoryIconButton(
-              icon: categoryIcon(c.icon),
-              color: t.category(c.colorToken),
-              size: 36,
-            ),
-          ),
-      ],
-    );
-    if (picked == null) return;
-    int? chosen = picked;
-    if (picked == -2) {
-      if (!context.mounted) return;
-      chosen = await Navigator.of(context).push<int>(
-        MaterialPageRoute<int>(builder: (_) => const CategoryFormScreen()),
-      );
-      if (chosen == null) return;
-    }
-    await ref.read(transactionsRepositoryProvider).updateFields(
-          v.txn.id,
-          categoryId: chosen == -1 ? null : chosen,
-          clearCategory: chosen == -1,
-        );
+    final CategoryChoice? c = await pickCategory(context, ref, selected: v.txn.categoryId, allowNone: true);
+    if (c == null) return;
+    await ref
+        .read(transactionsRepositoryProvider)
+        .updateFields(v.txn.id, categoryId: c.id, clearCategory: c.id == null);
   }
 
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref, TxnView v) async {
@@ -216,6 +190,55 @@ class _TxnDetail extends ConsumerWidget {
 final _txnProvider = StreamProvider.family<TxnView?, int>(
   (Ref ref, int id) => ref.watch(transactionsRepositoryProvider).watchOne(id),
 );
+
+final _ruleProvider = StreamProvider.family<int?, int>(
+  (Ref ref, int id) => ref.watch(categorizationRepositoryProvider).watchRuleFor(id),
+);
+
+/// "Always categorise Blinkit as Groceries": a user rule for the merchant.
+class _AlwaysToggle extends ConsumerWidget {
+  const _AlwaysToggle(this.view);
+  final TxnView view;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final PhoebeTokens t = context.tokens;
+    final Txn txn = view.txn;
+    final bool on = ref.watch(_ruleProvider(txn.id)).asData?.value == txn.categoryId;
+    Future<void> set(bool v) async {
+      Haptics.selection();
+      final repo = ref.read(categorizationRepositoryProvider);
+      v ? await repo.choose(txn.id, txn.categoryId!) : await repo.forget(txn.id);
+    }
+
+    return RaisedCard(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      child: MergeSemantics(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => set(!on),
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  'Always categorise ${txnTitle(view)} as ${view.category!.name}',
+                  style: PhoebeText.body(t),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Switch(
+                value: on,
+                activeThumbColor: t.onAccentFill,
+                activeTrackColor: t.accentFill,
+                onChanged: set,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class _Kv extends StatelessWidget {
   const _Kv({required this.label, required this.value, this.onTap, this.muted = false});

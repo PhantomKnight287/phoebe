@@ -121,12 +121,61 @@ void main() {
       expect((await db.select(db.merchantRules).get()).single.categoryId, await cat('Travel'));
     });
 
+    test('choosing again also moves what the first choice sorted, but not what the user set by hand', () async {
+      await see('XYZ');
+      await see('XYZ', paise: 200);
+      await see('XYZ', paise: 300);
+      final int rent = await cat('Rent'), travel = await cat('Travel');
+      final List<int> ids = (await txns()).map((Txn t) => t.id).toList();
+      await repo.choose(ids[0], rent);
+      await TransactionsRepository(db).updateFields(ids[2], categoryId: rent);
+      await repo.choose(ids[0], travel);
+      expect((await txns()).map((Txn t) => t.categoryId), <int>[travel, travel, rent]);
+    });
+
+    test('forgetting a merchant stops the automatic category', () async {
+      await see('XYZ');
+      final int id = (await txns()).single.id;
+      await repo.choose(id, await cat('Rent'));
+      expect(await repo.watchRuleFor(id).first, await cat('Rent'));
+      await repo.forget(id);
+      expect(await repo.watchRuleFor(id).first, isNull);
+      await see('XYZ', paise: 200);
+      expect((await txns()).map((Txn t) => t.categoryId), <int?>[await cat('Rent'), null]);
+    });
+
     test('with no usable merchant only that transaction changes and no rule is made', () async {
       await see('IMPS');
       await see('IMPS', paise: 200);
       expect(await repo.choose((await txns()).first.id, await cat('Rent')), hasLength(1));
       expect(await db.select(db.merchantRules).get(), isEmpty);
     });
+  });
+
+  group('topCategories', () {
+    test('the most used of the last 30 days first, then defaults, without repeats', () async {
+      const int day = 24 * 60 * 60 * 1000;
+      final int rent = await cat('Rent'), food = await cat('Food & Dining');
+      final int acc = await db.into(db.accounts).insert(AccountsCompanion.insert(name: 'C', type: AccountType.cash));
+      Future<void> add(int c, int when) => TransactionsRepository(db).add(NewTransaction(
+          accountId: acc, direction: TxnDirection.debit, amountPaise: 1, occurredAt: when, kind: TxnKind.expense, categoryId: c));
+      await add(rent, 95 * day);
+      await add(rent, 96 * day);
+      for (int i = 0; i < 5; i++) {
+        await add(await cat('Travel'), 10 * day); // too old
+      }
+      final CategorizationRepository r = CategorizationRepository(db, now: () => 100 * day);
+      expect((await r.topCategories()).map((Category c) => c.id), <int>[rent, food, await cat('Groceries')]);
+    });
+  });
+
+  test('waiting transactions are grouped by merchant, unnamed ones stay apart', () async {
+    await see('XYZ');
+    await see('IMPS', paise: 2);
+    await see('XYZ Pvt Ltd', paise: 3);
+    await see('IMPS', paise: 4);
+    final List<ReviewItem> items = groupForReview(await repo.watchNeedsCategory().first);
+    expect(items.map((ReviewItem i) => (i.newest.txn.amountPaise, i.count)), <(int, int)>[(4, 1), (3, 2), (2, 1)]);
   });
 
   test('transactions stored before categorisation existed are sorted on the next run; user edits are not', () async {
