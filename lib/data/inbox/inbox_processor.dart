@@ -3,6 +3,8 @@ import 'dart:math';
 
 import 'package:drift/drift.dart';
 
+import '../../domain/categorize/categorizer.dart';
+import '../../domain/categorize/seed_rules.dart';
 import '../../domain/dedup/dedup.dart';
 import '../../domain/enums.dart';
 import '../../domain/parsing/parsed_txn.dart';
@@ -10,6 +12,7 @@ import '../../domain/parsing/raw_message.dart';
 import '../../domain/parsing/registry.dart';
 import '../db/database.dart';
 import '../db/tables.dart';
+import '../repositories/categorization_repository.dart';
 import '../repositories/raw_events_repository.dart';
 import '../repositories/transactions_repository.dart';
 import 'raw_inbox_source.dart';
@@ -64,8 +67,8 @@ class ImportResult {
   final int unresolved;
 }
 
-/// The plan §6 pipeline as far as M2 goes: drain, parse, resolve the
-/// account, store. Dedup, categories and transfers arrive in M4 and M5.
+/// The plan §6 pipeline: drain, parse, resolve the account, dedupe,
+/// categorise, store. Transfer matching arrives in M5.
 ///
 /// Safe to run twice and to be killed mid-way: each event is handled in its
 /// own database transaction, and an event that already has a transaction is
@@ -74,13 +77,17 @@ class InboxProcessor {
   InboxProcessor(this._db, this._registry, {int Function()? now})
       : _now = now ?? (() => DateTime.now().millisecondsSinceEpoch),
         _raw = RawEventsRepository(_db),
-        _txns = TransactionsRepository(_db, now: now);
+        _txns = TransactionsRepository(_db, now: now),
+        _cats = CategorizationRepository(_db, now: now);
 
   static const String lockKey = 'inbox_lock';
 
   /// The parser ids the last run used. When it changes (an app update with
   /// new or fixed parsers), every unparsed event is read again.
   static const String parserSetKey = 'parser_set';
+
+  /// The seed dictionary version last applied to stored transactions.
+  static const String seedRulesKey = 'seed_rules';
 
   /// Bump when account resolution changes, so failed events are retried.
   static const int resolverVersion = 4;
@@ -105,6 +112,7 @@ class InboxProcessor {
   final int Function() _now;
   final RawEventsRepository _raw;
   final TransactionsRepository _txns;
+  final CategorizationRepository _cats;
 
   /// Drain [inbox], then process everything pending. False if another run
   /// holds the lock.
@@ -179,11 +187,25 @@ class InboxProcessor {
     return (await (_db.selectOnly(_db.transactions)..addColumns(<Expression<Object>>[n])).getSingle()).read(n) ?? 0;
   }
 
-  Future<int?> _categoryId(String? name) async {
-    if (name == null) return null;
-    final Category? c = await (_db.select(_db.categories)..where((Categories c) => c.name.equals(name)))
-        .getSingleOrNull();
-    return c?.id;
+  /// The category for a transaction of [kind], and how sure we are. A user
+  /// rule wins, then the [named] category the message came with, then the
+  /// rest of plan §7.2.
+  Guess _guess(Categorizer c, {required TxnKind kind, required String merchant, String? vpa, String? named}) {
+    final int? own = c.categoryIds[named];
+    final Guess g = CategorizationRepository.guessedKinds.contains(kind)
+        ? c.guess(merchant: merchant, vpa: vpa)
+        : Guess.none;
+    return own != null && g.confidence < 100 ? Guess(own, sourceConfidence) : g;
+  }
+
+  Future<void> _applyNewSeedRules() async {
+    final SyncStateData? stored =
+        await (_db.select(_db.syncState)..where((SyncState s) => s.key.equals(seedRulesKey))).getSingleOrNull();
+    if (stored?.value == '$seedRulesVersion') return;
+    await _cats.categorizeMissing();
+    await _db.into(_db.syncState).insertOnConflictUpdate(
+          SyncStateCompanion.insert(key: seedRulesKey, value: '$seedRulesVersion'),
+        );
   }
 
   /// Moves inbox rows into `raw_events`; returns how many were new. Rows are
@@ -215,9 +237,11 @@ class InboxProcessor {
   /// Processes every pending event, each in its own transaction. An error
   /// on one event marks it failed and never stops the rest.
   Future<void> processPending() async {
+    await _applyNewSeedRules();
+    final Categorizer categorizer = await _cats.load();
     for (final RawEvent e in await _raw.pending()) {
       try {
-        await _db.transaction(() => _processOne(e));
+        await _db.transaction(() => _processOne(e, categorizer));
       } catch (err) {
         _failedHere++;
         await _raw.mark(e.id, RawStatus.failed, error: 'Internal error: $err', at: _now());
@@ -235,7 +259,7 @@ class InboxProcessor {
         .write(SyncStateCompanion(value: Value<String>('$_owner|$at')));
   }
 
-  Future<void> _processOne(RawEvent e) async {
+  Future<void> _processOne(RawEvent e, Categorizer categorizer) async {
     final int at = _now();
     final TransactionSource? linked = await (_db.select(_db.transactionSources)
           ..where((TransactionSources s) => s.rawEventId.equals(e.id))
@@ -266,9 +290,16 @@ class InboxProcessor {
         }
         final Txn? existing = await _findSame(account, txn, parserId);
         if (existing != null) {
-          await _attach(existing, txn, e.id);
+          await _attach(existing, txn, e.id, categorizer);
         } else {
-          await _txns.addParsed(account, txn, rawEventId: e.id, categoryId: await _categoryId(txn.category));
+          final Guess g = _guess(
+            categorizer,
+            kind: txn.kind ?? TransactionsRepository.parsedKind(account.type, txn),
+            merchant: txn.merchantRaw ?? '',
+            vpa: txn.vpa,
+            named: txn.category,
+          );
+          await _txns.addParsed(account, txn, rawEventId: e.id, categoryId: g.categoryId, confidence: g.confidence);
         }
         await _raw.mark(e.id, RawStatus.parsed, parserId: parserId, at: at);
     }
@@ -327,13 +358,20 @@ class InboxProcessor {
 
   /// Links the raw event to [existing] and fills fields it lacks. Never
   /// touches a transaction the user edited (plan §6).
-  Future<void> _attach(Txn existing, ParsedTxn t, int rawEventId) async {
+  Future<void> _attach(Txn existing, ParsedTxn t, int rawEventId, Categorizer categorizer) async {
     await _db.into(_db.transactionSources).insert(
           TransactionSourcesCompanion.insert(transactionId: existing.id, rawEventId: rawEventId),
         );
     if (existing.userEdited) return;
     final String? merchant = t.merchantRaw;
-    final int? category = existing.categoryId == null ? await _categoryId(t.category) : null;
+    final Guess g = _guess(
+      categorizer,
+      kind: t.kind ?? existing.kind,
+      merchant: existing.merchantRaw.isEmpty ? merchant ?? '' : existing.merchantRaw,
+      vpa: existing.counterpartyVpa ?? t.vpa,
+      named: t.category,
+    );
+    final bool better = g.categoryId != null && (existing.categoryId == null || g.confidence > existing.confidence);
     await (_db.update(_db.transactions)..where((Transactions x) => x.id.equals(existing.id))).write(
       TransactionsCompanion(
         merchantRaw: existing.merchantRaw.isEmpty && merchant != null
@@ -343,7 +381,8 @@ class InboxProcessor {
         counterpartyVpa: existing.counterpartyVpa == null && t.vpa != null
             ? Value<String?>(t.vpa)
             : const Value<String?>.absent(),
-        categoryId: category != null ? Value<int?>(category) : const Value<int?>.absent(),
+        categoryId: better ? Value<int?>(g.categoryId) : const Value<int?>.absent(),
+        confidence: better ? Value<int>(g.confidence) : const Value<int>.absent(),
         // A source that knows the kind (the user's own past classification)
         // corrects the direction-based guess.
         kind: t.kind != null ? Value<TxnKind>(t.kind!) : const Value<TxnKind>.absent(),

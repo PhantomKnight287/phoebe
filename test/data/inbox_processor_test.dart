@@ -141,7 +141,7 @@ void main() {
       expect(t.single.direction, TxnDirection.debit);
       expect(t.single.kind, TxnKind.expense);
       expect(t.single.userEdited, isFalse);
-      expect(t.single.confidence, 70);
+      expect(t.single.confidence, 0, reason: 'SHOP is not a known merchant');
       expect(t.single.merchantRaw, 'SHOP');
       expect(t.single.refNo, '123456789012');
 
@@ -529,14 +529,13 @@ void main() {
 
   group('robustness', () {
     test('an error on one event marks it failed and the run carries on', () async {
-      // Two categories with one name make the category lookup throw.
-      await db.into(db.categories).insert(CategoriesCompanion.insert(name: 'Dup', icon: 'tag', colorToken: 'sky'));
-      await db.into(db.categories).insert(CategoriesCompanion.insert(name: 'Dup', icon: 'tag', colorToken: 'sky'));
-      final InboxProcessor p = InboxProcessor(db, ParserRegistry(<TxnParser>[TestParser(), _CategoryParser()]), now: () => now);
+      // Storing a Rs.1 transaction fails inside the database.
+      await db.customStatement(
+          "CREATE TRIGGER boom BEFORE INSERT ON transactions WHEN NEW.amount_paise = 100 BEGIN SELECT RAISE(ABORT, 'boom'); END");
       await account('Card', AccountType.creditCard, '1234');
-      inbox.add('CAT debit Rs.1', at: 1);
+      inbox.add('TEST debit Rs.1 card 1234', at: 1);
       inbox.add('TEST debit Rs.10 card 1234', at: 2);
-      expect(await p.run(inbox), isTrue);
+      expect(await proc.run(inbox), isTrue);
       final List<RawEvent> e = await events();
       expect(e[0].status, RawStatus.failed);
       expect(e[0].error, startsWith('Internal error'));
@@ -552,20 +551,4 @@ void main() {
       expect(s.processed, 1);
     });
   });
-}
-
-class _CategoryParser extends TxnParser {
-  @override
-  String get id => 'sms.test.category.v1';
-  @override
-  bool canHandle(RawMessage m) => m.body.startsWith('CAT ');
-  @override
-  ParsedTxn? parse(RawMessage m) => ParsedTxn(
-        direction: TxnDirection.debit,
-        amountPaise: 100,
-        occurredAt: m.receivedAt,
-        accountLast4: '1234',
-        instrument: InstrumentHint.creditCard,
-        category: 'Dup',
-      );
 }

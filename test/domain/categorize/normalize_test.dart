@@ -1,0 +1,50 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:phoebe/domain/categorize/normalize.dart';
+
+void main() {
+  group('normalizeMerchant', () {
+    const Map<String, String> cases = <String, String>{
+      'ZOMATO LIMITED': 'zomato',
+      'Zomato Pvt Ltd': 'zomato',
+      'ACME PRIVATE LIMITED': 'acme',
+      'Acme LLP': 'acme',
+      'Amazon India': 'amazon',
+      'AIR INDIA': 'air india',
+      'UPI/ZOMATO/123456789012': 'zomato',
+      'POS BIG BAZAAR': 'big bazaar',
+      'ECOM MYNTRA': 'myntra',
+      'WWW AIRTEL IN': 'airtel in',
+      'PROTON AG* PROTON AG': 'proton ag',
+      'RSP*SCAPIA': 'scapia',
+      'PAYU*SWIGGY': 'swiggy',
+      'STEAMGAMES.COM 7310951173': 'steamgames com',
+      'Third Wave  Coffee, Pune': 'third wave coffee',
+      'PUNE MAHANAGAR PARIVAHAN': 'pune mahanagar parivahan',
+      'New Delhi': 'new delhi',
+      '': '',
+    };
+    cases.forEach((String raw, String want) {
+      test('"$raw" -> "$want"', () => expect(normalizeMerchant(raw), want));
+    });
+  });
+
+  group('merchantKey', () {
+    test('a VPA keeps its whole handle, digits included', () {
+      expect(merchantKey('9876501234@ybl', null), '9876501234@ybl');
+      expect(merchantKey('Shop.One@OKSBI', null), 'shop.one@oksbi');
+    });
+    test('a name wins over the VPA', () => expect(merchantKey('Ravi Kumar', 'ravi@ybl'), 'ravi kumar'));
+    test('no name falls back to the VPA', () => expect(merchantKey('', 'ravi@ybl'), 'ravi@ybl'));
+    test('labels that name no merchant give no key, so no rule is learned from them', () {
+      for (final String s in <String>['IMPS', 'REV-UPI', 'PAYZAPP', 'Money Transfer via HDFC Bank Online Banking', 'ATM +SECTOR 9- DELHI', '123456789']) {
+        expect(merchantKey(s, null), '', reason: s);
+      }
+    });
+  });
+
+  test('vpaHandle', () {
+    expect(vpaHandle('Zomato-Order@paytm'), 'zomato-order');
+    expect(vpaHandle('no at sign'), isNull);
+    expect(vpaHandle(null), isNull);
+  });
+}

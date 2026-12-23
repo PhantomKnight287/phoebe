@@ -66,9 +66,9 @@ class TransactionsRepository {
   }
 
   /// A transaction read from a captured message, linked to its raw event
-  /// through `transaction_sources`. Not user-edited; confidence 70 until
-  /// categorisation (M4) raises or lowers it. Call inside a DB transaction.
-  Future<int> addParsed(Account account, ParsedTxn t, {required int rawEventId, int? categoryId}) async {
+  /// through `transaction_sources`. Not user-edited; [confidence] is how sure
+  /// the category is (0 without one). Call inside a DB transaction.
+  Future<int> addParsed(Account account, ParsedTxn t, {required int rawEventId, int? categoryId, int confidence = 0}) async {
     if (t.amountPaise <= 0) {
       throw ArgumentError.value(t.amountPaise, 'amountPaise', 'must be positive');
     }
@@ -85,7 +85,7 @@ class TransactionsRepository {
         note: Value<String>(t.note ?? ''),
         refNo: Value<String?>(t.refNo),
         counterpartyVpa: Value<String?>(t.vpa),
-        confidence: const Value<int>(70),
+        confidence: Value<int>(confidence),
         userEdited: const Value<bool>(false),
         createdAt: n,
         updatedAt: n,
