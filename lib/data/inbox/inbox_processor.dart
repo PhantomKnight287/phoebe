@@ -15,6 +15,7 @@ import '../db/tables.dart';
 import '../repositories/categorization_repository.dart';
 import '../repositories/raw_events_repository.dart';
 import '../repositories/transactions_repository.dart';
+import '../repositories/transfers_repository.dart';
 import 'raw_inbox_source.dart';
 
 /// What the last processing run did, shown in the debug inbox.
@@ -68,7 +69,7 @@ class ImportResult {
 }
 
 /// The plan §6 pipeline: drain, parse, resolve the account, dedupe,
-/// categorise, store. Transfer matching arrives in M5.
+/// categorise, store, then match transfers and refunds.
 ///
 /// Safe to run twice and to be killed mid-way: each event is handled in its
 /// own database transaction, and an event that already has a transaction is
@@ -78,7 +79,8 @@ class InboxProcessor {
       : _now = now ?? (() => DateTime.now().millisecondsSinceEpoch),
         _raw = RawEventsRepository(_db),
         _txns = TransactionsRepository(_db, now: now),
-        _cats = CategorizationRepository(_db, now: now);
+        _cats = CategorizationRepository(_db, now: now),
+        _transfers = TransfersRepository(_db, now: now);
 
   static const String lockKey = 'inbox_lock';
 
@@ -113,6 +115,7 @@ class InboxProcessor {
   final RawEventsRepository _raw;
   final TransactionsRepository _txns;
   final CategorizationRepository _cats;
+  final TransfersRepository _transfers;
 
   /// Drain [inbox], then process everything pending. False if another run
   /// holds the lock.
@@ -249,6 +252,7 @@ class InboxProcessor {
       _processed++;
       await _heartbeat();
     }
+    await _transfers.apply();
   }
 
   Future<void> _heartbeat() async {
@@ -386,6 +390,9 @@ class InboxProcessor {
         // A source that knows the kind (the user's own past classification)
         // corrects the direction-based guess.
         kind: t.kind != null ? Value<TxnKind>(t.kind!) : const Value<TxnKind>.absent(),
+        availableLimitPaise: existing.availableLimitPaise == null && t.availableLimitPaise != null
+            ? Value<int?>(t.availableLimitPaise)
+            : const Value<int?>.absent(),
         note: existing.note.isEmpty && t.note != null ? Value<String>(t.note!) : const Value<String>.absent(),
         updatedAt: Value<int>(_now()),
       ),

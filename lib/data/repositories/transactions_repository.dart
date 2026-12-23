@@ -8,11 +8,38 @@ import '../db/tables.dart';
 
 /// A transaction row plus what the UI needs to draw it.
 class TxnView {
-  const TxnView({required this.txn, required this.account, this.category});
+  const TxnView({required this.txn, required this.account, this.category, this.spendPaise = 0});
   final Txn txn;
   final Account account;
   final Category? category;
+
+  /// What this row adds to spending: a purchase less its refunds; minus the
+  /// amount for a refund whose purchase is unknown; 0 for everything else.
+  /// Summed over a month's rows it equals the month's total.
+  final int spendPaise;
 }
+
+/// The spend definition (plan §6), in one place: one row per thing that
+/// changes a spend figure, as (account_id, category_id, at, paise).
+/// Purchases count when made, card bills and transfers never, and a refund
+/// is taken off the day, category and account of its purchase.
+const String spendRowsSql = '''
+  SELECT t.account_id, t.category_id, t.occurred_at AS at, t.amount_paise AS paise
+  FROM transactions t LEFT JOIN categories c ON c.id = t.category_id
+  WHERE t.is_hidden = 0 AND t.direction = 'debit' AND t.kind IN ('expense', 'fee')
+    AND COALESCE(c.counts_as_spend, 1) = 1
+  UNION ALL
+  SELECT COALESCE(o.account_id, r.account_id),
+    CASE WHEN o.id IS NULL THEN r.category_id ELSE o.category_id END,
+    COALESCE(o.occurred_at, r.occurred_at), -r.amount_paise
+  FROM transactions r
+  LEFT JOIN transfer_links l ON l.in_txn_id = r.id AND l.type = 'refund'
+  LEFT JOIN transactions o ON o.id = l.out_txn_id
+  LEFT JOIN categories c ON c.id = CASE WHEN o.id IS NULL THEN r.category_id ELSE o.category_id END
+  WHERE r.is_hidden = 0 AND r.direction = 'credit' AND r.kind = 'refund'
+    AND (o.id IS NULL OR (o.is_hidden = 0 AND o.kind IN ('expense', 'fee')))
+    AND COALESCE(c.counts_as_spend, 1) = 1
+''';
 
 class NewTransaction {
   const NewTransaction({
@@ -89,6 +116,7 @@ class TransactionsRepository {
         userEdited: const Value<bool>(false),
         createdAt: n,
         updatedAt: n,
+        availableLimitPaise: Value<int?>(t.availableLimitPaise),
       ),
     );
     await _db.into(_db.transactionSources).insert(
@@ -103,6 +131,7 @@ class TransactionsRepository {
   static TxnKind parsedKind(AccountType type, ParsedTxn t) {
     if (t.direction == TxnDirection.debit) return TxnKind.expense;
     if (t.looksLikeRefund) return TxnKind.refund;
+    if (RegExp(r'\bcash ?back\b', caseSensitive: false).hasMatch(t.merchantRaw ?? '')) return TxnKind.cashback;
     if (type == AccountType.creditCard) {
       return t.looksLikeCardBillPayment ? TxnKind.transfer : TxnKind.refund;
     }
@@ -173,6 +202,17 @@ class TransactionsRepository {
     );
   }
 
+  /// The user says what kind this is; automatic matching leaves it alone
+  /// from now on.
+  Future<void> setKind(int id, TxnKind kind) =>
+      (_db.update(_db.transactions)..where((Transactions t) => t.id.equals(id))).write(
+        TransactionsCompanion(
+          kind: Value<TxnKind>(kind),
+          userEdited: const Value<bool>(true),
+          updatedAt: Value<int>(_now()),
+        ),
+      );
+
   /// Saves a note. A note is the user's own text, but it does not freeze the
   /// rest of the transaction, so `user_edited` is left as it is.
   Future<void> setNote(int id, String note) =>
@@ -180,17 +220,18 @@ class TransactionsRepository {
         TransactionsCompanion(note: Value<String>(note.trim()), updatedAt: Value<int>(_now())),
       );
 
-  /// Deletes the transaction, its links and sources. A transfer is two legs,
-  /// so deleting one leg deletes the other too (never leave half a transfer).
-  /// Manual data only in M1; parsed transactions will be hidden instead.
+  /// Deletes the transaction, its links and sources. A transfer entered by
+  /// hand is one thing with two legs, so both go, as does a wallet leg
+  /// Phoebe made itself. A side captured from its own message stays:
+  /// deleting a refund never deletes the purchase.
   Future<void> delete(int id) => _db.transaction(() async {
         final List<TransferLink> links = await (_db.select(_db.transferLinks)
               ..where((TransferLinks l) => l.outTxnId.equals(id) | l.inTxnId.equals(id)))
             .get();
         final Set<int> ids = <int>{id};
         for (final TransferLink l in links) {
-          ids.add(l.outTxnId);
-          if (l.inTxnId != null) ids.add(l.inTxnId!);
+          final int? other = l.outTxnId == id ? l.inTxnId : l.outTxnId;
+          if (other != null && l.type != TransferType.refund && !await _captured(other)) ids.add(other);
         }
         await (_db.delete(_db.transferLinks)
               ..where((TransferLinks l) => l.outTxnId.isIn(ids) | l.inTxnId.isIn(ids)))
@@ -201,18 +242,45 @@ class TransactionsRepository {
         await (_db.delete(_db.transactions)..where((Transactions t) => t.id.isIn(ids))).go();
       });
 
+  /// Whether a message is behind it, as opposed to typed in or made up as
+  /// the other leg of a transfer.
+  Future<bool> _captured(int id) async => (await (_db.select(_db.transactionSources)
+            ..where((TransactionSources s) => s.transactionId.equals(id))
+            ..limit(1))
+          .get())
+      .isNotEmpty;
+
   JoinedSelectStatement<HasResultSet, dynamic> _joined() {
     return _db.select(_db.transactions).join(<Join>[
       innerJoin(_db.accounts, _db.accounts.id.equalsExp(_db.transactions.accountId)),
       leftOuterJoin(_db.categories, _db.categories.id.equalsExp(_db.transactions.categoryId)),
-    ]);
+    ])
+      ..addColumns(<Expression<Object>>[_refunded, _hasPurchase]);
   }
 
-  TxnView _view(TypedResult r) => TxnView(
-        txn: r.readTable(_db.transactions),
-        account: r.readTable(_db.accounts),
-        category: r.readTableOrNull(_db.categories),
-      );
+  late final Expression<int> _refunded = CustomExpression<int>(
+    "COALESCE((SELECT SUM(r.amount_paise) FROM transfer_links l JOIN transactions r ON r.id = l.in_txn_id "
+    "WHERE l.type = 'refund' AND l.out_txn_id = transactions.id AND r.is_hidden = 0 AND r.kind = 'refund'), 0)",
+    watchedTables: <TableInfo<Table, dynamic>>[_db.transferLinks],
+  );
+  late final Expression<bool> _hasPurchase = CustomExpression<bool>(
+    "EXISTS (SELECT 1 FROM transfer_links l2 WHERE l2.type = 'refund' AND l2.in_txn_id = transactions.id)",
+    watchedTables: <TableInfo<Table, dynamic>>[_db.transferLinks],
+  );
+
+  TxnView _view(TypedResult r) {
+    final Txn t = r.readTable(_db.transactions);
+    final Category? c = r.readTableOrNull(_db.categories);
+    int spend = 0;
+    if (!t.isHidden && (c?.countsAsSpend ?? true)) {
+      if (t.direction == TxnDirection.debit && (t.kind == TxnKind.expense || t.kind == TxnKind.fee)) {
+        spend = t.amountPaise - (r.read(_refunded) ?? 0);
+      } else if (t.kind == TxnKind.refund && t.direction == TxnDirection.credit && !(r.read(_hasPurchase) ?? false)) {
+        spend = -t.amountPaise;
+      }
+    }
+    return TxnView(txn: t, account: r.readTable(_db.accounts), category: c, spendPaise: spend);
+  }
 
   /// Newest first. [from] and [to] are UTC epoch millis (to exclusive).
   Stream<List<TxnView>> watch({int? from, int? to, int? limit}) {
@@ -234,50 +302,41 @@ class TransactionsRepository {
     return q.watch().map((List<TypedResult> rows) => rows.isEmpty ? null : _view(rows.first));
   }
 
-  /// What counts as spend (plan §4/§6): visible debits that are expenses or
-  /// fees, in a category that counts as spend (or no category yet).
-  /// Needs `categories` left-joined. One definition for every spend figure.
-  Expression<bool> _isSpend(int from, int to) =>
-      _db.transactions.isHidden.equals(false) &
-      _db.transactions.direction.equals(TxnDirection.debit.name) &
-      _db.transactions.kind.isIn(<String>[TxnKind.expense.name, TxnKind.fee.name]) &
-      _db.transactions.occurredAt.isBiggerOrEqualValue(from) &
-      _db.transactions.occurredAt.isSmallerThanValue(to) &
-      (_db.categories.countsAsSpend.equals(true) | _db.categories.id.isNull());
+  Set<ResultSetImplementation<dynamic, dynamic>> get _spendTables =>
+      <ResultSetImplementation<dynamic, dynamic>>{_db.transactions, _db.categories, _db.transferLinks};
 
-  /// Total spend per category in the window, largest first. Uncategorised
-  /// spend has a null category id.
-  Stream<List<CategorySpend>> watchSpendByCategory({required int from, required int to}) {
-    final Expression<int> sum = _db.transactions.amountPaise.sum();
-    final JoinedSelectStatement<HasResultSet, dynamic> q = _db.selectOnly(_db.transactions).join(<Join>[
-      leftOuterJoin(_db.categories, _db.categories.id.equalsExp(_db.transactions.categoryId)),
-    ])
-      ..addColumns(<Expression<Object>>[_db.transactions.categoryId, sum])
-      ..where(_isSpend(from, to))
-      ..groupBy(<Expression<Object>>[_db.transactions.categoryId])
-      ..orderBy(<OrderingTerm>[OrderingTerm.desc(sum)]);
-    return q.watch().map((List<TypedResult> rows) => <CategorySpend>[
-          for (final TypedResult r in rows)
-            CategorySpend(r.read(_db.transactions.categoryId), r.read(sum) ?? 0),
-        ]);
-  }
+  /// Net spend per category in the window, largest first. Uncategorised
+  /// spend has a null category id. A category can be negative when refunds
+  /// of unknown purchases outweigh it.
+  Stream<List<CategorySpend>> watchSpendByCategory({required int from, required int to}) => _db
+      .customSelect(
+        'SELECT category_id, SUM(paise) AS total FROM ($spendRowsSql) WHERE at >= ?1 AND at < ?2 '
+        'GROUP BY category_id HAVING total <> 0 ORDER BY total DESC',
+        variables: <Variable<Object>>[Variable<int>(from), Variable<int>(to)],
+        readsFrom: _spendTables,
+      )
+      .watch()
+      .map((List<QueryRow> rows) => <CategorySpend>[
+            for (final QueryRow r in rows)
+              CategorySpend(r.readNullable<int>('category_id'), r.read<int>('total')),
+          ]);
 
-  /// Spend per day: index 0 is the day starting at [from]. [dayMillis] is a
-  /// day's length (IST has no daylight saving, so it is constant).
-  Stream<List<int>> watchDailySpend({required int from, required int days, int dayMillis = dayMs}) {
-    final JoinedSelectStatement<HasResultSet, dynamic> q = _db.select(_db.transactions).join(<Join>[
-      leftOuterJoin(_db.categories, _db.categories.id.equalsExp(_db.transactions.categoryId)),
-    ])
-      ..where(_isSpend(from, from + days * dayMillis));
-    return q.watch().map((List<TypedResult> rows) {
-      final List<int> out = List<int>.filled(days, 0);
-      for (final TypedResult r in rows) {
-        final Txn t = r.readTable(_db.transactions);
-        out[((t.occurredAt - from) ~/ dayMillis).clamp(0, days - 1)] += t.amountPaise;
-      }
-      return out;
-    });
-  }
+  /// Net spend per day: index 0 is the day starting at [from]. [dayMillis]
+  /// is a day's length (IST has no daylight saving, so it is constant).
+  Stream<List<int>> watchDailySpend({required int from, required int days, int dayMillis = dayMs}) => _db
+          .customSelect(
+        'SELECT at, paise FROM ($spendRowsSql) WHERE at >= ?1 AND at < ?2',
+        variables: <Variable<Object>>[Variable<int>(from), Variable<int>(from + days * dayMillis)],
+        readsFrom: _spendTables,
+      )
+          .watch()
+          .map((List<QueryRow> rows) {
+        final List<int> out = List<int>.filled(days, 0);
+        for (final QueryRow r in rows) {
+          out[((r.read<int>('at') - from) ~/ dayMillis).clamp(0, days - 1)] += r.read<int>('paise');
+        }
+        return out;
+      });
 
   Future<List<int>> dailySpend({required int from, required int days}) =>
       watchDailySpend(from: from, days: days).first;

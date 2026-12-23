@@ -8,6 +8,10 @@ import '../db/database.dart';
 import '../db/tables.dart';
 import 'transactions_repository.dart';
 
+/// `sync_state` key: the open "Card bill payment?" questions, as JSON pairs
+/// of [debit id, card credit id or null].
+const String billQuestionsKey = 'bill_questions';
+
 /// One question for the user: the waiting transactions of one merchant.
 class ReviewItem {
   const ReviewItem(this.newest, this.count);
@@ -52,7 +56,12 @@ class CategorizationRepository {
           ..where((Merchants m) => m.defaultCategoryId.isNotNull()))
         .get();
     return Categorizer(
-      categoryIds: <String, int>{for (final Category c in cats) c.name: c.id},
+      // Names for the user's own; built-in ones also keep their first name,
+      // which wins, so renaming one does not break its rules.
+      categoryIds: <String, int>{
+        for (final Category c in cats) c.name: c.id,
+        for (final Category c in cats) ?c.seedKey: c.id,
+      },
       userRules: <UserRule>[
         for (final MerchantRule r in rules)
           UserRule(matchType: r.matchType, pattern: r.pattern, categoryId: r.categoryId, priority: r.priority),
@@ -65,6 +74,9 @@ class CategorizationRepository {
       _db.transactions.isHidden.equals(false) &
       _db.transactions.direction.equals(TxnDirection.debit.name) &
       _db.transactions.kind.isIn(_askedKinds) &
+      // "Card bill payment?" comes first; a category only if the answer is no.
+      const CustomExpression<bool>("transactions.id NOT IN (SELECT json_extract(q.value, '\$[0]') FROM json_each("
+          "COALESCE((SELECT value FROM sync_state WHERE key = '$billQuestionsKey'), '[]')) q)") &
       (_db.transactions.categoryId.isNull() |
           (_db.transactions.confidence.isSmallerThanValue(minConfidence) & _db.transactions.userEdited.equals(false)));
 
@@ -179,7 +191,7 @@ class CategorizationRepository {
     final Map<int, Category> byId = <int, Category>{for (final Category c in all) c.id: c};
     return <Category>{
       for (final int id in used) byId[id]!,
-      for (final String n in _defaults) ...all.where((Category c) => c.name == n),
+      for (final String n in _defaults) ...all.where((Category c) => c.seedKey == n),
     }.take(limit).toList();
   }
 

@@ -31,7 +31,8 @@ class DailyBars extends StatelessWidget {
             for (int i = 0; i < values.length; i++)
               Container(
                 width: 8,
-                height: 6 + (height - 6) * (values[i] / max),
+                // Refunds can take a day below zero.
+                height: 6 + (height - 6) * (values[i] < 0 ? 0 : values[i] / max),
                 decoration: BoxDecoration(
                   color: i == values.length - 1 ? t.accent : t.surfaceRaised,
                   borderRadius: BorderRadius.circular(4),
@@ -60,17 +61,20 @@ class StackedColourBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Refunds can take a category below zero; it has no share to draw.
+    final List<ColourSegment> shown = segments.where((ColourSegment s) => s.weight > 0).toList();
+    final double total = shown.fold<double>(0, (double a, ColourSegment s) => a + s.weight);
     return ClipRRect(
       borderRadius: BorderRadius.circular(height / 2),
       child: SizedBox(
         height: height,
         child: Row(
           children: <Widget>[
-            for (int i = 0; i < segments.length; i++) ...<Widget>[
+            for (int i = 0; i < shown.length; i++) ...<Widget>[
               if (i > 0) const SizedBox(width: 3),
               Expanded(
-                flex: (segments[i].weight * 1000).round().clamp(1, 1000000),
-                child: ColoredBox(color: segments[i].color),
+                flex: (shown[i].weight / total * 10000).ceil(),
+                child: ColoredBox(color: shown[i].color),
               ),
             ],
           ],

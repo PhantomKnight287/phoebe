@@ -34,12 +34,6 @@ IconData txnIcon(TxnView v) => v.category != null
 Color txnColor(PhoebeTokens t, TxnView v) =>
     t.category(v.category?.colorToken ?? 'slate');
 
-/// Money that left the user's pocket for spending, for day totals.
-bool isSpendRow(TxnView v) =>
-    v.txn.direction == TxnDirection.debit &&
-    (v.txn.kind == TxnKind.expense || v.txn.kind == TxnKind.fee) &&
-    (v.category?.countsAsSpend ?? true);
-
 /// A [TxnRow] for [v]. Credits are masked by the row itself.
 class TxnRowFor extends StatelessWidget {
   const TxnRowFor(this.view, {super.key, this.onTap});
@@ -82,9 +76,7 @@ List<DayGroup> groupDays(List<TxnView> rows, int nowMs) {
       group.add(rows[i]);
       i++;
     }
-    final int spent = group
-        .where(isSpendRow)
-        .fold<int>(0, (int s, TxnView v) => s + v.txn.amountPaise);
+    final int spent = group.fold<int>(0, (int s, TxnView v) => s + v.spendPaise);
     out.add(DayGroup(dayLabel(group.first.txn.occurredAt, nowMs), spent, group));
   }
   return out;

@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phoebe/data/db/database.dart';
 import 'package:phoebe/data/db/tables.dart';
+import 'package:phoebe/data/repositories/transfers_repository.dart';
 import 'package:phoebe/domain/enums.dart';
 import 'package:phoebe/features/home/home_screen.dart';
 import 'package:phoebe/features/review/review_screen.dart';
@@ -118,6 +119,81 @@ void main() {
   testWidgets('a notification already answered opens no picker', (WidgetTester tester) async {
     await pump(tester, (_) => const ReviewScreen(askAbout: 99));
     expect(find.text('New category…'), findsNothing);
+    await teardown(tester);
+  });
+
+  Future<int> put(int account, TxnDirection d, String m, {TxnKind kind = TxnKind.expense}) =>
+      db.into(db.transactions).insert(TransactionsCompanion.insert(
+          accountId: account, direction: d, amountPaise: 348900, occurredAt: 1000, kind: kind,
+          merchantRaw: Value<String>(m), confidence: const Value<int>(0), createdAt: 1, updatedAt: 1));
+
+  Future<(int, int)> bill() async {
+    final int card = await db.into(db.accounts).insert(AccountsCompanion.insert(name: 'Pixel', type: AccountType.creditCard, last4: const Value<String?>('2809')));
+    final int o = await put(acc, TxnDirection.debit, 'NETBANKING');
+    final int i = await put(card, TxnDirection.credit, '', kind: TxnKind.transfer);
+    await TransfersRepository(db, now: () => 1000).apply();
+    return (o, i);
+  }
+
+  testWidgets('a possible card bill is asked about and linked with one tap', (WidgetTester tester) async {
+    await seed(tester, () async => bill());
+    await pump(tester, (_) => HomeScreen(onOpenTab: (_) {}));
+    await tester.tap(find.text('1 thing to review'));
+    await settle(tester);
+    expect(find.text('Card bill payment?'), findsOneWidget);
+    expect(find.textContaining('₹3,489 from HDFC ••1270'), findsOneWidget);
+    await tester.tap(find.text('Yes, link it'));
+    await settle(tester);
+    expect(find.text('Nothing to review.'), findsOneWidget);
+    final List<TransferLink> l = (await tester.runAsync(() => db.select(db.transferLinks).get()))!;
+    expect(l.single.matchedBy, MatchedBy.user);
+    await teardown(tester);
+  });
+
+  testWidgets('"Not a bill" turns into the category question', (WidgetTester tester) async {
+    await seed(tester, () async => bill());
+    await pump(tester, (_) => const ReviewScreen());
+    await tester.tap(find.text('Not a bill'));
+    await settle(tester);
+    expect(find.text('Card bill payment?'), findsNothing);
+    expect(find.text('What was this?'), findsOneWidget);
+    await teardown(tester);
+  });
+
+  testWidgets('the detail sheet shows the other side of a link and can undo it', (WidgetTester tester) async {
+    late int id;
+    await seed(tester, () async {
+      final int other = await db.into(db.accounts).insert(AccountsCompanion.insert(name: 'Axis', type: AccountType.bank, last4: const Value<String?>('5555')));
+      id = await put(acc, TxnDirection.debit, 'X');
+      await put(other, TxnDirection.credit, 'Y', kind: TxnKind.income);
+      await TransfersRepository(db, now: () => 1000).apply();
+    });
+    await pump(tester, (BuildContext c) => Center(child: TextButton(onPressed: () => showTxnDetail(c, id), child: const Text('open'))));
+    await tester.tap(find.text('open'));
+    await settle(tester);
+    expect(find.text('Transfer to'), findsOneWidget);
+    expect(find.text('Axis ••5555'), findsOneWidget);
+    await tester.ensureVisible(find.text('Not a transfer'));
+    await tester.tap(find.text('Not a transfer'));
+    await settle(tester);
+    expect(find.text('Transfer to'), findsNothing);
+    expect(find.text('Expense'), findsOneWidget);
+    await teardown(tester);
+  });
+
+  testWidgets('the kind can be corrected by hand', (WidgetTester tester) async {
+    late int id;
+    await seed(tester, () async => id = await spend('X', 500));
+    await pump(tester, (BuildContext c) => Center(child: TextButton(onPressed: () => showTxnDetail(c, id), child: const Text('open'))));
+    await tester.tap(find.text('open'));
+    await settle(tester);
+    await tester.tap(find.text('Expense'));
+    await settle(tester);
+    expect(find.text('Income'), findsNothing, reason: 'money that left cannot be income');
+    await tester.tap(find.text('Transfer'));
+    await settle(tester);
+    final Txn t = (await tester.runAsync(() => db.select(db.transactions).getSingle()))!;
+    expect((t.kind, t.userEdited), (TxnKind.transfer, true));
     await teardown(tester);
   });
 

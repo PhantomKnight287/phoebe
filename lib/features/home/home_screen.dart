@@ -46,6 +46,7 @@ class HomeScreen extends ConsumerWidget {
     final List<AccountSummary> accounts =
         ref.watch(accountSummariesProvider).asData?.value ?? const <AccountSummary>[];
     final int waiting = ref.watch(needsCategoryProvider).asData?.value.length ?? 0;
+    final int bills = ref.watch(billQuestionsProvider).asData?.value.length ?? 0;
     final int today = istStartOfDay(now);
 
     String? nameOf(int? id) => cats.where((Category c) => c.id == id).firstOrNull?.name;
@@ -125,16 +126,16 @@ class HomeScreen extends ConsumerWidget {
                 spacing: 14,
                 runSpacing: 6,
                 children: <Widget>[
-                  for (final CategorySpend c in spend.take(4))
+                  for (final CategorySpend c in spend.where((CategorySpend c) => c.paise > 0).take(4))
                     _Legend(color: colorOf(c.categoryId), label: nameOf(c.categoryId) ?? 'Uncategorised'),
                 ],
               ),
             ),
           ],
-          if (waiting > 0)
+          if (waiting + bills > 0)
             Padding(
               padding: const EdgeInsets.fromLTRB(Dim.screenPad, 16, Dim.screenPad, 0),
-              child: _ReviewRow(count: waiting),
+              child: _ReviewRow(categories: waiting, others: bills),
             ),
           const SizedBox(height: Dim.sectionGap),
           Padding(
@@ -221,8 +222,17 @@ class HomeScreen extends ConsumerWidget {
 /// Pinned while anything needs a category (plan §7.4). It cannot be
 /// dismissed, only emptied.
 class _ReviewRow extends StatelessWidget {
-  const _ReviewRow({required this.count});
-  final int count;
+  const _ReviewRow({required this.categories, required this.others});
+  final int categories;
+  final int others;
+
+  String get _label {
+    if (others > 0) {
+      final int n = categories + others;
+      return n == 1 ? '1 thing to review' : '$n things to review';
+    }
+    return categories == 1 ? '1 transaction needs a category' : '$categories transactions need a category';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -239,7 +249,7 @@ class _ReviewRow extends StatelessWidget {
           children: <Widget>[
             Expanded(
               child: Text(
-                count == 1 ? '1 transaction needs a category' : '$count transactions need a category',
+                _label,
                 style: PhoebeText.headline(t),
               ),
             ),

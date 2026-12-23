@@ -4,6 +4,18 @@ import '../../domain/enums.dart';
 
 /// All amounts are integer paise; all timestamps UTC epoch millis (plan §4).
 
+/// One credit limit shared by several card accounts (plan §6.2, added in
+/// schema v3). Its limit and days replace the cards' own.
+class CreditLines extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text()();
+  TextColumn get institution => text().withDefault(const Constant(''))();
+  IntColumn get limitPaise => integer().nullable()();
+  IntColumn get statementDay => integer().nullable()();
+  IntColumn get dueDay => integer().nullable()();
+  IntColumn get createdAt => integer()();
+}
+
 class Accounts extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get name => text()();
@@ -14,6 +26,9 @@ class Accounts extends Table {
   IntColumn get creditLimitPaise => integer().nullable()();
   IntColumn get statementDay => integer().nullable()();
   IntColumn get dueDay => integer().nullable()();
+
+  /// Cards only (v3).
+  IntColumn get creditLineId => integer().nullable().references(CreditLines, #id)();
   BoolColumn get isArchived => boolean().withDefault(const Constant(false))();
   IntColumn get sortOrder => integer().withDefault(const Constant(0))();
 }
@@ -52,6 +67,10 @@ class Categories extends Table {
   TextColumn get colorToken => text()();
   IntColumn get parentId => integer().nullable().references(Categories, #id)();
   BoolColumn get countsAsSpend => boolean().withDefault(const Constant(true))();
+
+  /// The built-in category this started as (its seed name), so merchant
+  /// rules still find it after a rename. Null for the user's own (v3).
+  TextColumn get seedKey => text().nullable()();
   IntColumn get sortOrder => integer().withDefault(const Constant(0))();
 }
 
@@ -89,6 +108,9 @@ class Transactions extends Table {
   TextColumn get counterpartyVpa => text().nullable()();
   TextColumn get note => text().withDefault(const Constant(''))();
   IntColumn get confidence => integer().withDefault(const Constant(100))();
+
+  /// The card's available limit right after this, when the message said (v3).
+  IntColumn get availableLimitPaise => integer().nullable()();
   BoolColumn get userEdited => boolean().withDefault(const Constant(false))();
   BoolColumn get isHidden => boolean().withDefault(const Constant(false))();
   IntColumn get createdAt => integer()();

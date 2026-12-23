@@ -13,6 +13,7 @@ import '../../data/db/erase.dart';
 import '../../data/inbox/axio_import.dart';
 import '../categories/categories_screen.dart';
 import '../debug_inbox/debug_inbox_screen.dart';
+import '../transactions/note_sheet.dart';
 import '../debug_kitchen_sink/kitchen_sink_screen.dart';
 
 /// Settings. Privacy, SMS capture (M2) and developer tools; IMAP, rules,
@@ -100,6 +101,8 @@ class SettingsScreen extends ConsumerWidget {
             const _SmsCaptureCard(),
             const _NotesPermissionRow(),
             const SizedBox(height: 10),
+            const _OwnVpasRow(),
+            const SizedBox(height: 10),
             const _AxioImportCard(),
             const SizedBox(height: 24),
             Text('Data', style: PhoebeText.label(t).copyWith(fontWeight: FontWeight.w600)),
@@ -156,6 +159,34 @@ class _NavRow extends StatelessWidget {
           Icon(LucideIcons.chevronRight, size: 18, color: t.textTertiary),
         ],
       ),
+    );
+  }
+}
+
+/// Payments to these are transfers, not spending (plan §6.1).
+class _OwnVpasRow extends ConsumerWidget {
+  const _OwnVpasRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final Set<String> own = ref.watch(ownVpasProvider).asData?.value ?? const <String>{};
+    return _NavRow(
+      label: 'Your UPI IDs',
+      caption: own.isEmpty ? 'Payments to your own IDs will count as transfers, not spending.' : own.join(', '),
+      onTap: () async {
+        final String? v = await showNoteEditor(
+          context,
+          own.join(', '),
+          title: 'Your UPI IDs',
+          hint: 'name@bank, separated by commas',
+          saveLabel: 'Save',
+        );
+        if (v == null) return;
+        await ref.read(transfersRepositoryProvider).setOwnVpas(v);
+        ref.invalidate(ownVpasProvider);
+        await ref.read(transfersRepositoryProvider).apply();
+        await Haptics.success();
+      },
     );
   }
 }

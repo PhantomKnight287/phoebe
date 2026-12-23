@@ -14,6 +14,7 @@ import 'data/repositories/categories_repository.dart';
 import 'data/repositories/categorization_repository.dart';
 import 'data/repositories/settings_repository.dart';
 import 'data/repositories/transactions_repository.dart';
+import 'data/repositories/transfers_repository.dart';
 import 'domain/enums.dart';
 import 'domain/parsing/parsers/all.dart';
 import 'domain/parsing/registry.dart';
@@ -60,6 +61,24 @@ final Provider<CategorizationRepository> categorizationRepositoryProvider =
         now: ref.watch(clockProvider),
       ),
     );
+
+final Provider<TransfersRepository> transfersRepositoryProvider =
+    Provider<TransfersRepository>(
+      (Ref ref) => TransfersRepository(
+        ref.watch(databaseProvider),
+        now: ref.watch(clockProvider),
+      ),
+    );
+
+/// Open "Card bill payment?" questions, newest first.
+final StreamProvider<List<BillAsk>> billQuestionsProvider =
+    StreamProvider<List<BillAsk>>(
+      (Ref ref) => ref.watch(transfersRepositoryProvider).watchQuestions(),
+    );
+
+final FutureProvider<Set<String>> ownVpasProvider = FutureProvider<Set<String>>(
+  (Ref ref) => ref.watch(transfersRepositoryProvider).ownVpas(),
+);
 
 /// Overridden in `main` with the phone's notifications.
 final Provider<NotePoster> notePosterProvider = Provider<NotePoster>((Ref ref) => const NoNotes());

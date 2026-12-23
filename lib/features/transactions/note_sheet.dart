@@ -7,7 +7,13 @@ import '../../ui/widgets/sheet.dart';
 /// Edits a transaction note. Returns the new text (possibly empty, which
 /// clears the note), or null if dismissed. Shared by Add and the detail
 /// sheet.
-Future<String?> showNoteEditor(BuildContext context, String initial, {String saveLabel = 'Save note'}) async {
+Future<String?> showNoteEditor(
+  BuildContext context,
+  String initial, {
+  String title = 'Note',
+  String hint = 'What was this for?',
+  String saveLabel = 'Save note',
+}) async {
   final TextEditingController c = TextEditingController(text: initial);
   final String? result = await showModalBottomSheet<String>(
     context: context,
@@ -17,13 +23,13 @@ Future<String?> showNoteEditor(BuildContext context, String initial, {String sav
     builder: (BuildContext ctx) => Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
       child: SheetScaffold(
-        title: 'Note',
+        title: title,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             PhoebeTextField(
               controller: c,
-              hint: 'What was this for?',
+              hint: hint,
               autofocus: true,
               maxLength: 140,
               textInputAction: TextInputAction.done,

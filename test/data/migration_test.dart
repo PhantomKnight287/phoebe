@@ -1,10 +1,8 @@
 import 'dart:io';
 
-import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phoebe/data/db/database.dart';
-import 'package:phoebe/domain/enums.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 void main() {
@@ -13,12 +11,11 @@ void main() {
     addTearDown(() => tmp.deleteSync(recursive: true));
     final File f = File('${tmp.path}/db.sqlite');
 
-    // Build a database as v1 left it: the current schema minus v2's
-    // account_cards table, stamped user_version 1, with some data.
-    final PhoebeDatabase fresh = PhoebeDatabase(NativeDatabase(f));
-    await fresh.into(fresh.accounts).insert(AccountsCompanion.insert(name: 'HDFC', type: AccountType.bank, last4: const Value<String?>('1270')));
-    await fresh.close();
+    // v1 is v2 without account_cards.
     final Database raw = sqlite3.open(f.path);
+    raw.execute(File('test/data/schemas/v2.sql').readAsStringSync());
+    raw.execute("INSERT INTO accounts (name, type, last4) VALUES ('HDFC', 'bank', '1270')");
+    raw.execute("INSERT INTO categories (name, icon, color_token) VALUES ('Groceries', 'x', 'green')");
     raw.execute('DROP TABLE account_cards');
     raw.execute('PRAGMA user_version = 1');
     raw.close();
@@ -30,6 +27,46 @@ void main() {
     await db.into(db.accountCards).insert(AccountCardsCompanion.insert(accountId: accounts.single.id, last4: '9473'));
     expect(await db.select(db.accountCards).get(), hasLength(1));
     expect((await db.customSelect('PRAGMA user_version').getSingle()).read<int>('user_version'), db.schemaVersion);
-    expect(await db.select(db.categories).get(), hasLength(21), reason: 'seed data untouched');
+    expect(await db.select(db.categories).get(), hasLength(1), reason: 'categories untouched');
+  });
+
+  test('a real v2 database upgrades with its accounts, transactions and categories intact', () async {
+    final Directory tmp = Directory.systemTemp.createTempSync('phoebe_mig');
+    addTearDown(() => tmp.deleteSync(recursive: true));
+    final File f = File('${tmp.path}/db.sqlite');
+    final Database raw = sqlite3.open(f.path);
+    // The schema exactly as v2 created it (test/data/schemas/v2.sql).
+    raw.execute(File('test/data/schemas/v2.sql').readAsStringSync());
+    raw.execute("INSERT INTO categories (id, name, icon, color_token) VALUES (1, 'Groceries', 'x', 'green'), (2, 'Pets', 'dog', 'sky')");
+    raw.execute("INSERT INTO accounts (id, name, type, last4, credit_limit_paise, due_day) VALUES (1, 'Axis', 'creditCard', '6478', 500, 5)");
+    raw.execute("INSERT INTO transactions (id, account_id, direction, amount_paise, occurred_at, kind, category_id, created_at, updated_at) "
+        "VALUES (7, 1, 'debit', 12345, 99, 'expense', 1, 1, 1)");
+    raw.close();
+
+    final PhoebeDatabase db = PhoebeDatabase(NativeDatabase(f));
+    addTearDown(db.close);
+    final Account a = (await db.select(db.accounts).get()).single;
+    expect((a.last4, a.creditLimitPaise, a.dueDay, a.creditLineId), ('6478', 500, 5, null));
+    final Txn t = (await db.select(db.transactions).get()).single;
+    expect((t.id, t.amountPaise, t.categoryId, t.availableLimitPaise), (7, 12345, 1, null));
+    final List<Category> c = await db.select(db.categories).get();
+    expect(c.map((Category x) => x.seedKey), <String?>['Groceries', null], reason: 'built-in ones are recognised by name');
+    expect(await db.select(db.creditLines).get(), isEmpty);
+    expect((await db.customSelect('PRAGMA foreign_key_check').get()), isEmpty);
+    expect((await db.customSelect('PRAGMA user_version').getSingle()).read<int>('user_version'), 3);
+  });
+
+  test('an upgrade that was killed halfway finishes on the next start', () async {
+    final Directory tmp = Directory.systemTemp.createTempSync('phoebe_mig');
+    addTearDown(() => tmp.deleteSync(recursive: true));
+    final File f = File('${tmp.path}/db.sqlite');
+    final Database raw = sqlite3.open(f.path);
+    raw.execute(File('test/data/schemas/v2.sql').readAsStringSync());
+    raw.execute('ALTER TABLE transactions ADD COLUMN available_limit_paise INTEGER');
+    raw.close();
+    final PhoebeDatabase db = PhoebeDatabase(NativeDatabase(f));
+    addTearDown(db.close);
+    expect(await db.select(db.transactions).get(), isEmpty);
+    expect(await db.select(db.creditLines).get(), isEmpty);
   });
 }

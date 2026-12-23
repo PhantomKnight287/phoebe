@@ -19,6 +19,7 @@ class ParsedTxn {
     this.looksLikeCardBillPayment = false,
     this.looksLikeRefund = false,
     this.availableBalancePaise,
+    this.availableLimitPaise,
     this.kind,
     this.category,
     this.note,
@@ -39,6 +40,9 @@ class ParsedTxn {
   final bool looksLikeCardBillPayment;
   final bool looksLikeRefund;
   final int? availableBalancePaise;
+
+  /// A credit card's available limit after this transaction.
+  final int? availableLimitPaise;
 
   /// Set only by sources that already know it (an imported export where the
   /// user classified the row). Null means "decide from the direction".
@@ -68,6 +72,7 @@ class ParsedTxn {
         'looksLikeCardBillPayment': looksLikeCardBillPayment,
         'looksLikeRefund': looksLikeRefund,
         'availableBalancePaise': availableBalancePaise,
+        'availableLimitPaise': availableLimitPaise,
         'kind': kind?.name,
         'category': category,
         'note': note,

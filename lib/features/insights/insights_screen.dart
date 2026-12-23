@@ -58,7 +58,7 @@ class InsightsScreen extends ConsumerWidget {
                                   icon: categoryIcon(cat(s.categoryId)?.icon),
                                   color: t.category(cat(s.categoryId)?.colorToken ?? 'slate'),
                                   paise: s.paise,
-                                  fraction: total == 0 ? 0 : s.paise / total,
+                                  fraction: total <= 0 || s.paise <= 0 ? 0 : (s.paise / total).clamp(0, 1).toDouble(),
                                 ),
                               ),
                           ],

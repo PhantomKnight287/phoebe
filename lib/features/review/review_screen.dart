@@ -4,12 +4,15 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/db/database.dart';
 import '../../data/repositories/categorization_repository.dart';
 import '../../data/repositories/transactions_repository.dart';
+import '../../data/repositories/transfers_repository.dart';
+import '../../domain/money.dart';
 import '../../domain/time.dart';
 import '../../providers.dart';
 import '../../ui/haptics.dart';
 import '../../ui/icons.dart';
 import '../../ui/theme/tokens.dart';
 import '../../ui/theme/typography.dart';
+import '../../ui/widgets/keys.dart';
 import '../../ui/widgets/raised.dart';
 import '../../ui/widgets/rows.dart';
 import '../common/category_picker.dart';
@@ -17,8 +20,8 @@ import '../common/txn_format.dart';
 import '../transactions/txn_detail_sheet.dart';
 
 /// Review queue (plan §9.7, mock review.html): one card per merchant that
-/// needs a category, each answered with one tap. Bill matches and new
-/// accounts join it in M5.
+/// needs a category and one per possible card bill, each answered with one
+/// tap.
 class ReviewScreen extends ConsumerStatefulWidget {
   const ReviewScreen({super.key, this.askAbout});
 
@@ -51,6 +54,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     final PhoebeTokens t = context.tokens;
     final List<TxnView>? waiting = ref.watch(needsCategoryProvider).asData?.value;
     final List<ReviewItem> items = groupForReview(waiting ?? const <TxnView>[]);
+    final List<BillAsk> bills = ref.watch(billQuestionsProvider).asData?.value ?? const <BillAsk>[];
     final List<Category> top = ref.watch(_topProvider).asData?.value ?? const <Category>[];
     return Scaffold(
       backgroundColor: t.bg,
@@ -81,16 +85,21 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
             Expanded(
               child: waiting == null
                   ? const SizedBox.shrink()
-                  : items.isEmpty
+                  : items.isEmpty && bills.isEmpty
                       ? const Center(child: EmptyState(message: 'Nothing to review.'))
                       : ListView.builder(
                           padding: const EdgeInsets.fromLTRB(Dim.screenPad, 4, Dim.screenPad, 24),
-                          itemCount: items.length,
-                          itemBuilder: (_, int i) => Padding(
-                            key: ValueKey<int>(items[i].newest.txn.id),
-                            padding: const EdgeInsets.only(bottom: 12),
-                            child: _ReviewCard(items[i], top),
-                          ),
+                          itemCount: bills.length + items.length,
+                          itemBuilder: (_, int i) {
+                            final bool bill = i < bills.length;
+                            return Padding(
+                              key: ValueKey<int>(bill
+                                  ? bills[i].debit.txn.id
+                                  : items[i - bills.length].newest.txn.id),
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: bill ? _BillCard(bills[i]) : _ReviewCard(items[i - bills.length], top),
+                            );
+                          },
                         ),
             ),
           ],
@@ -105,6 +114,67 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
 final _topProvider = FutureProvider.autoDispose<List<Category>>(
   (Ref ref) => ref.watch(categorizationRepositoryProvider).topCategories(),
 );
+
+/// "Card bill payment?" (mock review.html). The bank side's amount is a
+/// debit, so it is not masked.
+class _BillCard extends ConsumerWidget {
+  const _BillCard(this.ask);
+  final BillAsk ask;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final PhoebeTokens t = context.tokens;
+    final TxnView d = ask.debit;
+    final TxnView? c = ask.credit;
+    final String to = c == null ? 'a credit card' : accountLabel(c.account);
+    Future<void> answer(bool yes) async {
+      await ref.read(transfersRepositoryProvider).answerBill(ask, isBill: yes);
+      await Haptics.success();
+    }
+
+    return RaisedCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapDown: (_) => Haptics.light(),
+            onTap: () => showTxnDetail(context, d.txn.id),
+            child: Row(
+              children: <Widget>[
+                CategoryIconButton(icon: LucideIcons.arrowLeftRight, color: t.category('purple')),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Text('Card bill payment?', style: PhoebeText.headline(t)),
+                      Text(
+                        '${formatRupees(d.txn.amountPaise)} from ${accountLabel(d.account)} on '
+                        '${dayMonthLabel(d.txn.occurredAt)} to ${txnTitle(d)} looks like a payment to $to.',
+                        style: PhoebeText.caption(t),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: <Widget>[
+              Expanded(child: GhostKey(label: 'Not a bill', height: Dim.minTouch, onTap: () => answer(false))),
+              const SizedBox(width: 10),
+              Expanded(child: GhostKey(label: c == null ? 'Yes, it is' : 'Yes, link it', height: Dim.minTouch, onTap: () => answer(true))),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class _ReviewCard extends ConsumerWidget {
   const _ReviewCard(this.item, this.top);

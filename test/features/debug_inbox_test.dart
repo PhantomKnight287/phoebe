@@ -167,6 +167,22 @@ void main() {
       await teardown(tester);
     });
 
+    testWidgets('own UPI ids can be saved', (WidgetTester tester) async {
+      await pumpSettings(tester);
+      await tester.scrollUntilVisible(find.text('Your UPI IDs'), 200);
+      await tester.ensureVisible(find.text('Your UPI IDs'));
+      await tester.pump();
+      await tester.tap(find.text('Your UPI IDs'));
+      await settle(tester);
+      await settle(tester); // the sheet is still sliding up
+      await tester.enterText(find.byType(TextField), 'Me@ybl, nonsense');
+      await tester.tap(find.text('Save'));
+      await settle(tester);
+      await settle(tester);
+      expect(find.text('me@ybl'), findsOneWidget);
+      await teardown(tester);
+    });
+
     testWidgets('an Axio export can be imported from Settings', (WidgetTester tester) async {
       const String csv = '"DATE","TIME","PLACE","AMOUNT","DR/CR","ACCOUNT","EXPENSE","INCOME","CATEGORY","TAGS","NOTE"\r\n'
           '"2026-12-21","08:18 PM","CITY BUS","20","DR","HDFC  1270","Yes","\'-","TRAVEL","",""\r\n';

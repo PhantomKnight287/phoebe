@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/db/database.dart';
 import '../../data/repositories/transactions_repository.dart';
+import '../../data/repositories/transfers_repository.dart';
 import '../../domain/categorize/normalize.dart';
 import '../../domain/enums.dart';
 import '../../domain/money.dart';
@@ -14,6 +15,7 @@ import '../../ui/theme/tokens.dart';
 import '../../ui/theme/typography.dart';
 import '../../ui/widgets/amounts.dart';
 import '../../ui/widgets/keys.dart';
+import '../../ui/widgets/picker.dart';
 import '../../ui/widgets/raised.dart';
 import '../../ui/widgets/rows.dart';
 import '../../ui/widgets/sheet.dart';
@@ -57,6 +59,7 @@ class _TxnDetail extends ConsumerWidget {
     final bool isTransfer = v.txn.kind == TxnKind.transfer;
     final int paise = v.txn.amountPaise;
     final bool credit = v.txn.direction == TxnDirection.credit;
+    final LinkedSide? link = ref.watch(_linkProvider(txnId)).asData?.value;
 
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.92),
@@ -103,7 +106,13 @@ class _TxnDetail extends ConsumerWidget {
                         ),
                       _Kv(label: 'Account', value: accountLabel(v.account)),
                       _Kv(label: 'When', value: whenLabel(v.txn.occurredAt, now)),
-                      _Kv(label: 'Kind', value: kindLabel(v.txn.kind)),
+                      _Kv(
+                        label: 'Kind',
+                        value: kindLabel(v.txn.kind),
+                        // A linked one changes by undoing the link.
+                        onTap: link != null ? null : () => _pickKind(context, ref, v),
+                      ),
+                      if (link != null) ..._linkRows(context, ref, v, link),
                       _Kv(
                         label: 'Note',
                         value: v.txn.note.trim().isEmpty ? 'Add a note' : v.txn.note.trim(),
@@ -153,6 +162,60 @@ class _TxnDetail extends ConsumerWidget {
     );
   }
 
+  List<Widget> _linkRows(BuildContext context, WidgetRef ref, TxnView v, LinkedSide link) {
+    final TxnView? o = link.other;
+    final bool out = v.txn.direction == TxnDirection.debit;
+    final bool refund = link.type == TransferType.refund;
+    final String label = switch (link.type) {
+      TransferType.refund => out ? 'Refunded' : 'Refund of',
+      TransferType.ccBill => out ? 'Card bill for' : 'Paid from',
+      _ => out ? 'Transfer to' : 'Transfer from',
+    };
+    final String value = o == null
+        ? 'Other side not seen yet'
+        : refund
+            ? '${txnTitle(o)}, ${dayMonthLabel(o.txn.occurredAt)}'
+            : accountLabel(o.account);
+    return <Widget>[
+      _Kv(
+        label: label,
+        value: value,
+        muted: o == null,
+        onTap: o == null
+            ? null
+            : () {
+                final NavigatorState nav = Navigator.of(context);
+                nav.pop();
+                showTxnDetail(nav.context, o.txn.id);
+              },
+      ),
+      _Kv(
+        label: refund ? 'Not its refund' : (link.type == TransferType.ccBill ? 'Not a bill payment' : 'Not a transfer'),
+        value: 'Undo',
+        onTap: () async {
+          await ref.read(transfersRepositoryProvider).unlink(v.txn.id);
+          await Haptics.success();
+        },
+      ),
+    ];
+  }
+
+  Future<void> _pickKind(BuildContext context, WidgetRef ref, TxnView v) async {
+    final List<TxnKind> kinds = v.txn.direction == TxnDirection.debit
+        ? const <TxnKind>[TxnKind.expense, TxnKind.fee, TxnKind.transfer]
+        : const <TxnKind>[TxnKind.income, TxnKind.refund, TxnKind.cashback, TxnKind.transfer];
+    final TxnKind? k = await showPicker<TxnKind>(
+      context,
+      title: 'Kind',
+      selected: v.txn.kind,
+      options: <PickerOption<TxnKind>>[
+        for (final TxnKind k in kinds) PickerOption<TxnKind>(value: k, label: kindLabel(k)),
+      ],
+    );
+    if (k == null || k == v.txn.kind) return;
+    await ref.read(transactionsRepositoryProvider).setKind(v.txn.id, k);
+  }
+
   Future<void> _editNote(BuildContext context, WidgetRef ref, TxnView v) async {
     final String? note = await showNoteEditor(context, v.txn.note);
     if (note == null) return;
@@ -189,6 +252,10 @@ class _TxnDetail extends ConsumerWidget {
 
 final _txnProvider = StreamProvider.family<TxnView?, int>(
   (Ref ref, int id) => ref.watch(transactionsRepositoryProvider).watchOne(id),
+);
+
+final _linkProvider = StreamProvider.family<LinkedSide?, int>(
+  (Ref ref, int id) => ref.watch(transfersRepositoryProvider).watchLinked(id),
 );
 
 final _ruleProvider = StreamProvider.family<int?, int>(

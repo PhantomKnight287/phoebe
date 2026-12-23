@@ -3,6 +3,469 @@
 part of 'database.dart';
 
 // ignore_for_file: type=lint
+class $CreditLinesTable extends CreditLines
+    with TableInfo<$CreditLinesTable, CreditLine> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CreditLinesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _institutionMeta = const VerificationMeta(
+    'institution',
+  );
+  @override
+  late final GeneratedColumn<String> institution = GeneratedColumn<String>(
+    'institution',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _limitPaiseMeta = const VerificationMeta(
+    'limitPaise',
+  );
+  @override
+  late final GeneratedColumn<int> limitPaise = GeneratedColumn<int>(
+    'limit_paise',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _statementDayMeta = const VerificationMeta(
+    'statementDay',
+  );
+  @override
+  late final GeneratedColumn<int> statementDay = GeneratedColumn<int>(
+    'statement_day',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _dueDayMeta = const VerificationMeta('dueDay');
+  @override
+  late final GeneratedColumn<int> dueDay = GeneratedColumn<int>(
+    'due_day',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    institution,
+    limitPaise,
+    statementDay,
+    dueDay,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'credit_lines';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CreditLine> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('institution')) {
+      context.handle(
+        _institutionMeta,
+        institution.isAcceptableOrUnknown(
+          data['institution']!,
+          _institutionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('limit_paise')) {
+      context.handle(
+        _limitPaiseMeta,
+        limitPaise.isAcceptableOrUnknown(data['limit_paise']!, _limitPaiseMeta),
+      );
+    }
+    if (data.containsKey('statement_day')) {
+      context.handle(
+        _statementDayMeta,
+        statementDay.isAcceptableOrUnknown(
+          data['statement_day']!,
+          _statementDayMeta,
+        ),
+      );
+    }
+    if (data.containsKey('due_day')) {
+      context.handle(
+        _dueDayMeta,
+        dueDay.isAcceptableOrUnknown(data['due_day']!, _dueDayMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  CreditLine map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CreditLine(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      institution: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}institution'],
+      )!,
+      limitPaise: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}limit_paise'],
+      ),
+      statementDay: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}statement_day'],
+      ),
+      dueDay: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}due_day'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $CreditLinesTable createAlias(String alias) {
+    return $CreditLinesTable(attachedDatabase, alias);
+  }
+}
+
+class CreditLine extends DataClass implements Insertable<CreditLine> {
+  final int id;
+  final String name;
+  final String institution;
+  final int? limitPaise;
+  final int? statementDay;
+  final int? dueDay;
+  final int createdAt;
+  const CreditLine({
+    required this.id,
+    required this.name,
+    required this.institution,
+    this.limitPaise,
+    this.statementDay,
+    this.dueDay,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['name'] = Variable<String>(name);
+    map['institution'] = Variable<String>(institution);
+    if (!nullToAbsent || limitPaise != null) {
+      map['limit_paise'] = Variable<int>(limitPaise);
+    }
+    if (!nullToAbsent || statementDay != null) {
+      map['statement_day'] = Variable<int>(statementDay);
+    }
+    if (!nullToAbsent || dueDay != null) {
+      map['due_day'] = Variable<int>(dueDay);
+    }
+    map['created_at'] = Variable<int>(createdAt);
+    return map;
+  }
+
+  CreditLinesCompanion toCompanion(bool nullToAbsent) {
+    return CreditLinesCompanion(
+      id: Value(id),
+      name: Value(name),
+      institution: Value(institution),
+      limitPaise: limitPaise == null && nullToAbsent
+          ? const Value.absent()
+          : Value(limitPaise),
+      statementDay: statementDay == null && nullToAbsent
+          ? const Value.absent()
+          : Value(statementDay),
+      dueDay: dueDay == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dueDay),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory CreditLine.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CreditLine(
+      id: serializer.fromJson<int>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      institution: serializer.fromJson<String>(json['institution']),
+      limitPaise: serializer.fromJson<int?>(json['limitPaise']),
+      statementDay: serializer.fromJson<int?>(json['statementDay']),
+      dueDay: serializer.fromJson<int?>(json['dueDay']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'name': serializer.toJson<String>(name),
+      'institution': serializer.toJson<String>(institution),
+      'limitPaise': serializer.toJson<int?>(limitPaise),
+      'statementDay': serializer.toJson<int?>(statementDay),
+      'dueDay': serializer.toJson<int?>(dueDay),
+      'createdAt': serializer.toJson<int>(createdAt),
+    };
+  }
+
+  CreditLine copyWith({
+    int? id,
+    String? name,
+    String? institution,
+    Value<int?> limitPaise = const Value.absent(),
+    Value<int?> statementDay = const Value.absent(),
+    Value<int?> dueDay = const Value.absent(),
+    int? createdAt,
+  }) => CreditLine(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    institution: institution ?? this.institution,
+    limitPaise: limitPaise.present ? limitPaise.value : this.limitPaise,
+    statementDay: statementDay.present ? statementDay.value : this.statementDay,
+    dueDay: dueDay.present ? dueDay.value : this.dueDay,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  CreditLine copyWithCompanion(CreditLinesCompanion data) {
+    return CreditLine(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      institution: data.institution.present
+          ? data.institution.value
+          : this.institution,
+      limitPaise: data.limitPaise.present
+          ? data.limitPaise.value
+          : this.limitPaise,
+      statementDay: data.statementDay.present
+          ? data.statementDay.value
+          : this.statementDay,
+      dueDay: data.dueDay.present ? data.dueDay.value : this.dueDay,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CreditLine(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('institution: $institution, ')
+          ..write('limitPaise: $limitPaise, ')
+          ..write('statementDay: $statementDay, ')
+          ..write('dueDay: $dueDay, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    name,
+    institution,
+    limitPaise,
+    statementDay,
+    dueDay,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CreditLine &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.institution == this.institution &&
+          other.limitPaise == this.limitPaise &&
+          other.statementDay == this.statementDay &&
+          other.dueDay == this.dueDay &&
+          other.createdAt == this.createdAt);
+}
+
+class CreditLinesCompanion extends UpdateCompanion<CreditLine> {
+  final Value<int> id;
+  final Value<String> name;
+  final Value<String> institution;
+  final Value<int?> limitPaise;
+  final Value<int?> statementDay;
+  final Value<int?> dueDay;
+  final Value<int> createdAt;
+  const CreditLinesCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.institution = const Value.absent(),
+    this.limitPaise = const Value.absent(),
+    this.statementDay = const Value.absent(),
+    this.dueDay = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  CreditLinesCompanion.insert({
+    this.id = const Value.absent(),
+    required String name,
+    this.institution = const Value.absent(),
+    this.limitPaise = const Value.absent(),
+    this.statementDay = const Value.absent(),
+    this.dueDay = const Value.absent(),
+    required int createdAt,
+  }) : name = Value(name),
+       createdAt = Value(createdAt);
+  static Insertable<CreditLine> custom({
+    Expression<int>? id,
+    Expression<String>? name,
+    Expression<String>? institution,
+    Expression<int>? limitPaise,
+    Expression<int>? statementDay,
+    Expression<int>? dueDay,
+    Expression<int>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (institution != null) 'institution': institution,
+      if (limitPaise != null) 'limit_paise': limitPaise,
+      if (statementDay != null) 'statement_day': statementDay,
+      if (dueDay != null) 'due_day': dueDay,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  CreditLinesCompanion copyWith({
+    Value<int>? id,
+    Value<String>? name,
+    Value<String>? institution,
+    Value<int?>? limitPaise,
+    Value<int?>? statementDay,
+    Value<int?>? dueDay,
+    Value<int>? createdAt,
+  }) {
+    return CreditLinesCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      institution: institution ?? this.institution,
+      limitPaise: limitPaise ?? this.limitPaise,
+      statementDay: statementDay ?? this.statementDay,
+      dueDay: dueDay ?? this.dueDay,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (institution.present) {
+      map['institution'] = Variable<String>(institution.value);
+    }
+    if (limitPaise.present) {
+      map['limit_paise'] = Variable<int>(limitPaise.value);
+    }
+    if (statementDay.present) {
+      map['statement_day'] = Variable<int>(statementDay.value);
+    }
+    if (dueDay.present) {
+      map['due_day'] = Variable<int>(dueDay.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CreditLinesCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('institution: $institution, ')
+          ..write('limitPaise: $limitPaise, ')
+          ..write('statementDay: $statementDay, ')
+          ..write('dueDay: $dueDay, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -102,6 +565,20 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _creditLineIdMeta = const VerificationMeta(
+    'creditLineId',
+  );
+  @override
+  late final GeneratedColumn<int> creditLineId = GeneratedColumn<int>(
+    'credit_line_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES credit_lines (id)',
+    ),
+  );
   static const VerificationMeta _isArchivedMeta = const VerificationMeta(
     'isArchived',
   );
@@ -140,6 +617,7 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
     creditLimitPaise,
     statementDay,
     dueDay,
+    creditLineId,
     isArchived,
     sortOrder,
   ];
@@ -214,6 +692,15 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
         dueDay.isAcceptableOrUnknown(data['due_day']!, _dueDayMeta),
       );
     }
+    if (data.containsKey('credit_line_id')) {
+      context.handle(
+        _creditLineIdMeta,
+        creditLineId.isAcceptableOrUnknown(
+          data['credit_line_id']!,
+          _creditLineIdMeta,
+        ),
+      );
+    }
     if (data.containsKey('is_archived')) {
       context.handle(
         _isArchivedMeta,
@@ -273,6 +760,10 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
         DriftSqlType.int,
         data['${effectivePrefix}due_day'],
       ),
+      creditLineId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}credit_line_id'],
+      ),
       isArchived: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}is_archived'],
@@ -303,6 +794,9 @@ class Account extends DataClass implements Insertable<Account> {
   final int? creditLimitPaise;
   final int? statementDay;
   final int? dueDay;
+
+  /// Cards only (v3).
+  final int? creditLineId;
   final bool isArchived;
   final int sortOrder;
   const Account({
@@ -315,6 +809,7 @@ class Account extends DataClass implements Insertable<Account> {
     this.creditLimitPaise,
     this.statementDay,
     this.dueDay,
+    this.creditLineId,
     required this.isArchived,
     required this.sortOrder,
   });
@@ -340,6 +835,9 @@ class Account extends DataClass implements Insertable<Account> {
     if (!nullToAbsent || dueDay != null) {
       map['due_day'] = Variable<int>(dueDay);
     }
+    if (!nullToAbsent || creditLineId != null) {
+      map['credit_line_id'] = Variable<int>(creditLineId);
+    }
     map['is_archived'] = Variable<bool>(isArchived);
     map['sort_order'] = Variable<int>(sortOrder);
     return map;
@@ -364,6 +862,9 @@ class Account extends DataClass implements Insertable<Account> {
       dueDay: dueDay == null && nullToAbsent
           ? const Value.absent()
           : Value(dueDay),
+      creditLineId: creditLineId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(creditLineId),
       isArchived: Value(isArchived),
       sortOrder: Value(sortOrder),
     );
@@ -388,6 +889,7 @@ class Account extends DataClass implements Insertable<Account> {
       creditLimitPaise: serializer.fromJson<int?>(json['creditLimitPaise']),
       statementDay: serializer.fromJson<int?>(json['statementDay']),
       dueDay: serializer.fromJson<int?>(json['dueDay']),
+      creditLineId: serializer.fromJson<int?>(json['creditLineId']),
       isArchived: serializer.fromJson<bool>(json['isArchived']),
       sortOrder: serializer.fromJson<int>(json['sortOrder']),
     );
@@ -407,6 +909,7 @@ class Account extends DataClass implements Insertable<Account> {
       'creditLimitPaise': serializer.toJson<int?>(creditLimitPaise),
       'statementDay': serializer.toJson<int?>(statementDay),
       'dueDay': serializer.toJson<int?>(dueDay),
+      'creditLineId': serializer.toJson<int?>(creditLineId),
       'isArchived': serializer.toJson<bool>(isArchived),
       'sortOrder': serializer.toJson<int>(sortOrder),
     };
@@ -422,6 +925,7 @@ class Account extends DataClass implements Insertable<Account> {
     Value<int?> creditLimitPaise = const Value.absent(),
     Value<int?> statementDay = const Value.absent(),
     Value<int?> dueDay = const Value.absent(),
+    Value<int?> creditLineId = const Value.absent(),
     bool? isArchived,
     int? sortOrder,
   }) => Account(
@@ -436,6 +940,7 @@ class Account extends DataClass implements Insertable<Account> {
         : this.creditLimitPaise,
     statementDay: statementDay.present ? statementDay.value : this.statementDay,
     dueDay: dueDay.present ? dueDay.value : this.dueDay,
+    creditLineId: creditLineId.present ? creditLineId.value : this.creditLineId,
     isArchived: isArchived ?? this.isArchived,
     sortOrder: sortOrder ?? this.sortOrder,
   );
@@ -458,6 +963,9 @@ class Account extends DataClass implements Insertable<Account> {
           ? data.statementDay.value
           : this.statementDay,
       dueDay: data.dueDay.present ? data.dueDay.value : this.dueDay,
+      creditLineId: data.creditLineId.present
+          ? data.creditLineId.value
+          : this.creditLineId,
       isArchived: data.isArchived.present
           ? data.isArchived.value
           : this.isArchived,
@@ -477,6 +985,7 @@ class Account extends DataClass implements Insertable<Account> {
           ..write('creditLimitPaise: $creditLimitPaise, ')
           ..write('statementDay: $statementDay, ')
           ..write('dueDay: $dueDay, ')
+          ..write('creditLineId: $creditLineId, ')
           ..write('isArchived: $isArchived, ')
           ..write('sortOrder: $sortOrder')
           ..write(')'))
@@ -494,6 +1003,7 @@ class Account extends DataClass implements Insertable<Account> {
     creditLimitPaise,
     statementDay,
     dueDay,
+    creditLineId,
     isArchived,
     sortOrder,
   );
@@ -510,6 +1020,7 @@ class Account extends DataClass implements Insertable<Account> {
           other.creditLimitPaise == this.creditLimitPaise &&
           other.statementDay == this.statementDay &&
           other.dueDay == this.dueDay &&
+          other.creditLineId == this.creditLineId &&
           other.isArchived == this.isArchived &&
           other.sortOrder == this.sortOrder);
 }
@@ -524,6 +1035,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
   final Value<int?> creditLimitPaise;
   final Value<int?> statementDay;
   final Value<int?> dueDay;
+  final Value<int?> creditLineId;
   final Value<bool> isArchived;
   final Value<int> sortOrder;
   const AccountsCompanion({
@@ -536,6 +1048,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     this.creditLimitPaise = const Value.absent(),
     this.statementDay = const Value.absent(),
     this.dueDay = const Value.absent(),
+    this.creditLineId = const Value.absent(),
     this.isArchived = const Value.absent(),
     this.sortOrder = const Value.absent(),
   });
@@ -549,6 +1062,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     this.creditLimitPaise = const Value.absent(),
     this.statementDay = const Value.absent(),
     this.dueDay = const Value.absent(),
+    this.creditLineId = const Value.absent(),
     this.isArchived = const Value.absent(),
     this.sortOrder = const Value.absent(),
   }) : name = Value(name),
@@ -563,6 +1077,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     Expression<int>? creditLimitPaise,
     Expression<int>? statementDay,
     Expression<int>? dueDay,
+    Expression<int>? creditLineId,
     Expression<bool>? isArchived,
     Expression<int>? sortOrder,
   }) {
@@ -577,6 +1092,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
       if (creditLimitPaise != null) 'credit_limit_paise': creditLimitPaise,
       if (statementDay != null) 'statement_day': statementDay,
       if (dueDay != null) 'due_day': dueDay,
+      if (creditLineId != null) 'credit_line_id': creditLineId,
       if (isArchived != null) 'is_archived': isArchived,
       if (sortOrder != null) 'sort_order': sortOrder,
     });
@@ -592,6 +1108,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     Value<int?>? creditLimitPaise,
     Value<int?>? statementDay,
     Value<int?>? dueDay,
+    Value<int?>? creditLineId,
     Value<bool>? isArchived,
     Value<int>? sortOrder,
   }) {
@@ -605,6 +1122,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
       creditLimitPaise: creditLimitPaise ?? this.creditLimitPaise,
       statementDay: statementDay ?? this.statementDay,
       dueDay: dueDay ?? this.dueDay,
+      creditLineId: creditLineId ?? this.creditLineId,
       isArchived: isArchived ?? this.isArchived,
       sortOrder: sortOrder ?? this.sortOrder,
     );
@@ -642,6 +1160,9 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     if (dueDay.present) {
       map['due_day'] = Variable<int>(dueDay.value);
     }
+    if (creditLineId.present) {
+      map['credit_line_id'] = Variable<int>(creditLineId.value);
+    }
     if (isArchived.present) {
       map['is_archived'] = Variable<bool>(isArchived.value);
     }
@@ -663,6 +1184,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
           ..write('creditLimitPaise: $creditLimitPaise, ')
           ..write('statementDay: $statementDay, ')
           ..write('dueDay: $dueDay, ')
+          ..write('creditLineId: $creditLineId, ')
           ..write('isArchived: $isArchived, ')
           ..write('sortOrder: $sortOrder')
           ..write(')'))
@@ -1624,6 +2146,17 @@ class $CategoriesTable extends Categories
     ),
     defaultValue: const Constant(true),
   );
+  static const VerificationMeta _seedKeyMeta = const VerificationMeta(
+    'seedKey',
+  );
+  @override
+  late final GeneratedColumn<String> seedKey = GeneratedColumn<String>(
+    'seed_key',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _sortOrderMeta = const VerificationMeta(
     'sortOrder',
   );
@@ -1644,6 +2177,7 @@ class $CategoriesTable extends Categories
     colorToken,
     parentId,
     countsAsSpend,
+    seedKey,
     sortOrder,
   ];
   @override
@@ -1700,6 +2234,12 @@ class $CategoriesTable extends Categories
         ),
       );
     }
+    if (data.containsKey('seed_key')) {
+      context.handle(
+        _seedKeyMeta,
+        seedKey.isAcceptableOrUnknown(data['seed_key']!, _seedKeyMeta),
+      );
+    }
     if (data.containsKey('sort_order')) {
       context.handle(
         _sortOrderMeta,
@@ -1739,6 +2279,10 @@ class $CategoriesTable extends Categories
         DriftSqlType.bool,
         data['${effectivePrefix}counts_as_spend'],
       )!,
+      seedKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}seed_key'],
+      ),
       sortOrder: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}sort_order'],
@@ -1759,6 +2303,10 @@ class Category extends DataClass implements Insertable<Category> {
   final String colorToken;
   final int? parentId;
   final bool countsAsSpend;
+
+  /// The built-in category this started as (its seed name), so merchant
+  /// rules still find it after a rename. Null for the user's own (v3).
+  final String? seedKey;
   final int sortOrder;
   const Category({
     required this.id,
@@ -1767,6 +2315,7 @@ class Category extends DataClass implements Insertable<Category> {
     required this.colorToken,
     this.parentId,
     required this.countsAsSpend,
+    this.seedKey,
     required this.sortOrder,
   });
   @override
@@ -1780,6 +2329,9 @@ class Category extends DataClass implements Insertable<Category> {
       map['parent_id'] = Variable<int>(parentId);
     }
     map['counts_as_spend'] = Variable<bool>(countsAsSpend);
+    if (!nullToAbsent || seedKey != null) {
+      map['seed_key'] = Variable<String>(seedKey);
+    }
     map['sort_order'] = Variable<int>(sortOrder);
     return map;
   }
@@ -1794,6 +2346,9 @@ class Category extends DataClass implements Insertable<Category> {
           ? const Value.absent()
           : Value(parentId),
       countsAsSpend: Value(countsAsSpend),
+      seedKey: seedKey == null && nullToAbsent
+          ? const Value.absent()
+          : Value(seedKey),
       sortOrder: Value(sortOrder),
     );
   }
@@ -1810,6 +2365,7 @@ class Category extends DataClass implements Insertable<Category> {
       colorToken: serializer.fromJson<String>(json['colorToken']),
       parentId: serializer.fromJson<int?>(json['parentId']),
       countsAsSpend: serializer.fromJson<bool>(json['countsAsSpend']),
+      seedKey: serializer.fromJson<String?>(json['seedKey']),
       sortOrder: serializer.fromJson<int>(json['sortOrder']),
     );
   }
@@ -1823,6 +2379,7 @@ class Category extends DataClass implements Insertable<Category> {
       'colorToken': serializer.toJson<String>(colorToken),
       'parentId': serializer.toJson<int?>(parentId),
       'countsAsSpend': serializer.toJson<bool>(countsAsSpend),
+      'seedKey': serializer.toJson<String?>(seedKey),
       'sortOrder': serializer.toJson<int>(sortOrder),
     };
   }
@@ -1834,6 +2391,7 @@ class Category extends DataClass implements Insertable<Category> {
     String? colorToken,
     Value<int?> parentId = const Value.absent(),
     bool? countsAsSpend,
+    Value<String?> seedKey = const Value.absent(),
     int? sortOrder,
   }) => Category(
     id: id ?? this.id,
@@ -1842,6 +2400,7 @@ class Category extends DataClass implements Insertable<Category> {
     colorToken: colorToken ?? this.colorToken,
     parentId: parentId.present ? parentId.value : this.parentId,
     countsAsSpend: countsAsSpend ?? this.countsAsSpend,
+    seedKey: seedKey.present ? seedKey.value : this.seedKey,
     sortOrder: sortOrder ?? this.sortOrder,
   );
   Category copyWithCompanion(CategoriesCompanion data) {
@@ -1856,6 +2415,7 @@ class Category extends DataClass implements Insertable<Category> {
       countsAsSpend: data.countsAsSpend.present
           ? data.countsAsSpend.value
           : this.countsAsSpend,
+      seedKey: data.seedKey.present ? data.seedKey.value : this.seedKey,
       sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
     );
   }
@@ -1869,6 +2429,7 @@ class Category extends DataClass implements Insertable<Category> {
           ..write('colorToken: $colorToken, ')
           ..write('parentId: $parentId, ')
           ..write('countsAsSpend: $countsAsSpend, ')
+          ..write('seedKey: $seedKey, ')
           ..write('sortOrder: $sortOrder')
           ..write(')'))
         .toString();
@@ -1882,6 +2443,7 @@ class Category extends DataClass implements Insertable<Category> {
     colorToken,
     parentId,
     countsAsSpend,
+    seedKey,
     sortOrder,
   );
   @override
@@ -1894,6 +2456,7 @@ class Category extends DataClass implements Insertable<Category> {
           other.colorToken == this.colorToken &&
           other.parentId == this.parentId &&
           other.countsAsSpend == this.countsAsSpend &&
+          other.seedKey == this.seedKey &&
           other.sortOrder == this.sortOrder);
 }
 
@@ -1904,6 +2467,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
   final Value<String> colorToken;
   final Value<int?> parentId;
   final Value<bool> countsAsSpend;
+  final Value<String?> seedKey;
   final Value<int> sortOrder;
   const CategoriesCompanion({
     this.id = const Value.absent(),
@@ -1912,6 +2476,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
     this.colorToken = const Value.absent(),
     this.parentId = const Value.absent(),
     this.countsAsSpend = const Value.absent(),
+    this.seedKey = const Value.absent(),
     this.sortOrder = const Value.absent(),
   });
   CategoriesCompanion.insert({
@@ -1921,6 +2486,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
     required String colorToken,
     this.parentId = const Value.absent(),
     this.countsAsSpend = const Value.absent(),
+    this.seedKey = const Value.absent(),
     this.sortOrder = const Value.absent(),
   }) : name = Value(name),
        icon = Value(icon),
@@ -1932,6 +2498,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
     Expression<String>? colorToken,
     Expression<int>? parentId,
     Expression<bool>? countsAsSpend,
+    Expression<String>? seedKey,
     Expression<int>? sortOrder,
   }) {
     return RawValuesInsertable({
@@ -1941,6 +2508,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
       if (colorToken != null) 'color_token': colorToken,
       if (parentId != null) 'parent_id': parentId,
       if (countsAsSpend != null) 'counts_as_spend': countsAsSpend,
+      if (seedKey != null) 'seed_key': seedKey,
       if (sortOrder != null) 'sort_order': sortOrder,
     });
   }
@@ -1952,6 +2520,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
     Value<String>? colorToken,
     Value<int?>? parentId,
     Value<bool>? countsAsSpend,
+    Value<String?>? seedKey,
     Value<int>? sortOrder,
   }) {
     return CategoriesCompanion(
@@ -1961,6 +2530,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
       colorToken: colorToken ?? this.colorToken,
       parentId: parentId ?? this.parentId,
       countsAsSpend: countsAsSpend ?? this.countsAsSpend,
+      seedKey: seedKey ?? this.seedKey,
       sortOrder: sortOrder ?? this.sortOrder,
     );
   }
@@ -1986,6 +2556,9 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
     if (countsAsSpend.present) {
       map['counts_as_spend'] = Variable<bool>(countsAsSpend.value);
     }
+    if (seedKey.present) {
+      map['seed_key'] = Variable<String>(seedKey.value);
+    }
     if (sortOrder.present) {
       map['sort_order'] = Variable<int>(sortOrder.value);
     }
@@ -2001,6 +2574,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
           ..write('colorToken: $colorToken, ')
           ..write('parentId: $parentId, ')
           ..write('countsAsSpend: $countsAsSpend, ')
+          ..write('seedKey: $seedKey, ')
           ..write('sortOrder: $sortOrder')
           ..write(')'))
         .toString();
@@ -3017,6 +3591,16 @@ class $TransactionsTable extends Transactions
     requiredDuringInsert: false,
     defaultValue: const Constant(100),
   );
+  static const VerificationMeta _availableLimitPaiseMeta =
+      const VerificationMeta('availableLimitPaise');
+  @override
+  late final GeneratedColumn<int> availableLimitPaise = GeneratedColumn<int>(
+    'available_limit_paise',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _userEditedMeta = const VerificationMeta(
     'userEdited',
   );
@@ -3084,6 +3668,7 @@ class $TransactionsTable extends Transactions
     counterpartyVpa,
     note,
     confidence,
+    availableLimitPaise,
     userEdited,
     isHidden,
     createdAt,
@@ -3179,6 +3764,15 @@ class $TransactionsTable extends Transactions
         confidence.isAcceptableOrUnknown(data['confidence']!, _confidenceMeta),
       );
     }
+    if (data.containsKey('available_limit_paise')) {
+      context.handle(
+        _availableLimitPaiseMeta,
+        availableLimitPaise.isAcceptableOrUnknown(
+          data['available_limit_paise']!,
+          _availableLimitPaiseMeta,
+        ),
+      );
+    }
     if (data.containsKey('user_edited')) {
       context.handle(
         _userEditedMeta,
@@ -3272,6 +3866,10 @@ class $TransactionsTable extends Transactions
         DriftSqlType.int,
         data['${effectivePrefix}confidence'],
       )!,
+      availableLimitPaise: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}available_limit_paise'],
+      ),
       userEdited: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}user_edited'],
@@ -3316,6 +3914,9 @@ class Txn extends DataClass implements Insertable<Txn> {
   final String? counterpartyVpa;
   final String note;
   final int confidence;
+
+  /// The card's available limit right after this, when the message said (v3).
+  final int? availableLimitPaise;
   final bool userEdited;
   final bool isHidden;
   final int createdAt;
@@ -3334,6 +3935,7 @@ class Txn extends DataClass implements Insertable<Txn> {
     this.counterpartyVpa,
     required this.note,
     required this.confidence,
+    this.availableLimitPaise,
     required this.userEdited,
     required this.isHidden,
     required this.createdAt,
@@ -3371,6 +3973,9 @@ class Txn extends DataClass implements Insertable<Txn> {
     }
     map['note'] = Variable<String>(note);
     map['confidence'] = Variable<int>(confidence);
+    if (!nullToAbsent || availableLimitPaise != null) {
+      map['available_limit_paise'] = Variable<int>(availableLimitPaise);
+    }
     map['user_edited'] = Variable<bool>(userEdited);
     map['is_hidden'] = Variable<bool>(isHidden);
     map['created_at'] = Variable<int>(createdAt);
@@ -3401,6 +4006,9 @@ class Txn extends DataClass implements Insertable<Txn> {
           : Value(counterpartyVpa),
       note: Value(note),
       confidence: Value(confidence),
+      availableLimitPaise: availableLimitPaise == null && nullToAbsent
+          ? const Value.absent()
+          : Value(availableLimitPaise),
       userEdited: Value(userEdited),
       isHidden: Value(isHidden),
       createdAt: Value(createdAt),
@@ -3431,6 +4039,9 @@ class Txn extends DataClass implements Insertable<Txn> {
       counterpartyVpa: serializer.fromJson<String?>(json['counterpartyVpa']),
       note: serializer.fromJson<String>(json['note']),
       confidence: serializer.fromJson<int>(json['confidence']),
+      availableLimitPaise: serializer.fromJson<int?>(
+        json['availableLimitPaise'],
+      ),
       userEdited: serializer.fromJson<bool>(json['userEdited']),
       isHidden: serializer.fromJson<bool>(json['isHidden']),
       createdAt: serializer.fromJson<int>(json['createdAt']),
@@ -3458,6 +4069,7 @@ class Txn extends DataClass implements Insertable<Txn> {
       'counterpartyVpa': serializer.toJson<String?>(counterpartyVpa),
       'note': serializer.toJson<String>(note),
       'confidence': serializer.toJson<int>(confidence),
+      'availableLimitPaise': serializer.toJson<int?>(availableLimitPaise),
       'userEdited': serializer.toJson<bool>(userEdited),
       'isHidden': serializer.toJson<bool>(isHidden),
       'createdAt': serializer.toJson<int>(createdAt),
@@ -3479,6 +4091,7 @@ class Txn extends DataClass implements Insertable<Txn> {
     Value<String?> counterpartyVpa = const Value.absent(),
     String? note,
     int? confidence,
+    Value<int?> availableLimitPaise = const Value.absent(),
     bool? userEdited,
     bool? isHidden,
     int? createdAt,
@@ -3499,6 +4112,9 @@ class Txn extends DataClass implements Insertable<Txn> {
         : this.counterpartyVpa,
     note: note ?? this.note,
     confidence: confidence ?? this.confidence,
+    availableLimitPaise: availableLimitPaise.present
+        ? availableLimitPaise.value
+        : this.availableLimitPaise,
     userEdited: userEdited ?? this.userEdited,
     isHidden: isHidden ?? this.isHidden,
     createdAt: createdAt ?? this.createdAt,
@@ -3533,6 +4149,9 @@ class Txn extends DataClass implements Insertable<Txn> {
       confidence: data.confidence.present
           ? data.confidence.value
           : this.confidence,
+      availableLimitPaise: data.availableLimitPaise.present
+          ? data.availableLimitPaise.value
+          : this.availableLimitPaise,
       userEdited: data.userEdited.present
           ? data.userEdited.value
           : this.userEdited,
@@ -3558,6 +4177,7 @@ class Txn extends DataClass implements Insertable<Txn> {
           ..write('counterpartyVpa: $counterpartyVpa, ')
           ..write('note: $note, ')
           ..write('confidence: $confidence, ')
+          ..write('availableLimitPaise: $availableLimitPaise, ')
           ..write('userEdited: $userEdited, ')
           ..write('isHidden: $isHidden, ')
           ..write('createdAt: $createdAt, ')
@@ -3581,6 +4201,7 @@ class Txn extends DataClass implements Insertable<Txn> {
     counterpartyVpa,
     note,
     confidence,
+    availableLimitPaise,
     userEdited,
     isHidden,
     createdAt,
@@ -3603,6 +4224,7 @@ class Txn extends DataClass implements Insertable<Txn> {
           other.counterpartyVpa == this.counterpartyVpa &&
           other.note == this.note &&
           other.confidence == this.confidence &&
+          other.availableLimitPaise == this.availableLimitPaise &&
           other.userEdited == this.userEdited &&
           other.isHidden == this.isHidden &&
           other.createdAt == this.createdAt &&
@@ -3623,6 +4245,7 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
   final Value<String?> counterpartyVpa;
   final Value<String> note;
   final Value<int> confidence;
+  final Value<int?> availableLimitPaise;
   final Value<bool> userEdited;
   final Value<bool> isHidden;
   final Value<int> createdAt;
@@ -3641,6 +4264,7 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
     this.counterpartyVpa = const Value.absent(),
     this.note = const Value.absent(),
     this.confidence = const Value.absent(),
+    this.availableLimitPaise = const Value.absent(),
     this.userEdited = const Value.absent(),
     this.isHidden = const Value.absent(),
     this.createdAt = const Value.absent(),
@@ -3660,6 +4284,7 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
     this.counterpartyVpa = const Value.absent(),
     this.note = const Value.absent(),
     this.confidence = const Value.absent(),
+    this.availableLimitPaise = const Value.absent(),
     this.userEdited = const Value.absent(),
     this.isHidden = const Value.absent(),
     required int createdAt,
@@ -3685,6 +4310,7 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
     Expression<String>? counterpartyVpa,
     Expression<String>? note,
     Expression<int>? confidence,
+    Expression<int>? availableLimitPaise,
     Expression<bool>? userEdited,
     Expression<bool>? isHidden,
     Expression<int>? createdAt,
@@ -3704,6 +4330,8 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
       if (counterpartyVpa != null) 'counterparty_vpa': counterpartyVpa,
       if (note != null) 'note': note,
       if (confidence != null) 'confidence': confidence,
+      if (availableLimitPaise != null)
+        'available_limit_paise': availableLimitPaise,
       if (userEdited != null) 'user_edited': userEdited,
       if (isHidden != null) 'is_hidden': isHidden,
       if (createdAt != null) 'created_at': createdAt,
@@ -3725,6 +4353,7 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
     Value<String?>? counterpartyVpa,
     Value<String>? note,
     Value<int>? confidence,
+    Value<int?>? availableLimitPaise,
     Value<bool>? userEdited,
     Value<bool>? isHidden,
     Value<int>? createdAt,
@@ -3744,6 +4373,7 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
       counterpartyVpa: counterpartyVpa ?? this.counterpartyVpa,
       note: note ?? this.note,
       confidence: confidence ?? this.confidence,
+      availableLimitPaise: availableLimitPaise ?? this.availableLimitPaise,
       userEdited: userEdited ?? this.userEdited,
       isHidden: isHidden ?? this.isHidden,
       createdAt: createdAt ?? this.createdAt,
@@ -3797,6 +4427,9 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
     if (confidence.present) {
       map['confidence'] = Variable<int>(confidence.value);
     }
+    if (availableLimitPaise.present) {
+      map['available_limit_paise'] = Variable<int>(availableLimitPaise.value);
+    }
     if (userEdited.present) {
       map['user_edited'] = Variable<bool>(userEdited.value);
     }
@@ -3828,6 +4461,7 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
           ..write('counterpartyVpa: $counterpartyVpa, ')
           ..write('note: $note, ')
           ..write('confidence: $confidence, ')
+          ..write('availableLimitPaise: $availableLimitPaise, ')
           ..write('userEdited: $userEdited, ')
           ..write('isHidden: $isHidden, ')
           ..write('createdAt: $createdAt, ')
@@ -7383,6 +8017,7 @@ class SyncStateCompanion extends UpdateCompanion<SyncStateData> {
 abstract class _$PhoebeDatabase extends GeneratedDatabase {
   _$PhoebeDatabase(QueryExecutor e) : super(e);
   $PhoebeDatabaseManager get managers => $PhoebeDatabaseManager(this);
+  late final $CreditLinesTable creditLines = $CreditLinesTable(this);
   late final $AccountsTable accounts = $AccountsTable(this);
   late final $AccountCardsTable accountCards = $AccountCardsTable(this);
   late final $RawEventsTable rawEvents = $RawEventsTable(this);
@@ -7407,6 +8042,7 @@ abstract class _$PhoebeDatabase extends GeneratedDatabase {
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
   List<DatabaseSchemaEntity> get allSchemaEntities => [
+    creditLines,
     accounts,
     accountCards,
     rawEvents,
@@ -7426,6 +8062,347 @@ abstract class _$PhoebeDatabase extends GeneratedDatabase {
   ];
 }
 
+typedef $$CreditLinesTableCreateCompanionBuilder =
+    CreditLinesCompanion Function({
+      Value<int> id,
+      required String name,
+      Value<String> institution,
+      Value<int?> limitPaise,
+      Value<int?> statementDay,
+      Value<int?> dueDay,
+      required int createdAt,
+    });
+typedef $$CreditLinesTableUpdateCompanionBuilder =
+    CreditLinesCompanion Function({
+      Value<int> id,
+      Value<String> name,
+      Value<String> institution,
+      Value<int?> limitPaise,
+      Value<int?> statementDay,
+      Value<int?> dueDay,
+      Value<int> createdAt,
+    });
+
+final class $$CreditLinesTableReferences
+    extends BaseReferences<_$PhoebeDatabase, $CreditLinesTable, CreditLine> {
+  $$CreditLinesTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static MultiTypedResultKey<$AccountsTable, List<Account>> _accountsRefsTable(
+    _$PhoebeDatabase db,
+  ) => MultiTypedResultKey.fromTable(
+    db.accounts,
+    aliasName: 'credit_lines__id__accounts__credit_line_id',
+  );
+
+  $$AccountsTableProcessedTableManager get accountsRefs {
+    final manager = $$AccountsTableTableManager(
+      $_db,
+      $_db.accounts,
+    ).filter((f) => f.creditLineId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_accountsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$CreditLinesTableFilterComposer
+    extends Composer<_$PhoebeDatabase, $CreditLinesTable> {
+  $$CreditLinesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get institution => $composableBuilder(
+    column: $table.institution,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get limitPaise => $composableBuilder(
+    column: $table.limitPaise,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get statementDay => $composableBuilder(
+    column: $table.statementDay,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get dueDay => $composableBuilder(
+    column: $table.dueDay,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  Expression<bool> accountsRefs(
+    Expression<bool> Function($$AccountsTableFilterComposer f) f,
+  ) {
+    final $$AccountsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.accounts,
+      getReferencedColumn: (t) => t.creditLineId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountsTableFilterComposer(
+            $db: $db,
+            $table: $db.accounts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$CreditLinesTableOrderingComposer
+    extends Composer<_$PhoebeDatabase, $CreditLinesTable> {
+  $$CreditLinesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get institution => $composableBuilder(
+    column: $table.institution,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get limitPaise => $composableBuilder(
+    column: $table.limitPaise,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get statementDay => $composableBuilder(
+    column: $table.statementDay,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get dueDay => $composableBuilder(
+    column: $table.dueDay,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$CreditLinesTableAnnotationComposer
+    extends Composer<_$PhoebeDatabase, $CreditLinesTable> {
+  $$CreditLinesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get institution => $composableBuilder(
+    column: $table.institution,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get limitPaise => $composableBuilder(
+    column: $table.limitPaise,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get statementDay => $composableBuilder(
+    column: $table.statementDay,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get dueDay =>
+      $composableBuilder(column: $table.dueDay, builder: (column) => column);
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  Expression<T> accountsRefs<T extends Object>(
+    Expression<T> Function($$AccountsTableAnnotationComposer a) f,
+  ) {
+    final $$AccountsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.accounts,
+      getReferencedColumn: (t) => t.creditLineId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.accounts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$CreditLinesTableTableManager
+    extends
+        RootTableManager<
+          _$PhoebeDatabase,
+          $CreditLinesTable,
+          CreditLine,
+          $$CreditLinesTableFilterComposer,
+          $$CreditLinesTableOrderingComposer,
+          $$CreditLinesTableAnnotationComposer,
+          $$CreditLinesTableCreateCompanionBuilder,
+          $$CreditLinesTableUpdateCompanionBuilder,
+          (CreditLine, $$CreditLinesTableReferences),
+          CreditLine,
+          PrefetchHooks Function({bool accountsRefs})
+        > {
+  $$CreditLinesTableTableManager(_$PhoebeDatabase db, $CreditLinesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CreditLinesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CreditLinesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CreditLinesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> institution = const Value.absent(),
+                Value<int?> limitPaise = const Value.absent(),
+                Value<int?> statementDay = const Value.absent(),
+                Value<int?> dueDay = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+              }) => CreditLinesCompanion(
+                id: id,
+                name: name,
+                institution: institution,
+                limitPaise: limitPaise,
+                statementDay: statementDay,
+                dueDay: dueDay,
+                createdAt: createdAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String name,
+                Value<String> institution = const Value.absent(),
+                Value<int?> limitPaise = const Value.absent(),
+                Value<int?> statementDay = const Value.absent(),
+                Value<int?> dueDay = const Value.absent(),
+                required int createdAt,
+              }) => CreditLinesCompanion.insert(
+                id: id,
+                name: name,
+                institution: institution,
+                limitPaise: limitPaise,
+                statementDay: statementDay,
+                dueDay: dueDay,
+                createdAt: createdAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$CreditLinesTable, CreditLine>(table),
+                  $$CreditLinesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({accountsRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [if (accountsRefs) db.accounts],
+              addJoins: null,
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (accountsRefs)
+                    await $_getPrefetchedDataByColumns<
+                      CreditLine,
+                      $CreditLinesTable,
+                      Account,
+                      $AccountsTable
+                    >(
+                      currentTable: table,
+                      referencedTable: $$CreditLinesTableReferences
+                          ._accountsRefsTable(db),
+                      managerFromTypedResult: (p0) =>
+                          $$CreditLinesTableReferences(
+                            db,
+                            table,
+                            p0,
+                          ).accountsRefs,
+                      currentColumn: 'id',
+                      referencedColumn: 'credit_line_id',
+                      typedResults: items,
+                    ),
+                ];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$CreditLinesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$PhoebeDatabase,
+      $CreditLinesTable,
+      CreditLine,
+      $$CreditLinesTableFilterComposer,
+      $$CreditLinesTableOrderingComposer,
+      $$CreditLinesTableAnnotationComposer,
+      $$CreditLinesTableCreateCompanionBuilder,
+      $$CreditLinesTableUpdateCompanionBuilder,
+      (CreditLine, $$CreditLinesTableReferences),
+      CreditLine,
+      PrefetchHooks Function({bool accountsRefs})
+    >;
 typedef $$AccountsTableCreateCompanionBuilder = AccountsCompanion Function({
   Value<int> id,
   required String name,
@@ -7436,6 +8413,7 @@ typedef $$AccountsTableCreateCompanionBuilder = AccountsCompanion Function({
   Value<int?> creditLimitPaise,
   Value<int?> statementDay,
   Value<int?> dueDay,
+  Value<int?> creditLineId,
   Value<bool> isArchived,
   Value<int> sortOrder,
 });
@@ -7449,6 +8427,7 @@ typedef $$AccountsTableUpdateCompanionBuilder = AccountsCompanion Function({
   Value<int?> creditLimitPaise,
   Value<int?> statementDay,
   Value<int?> dueDay,
+  Value<int?> creditLineId,
   Value<bool> isArchived,
   Value<int> sortOrder,
 });
@@ -7456,6 +8435,23 @@ typedef $$AccountsTableUpdateCompanionBuilder = AccountsCompanion Function({
 final class $$AccountsTableReferences
     extends BaseReferences<_$PhoebeDatabase, $AccountsTable, Account> {
   $$AccountsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $CreditLinesTable _creditLineIdTable(_$PhoebeDatabase db) =>
+      db.creditLines.createAlias('accounts__credit_line_id__credit_lines__id');
+
+  $$CreditLinesTableProcessedTableManager? get creditLineId {
+    final $_column = $_itemColumn<int>('credit_line_id');
+    if ($_column == null) return null;
+    final manager = $$CreditLinesTableTableManager(
+      $_db,
+      $_db.creditLines,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_creditLineIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
 
   static MultiTypedResultKey<$AccountCardsTable, List<LinkedCard>>
   _accountCardsRefsTable(_$PhoebeDatabase db) => MultiTypedResultKey.fromTable(
@@ -7558,6 +8554,29 @@ class $$AccountsTableFilterComposer
     column: $table.sortOrder,
     builder: (column) => ColumnFilters(column),
   );
+
+  $$CreditLinesTableFilterComposer get creditLineId {
+    final $$CreditLinesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.creditLineId,
+      referencedTable: $db.creditLines,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CreditLinesTableFilterComposer(
+            $db: $db,
+            $table: $db.creditLines,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 
   Expression<bool> accountCardsRefs(
     Expression<bool> Function($$AccountCardsTableFilterComposer f) f,
@@ -7673,6 +8692,29 @@ class $$AccountsTableOrderingComposer
     column: $table.sortOrder,
     builder: (column) => ColumnOrderings(column),
   );
+
+  $$CreditLinesTableOrderingComposer get creditLineId {
+    final $$CreditLinesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.creditLineId,
+      referencedTable: $db.creditLines,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CreditLinesTableOrderingComposer(
+            $db: $db,
+            $table: $db.creditLines,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 }
 
 class $$AccountsTableAnnotationComposer
@@ -7726,6 +8768,29 @@ class $$AccountsTableAnnotationComposer
 
   GeneratedColumn<int> get sortOrder =>
       $composableBuilder(column: $table.sortOrder, builder: (column) => column);
+
+  $$CreditLinesTableAnnotationComposer get creditLineId {
+    final $$CreditLinesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.creditLineId,
+      referencedTable: $db.creditLines,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CreditLinesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.creditLines,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 
   Expression<T> accountCardsRefs<T extends Object>(
     Expression<T> Function($$AccountCardsTableAnnotationComposer a) f,
@@ -7791,7 +8856,11 @@ class $$AccountsTableTableManager
           $$AccountsTableUpdateCompanionBuilder,
           (Account, $$AccountsTableReferences),
           Account,
-          PrefetchHooks Function({bool accountCardsRefs, bool transactionsRefs})
+          PrefetchHooks Function({
+            bool creditLineId,
+            bool accountCardsRefs,
+            bool transactionsRefs,
+          })
         > {
   $$AccountsTableTableManager(_$PhoebeDatabase db, $AccountsTable table)
     : super(
@@ -7815,6 +8884,7 @@ class $$AccountsTableTableManager
                 Value<int?> creditLimitPaise = const Value.absent(),
                 Value<int?> statementDay = const Value.absent(),
                 Value<int?> dueDay = const Value.absent(),
+                Value<int?> creditLineId = const Value.absent(),
                 Value<bool> isArchived = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
               }) => AccountsCompanion(
@@ -7827,6 +8897,7 @@ class $$AccountsTableTableManager
                 creditLimitPaise: creditLimitPaise,
                 statementDay: statementDay,
                 dueDay: dueDay,
+                creditLineId: creditLineId,
                 isArchived: isArchived,
                 sortOrder: sortOrder,
               ),
@@ -7841,6 +8912,7 @@ class $$AccountsTableTableManager
                 Value<int?> creditLimitPaise = const Value.absent(),
                 Value<int?> statementDay = const Value.absent(),
                 Value<int?> dueDay = const Value.absent(),
+                Value<int?> creditLineId = const Value.absent(),
                 Value<bool> isArchived = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
               }) => AccountsCompanion.insert(
@@ -7853,6 +8925,7 @@ class $$AccountsTableTableManager
                 creditLimitPaise: creditLimitPaise,
                 statementDay: statementDay,
                 dueDay: dueDay,
+                creditLineId: creditLineId,
                 isArchived: isArchived,
                 sortOrder: sortOrder,
               ),
@@ -7865,14 +8938,47 @@ class $$AccountsTableTableManager
               )
               .toList(),
           prefetchHooksCallback:
-              ({accountCardsRefs = false, transactionsRefs = false}) {
+              ({
+                creditLineId = false,
+                accountCardsRefs = false,
+                transactionsRefs = false,
+              }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
                     if (accountCardsRefs) db.accountCards,
                     if (transactionsRefs) db.transactions,
                   ],
-                  addJoins: null,
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (creditLineId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.creditLineId,
+                            referencedTable: $$AccountsTableReferences
+                                ._creditLineIdTable(db),
+                            referencedColumn: $$AccountsTableReferences
+                                ._creditLineIdTable(db)
+                                .id,
+                          ) as T;
+                        }
+
+                        return state;
+                      },
                   getPrefetchedDataCallback: (items) async {
                     return [
                       if (accountCardsRefs)
@@ -7935,7 +9041,11 @@ typedef $$AccountsTableProcessedTableManager =
       $$AccountsTableUpdateCompanionBuilder,
       (Account, $$AccountsTableReferences),
       Account,
-      PrefetchHooks Function({bool accountCardsRefs, bool transactionsRefs})
+      PrefetchHooks Function({
+        bool creditLineId,
+        bool accountCardsRefs,
+        bool transactionsRefs,
+      })
     >;
 typedef $$AccountCardsTableCreateCompanionBuilder =
     AccountCardsCompanion Function({
@@ -8624,6 +9734,7 @@ typedef $$CategoriesTableCreateCompanionBuilder = CategoriesCompanion Function({
   required String colorToken,
   Value<int?> parentId,
   Value<bool> countsAsSpend,
+  Value<String?> seedKey,
   Value<int> sortOrder,
 });
 typedef $$CategoriesTableUpdateCompanionBuilder = CategoriesCompanion Function({
@@ -8633,6 +9744,7 @@ typedef $$CategoriesTableUpdateCompanionBuilder = CategoriesCompanion Function({
   Value<String> colorToken,
   Value<int?> parentId,
   Value<bool> countsAsSpend,
+  Value<String?> seedKey,
   Value<int> sortOrder,
 });
 
@@ -8764,6 +9876,11 @@ class $$CategoriesTableFilterComposer
 
   ColumnFilters<bool> get countsAsSpend => $composableBuilder(
     column: $table.countsAsSpend,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get seedKey => $composableBuilder(
+    column: $table.seedKey,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -8930,6 +10047,11 @@ class $$CategoriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get seedKey => $composableBuilder(
+    column: $table.seedKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get sortOrder => $composableBuilder(
     column: $table.sortOrder,
     builder: (column) => ColumnOrderings(column),
@@ -8986,6 +10108,9 @@ class $$CategoriesTableAnnotationComposer
     column: $table.countsAsSpend,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get seedKey =>
+      $composableBuilder(column: $table.seedKey, builder: (column) => column);
 
   GeneratedColumn<int> get sortOrder =>
       $composableBuilder(column: $table.sortOrder, builder: (column) => column);
@@ -9154,6 +10279,7 @@ class $$CategoriesTableTableManager
                 Value<String> colorToken = const Value.absent(),
                 Value<int?> parentId = const Value.absent(),
                 Value<bool> countsAsSpend = const Value.absent(),
+                Value<String?> seedKey = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
               }) => CategoriesCompanion(
                 id: id,
@@ -9162,6 +10288,7 @@ class $$CategoriesTableTableManager
                 colorToken: colorToken,
                 parentId: parentId,
                 countsAsSpend: countsAsSpend,
+                seedKey: seedKey,
                 sortOrder: sortOrder,
               ),
           createCompanionCallback:
@@ -9172,6 +10299,7 @@ class $$CategoriesTableTableManager
                 required String colorToken,
                 Value<int?> parentId = const Value.absent(),
                 Value<bool> countsAsSpend = const Value.absent(),
+                Value<String?> seedKey = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
               }) => CategoriesCompanion.insert(
                 id: id,
@@ -9180,6 +10308,7 @@ class $$CategoriesTableTableManager
                 colorToken: colorToken,
                 parentId: parentId,
                 countsAsSpend: countsAsSpend,
+                seedKey: seedKey,
                 sortOrder: sortOrder,
               ),
           withReferenceMapper: (p0) => p0
@@ -10126,6 +11255,7 @@ typedef $$TransactionsTableCreateCompanionBuilder =
       Value<String?> counterpartyVpa,
       Value<String> note,
       Value<int> confidence,
+      Value<int?> availableLimitPaise,
       Value<bool> userEdited,
       Value<bool> isHidden,
       required int createdAt,
@@ -10146,6 +11276,7 @@ typedef $$TransactionsTableUpdateCompanionBuilder =
       Value<String?> counterpartyVpa,
       Value<String> note,
       Value<int> confidence,
+      Value<int?> availableLimitPaise,
       Value<bool> userEdited,
       Value<bool> isHidden,
       Value<int> createdAt,
@@ -10324,6 +11455,11 @@ class $$TransactionsTableFilterComposer
 
   ColumnFilters<int> get confidence => $composableBuilder(
     column: $table.confidence,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get availableLimitPaise => $composableBuilder(
+    column: $table.availableLimitPaise,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -10551,6 +11687,11 @@ class $$TransactionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get availableLimitPaise => $composableBuilder(
+    column: $table.availableLimitPaise,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get userEdited => $composableBuilder(
     column: $table.userEdited,
     builder: (column) => ColumnOrderings(column),
@@ -10687,6 +11828,11 @@ class $$TransactionsTableAnnotationComposer
 
   GeneratedColumn<int> get confidence => $composableBuilder(
     column: $table.confidence,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get availableLimitPaise => $composableBuilder(
+    column: $table.availableLimitPaise,
     builder: (column) => column,
   );
 
@@ -10898,6 +12044,7 @@ class $$TransactionsTableTableManager
                 Value<String?> counterpartyVpa = const Value.absent(),
                 Value<String> note = const Value.absent(),
                 Value<int> confidence = const Value.absent(),
+                Value<int?> availableLimitPaise = const Value.absent(),
                 Value<bool> userEdited = const Value.absent(),
                 Value<bool> isHidden = const Value.absent(),
                 Value<int> createdAt = const Value.absent(),
@@ -10916,6 +12063,7 @@ class $$TransactionsTableTableManager
                 counterpartyVpa: counterpartyVpa,
                 note: note,
                 confidence: confidence,
+                availableLimitPaise: availableLimitPaise,
                 userEdited: userEdited,
                 isHidden: isHidden,
                 createdAt: createdAt,
@@ -10936,6 +12084,7 @@ class $$TransactionsTableTableManager
                 Value<String?> counterpartyVpa = const Value.absent(),
                 Value<String> note = const Value.absent(),
                 Value<int> confidence = const Value.absent(),
+                Value<int?> availableLimitPaise = const Value.absent(),
                 Value<bool> userEdited = const Value.absent(),
                 Value<bool> isHidden = const Value.absent(),
                 required int createdAt,
@@ -10954,6 +12103,7 @@ class $$TransactionsTableTableManager
                 counterpartyVpa: counterpartyVpa,
                 note: note,
                 confidence: confidence,
+                availableLimitPaise: availableLimitPaise,
                 userEdited: userEdited,
                 isHidden: isHidden,
                 createdAt: createdAt,
@@ -14542,6 +15692,8 @@ typedef $$SyncStateTableProcessedTableManager =
 class $PhoebeDatabaseManager {
   final _$PhoebeDatabase _db;
   $PhoebeDatabaseManager(this._db);
+  $$CreditLinesTableTableManager get creditLines =>
+      $$CreditLinesTableTableManager(_db, _db.creditLines);
   $$AccountsTableTableManager get accounts =>
       $$AccountsTableTableManager(_db, _db.accounts);
   $$AccountCardsTableTableManager get accountCards =>

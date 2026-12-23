@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import '../../domain/enums.dart';
 import '../db/database.dart';
 import '../db/tables.dart';
+import 'transactions_repository.dart';
 
 /// An account with its derived money figures (all integer paise).
 class AccountSummary {
@@ -136,14 +137,10 @@ class AccountsRepository {
 SELECT a.id AS id,
   COALESCE(SUM(CASE WHEN t.direction = 'credit' THEN t.amount_paise END), 0) AS credits,
   COALESCE(SUM(CASE WHEN t.direction = 'debit' THEN t.amount_paise END), 0) AS debits,
-  COALESCE(SUM(CASE WHEN t.direction = 'debit'
-        AND t.kind IN ('expense', 'fee')
-        AND t.occurred_at >= ?1 AND t.occurred_at < ?2
-        AND COALESCE(c.counts_as_spend, 1) = 1
-      THEN t.amount_paise END), 0) AS spent
+  COALESCE((SELECT SUM(s.paise) FROM ($spendRowsSql) s
+    WHERE s.account_id = a.id AND s.at >= ?1 AND s.at < ?2), 0) AS spent
 FROM accounts a
 LEFT JOIN transactions t ON t.account_id = a.id AND t.is_hidden = 0
-LEFT JOIN categories c ON c.id = t.category_id
 WHERE a.is_archived = 0
 GROUP BY a.id
 ''',
@@ -155,6 +152,7 @@ GROUP BY a.id
             _db.accounts,
             _db.transactions,
             _db.categories,
+            _db.transferLinks,
           },
         )
         .watch()

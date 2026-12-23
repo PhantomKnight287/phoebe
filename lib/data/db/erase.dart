@@ -25,6 +25,7 @@ Future<void> eraseAllData(PhoebeDatabase db, RawInboxSource inbox) async {
       db.rawEvents,
       db.accountCards,
       db.accounts,
+      db.creditLines,
       db.categories,
       db.syncState,
     ]) {
