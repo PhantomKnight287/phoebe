@@ -36,7 +36,7 @@ void main() {
     });
     test('six days apart or a different amount does not pair', () {
       expect(run(<MatchTxn>[debit(bank, 100, 0, 'CRED'), credit(card, 100, 6 * day, '', kind: TxnKind.transfer)]).links, isEmpty);
-      expect(run(<MatchTxn>[debit(bank, 100, 0, 'CRED'), credit(card, 101, 0, '', kind: TxnKind.transfer)]).links, isEmpty);
+      expect(run(<MatchTxn>[debit(bank, 100, 0, 'CRED'), credit(card, 99, 0, '', kind: TxnKind.transfer)]).links, isEmpty);
     });
     test('the nearest in time wins, and each side is used once', () {
       final MatchTxn d1 = debit(bank, 100, 0, 'CRED'), d2 = debit(bank, 100, 3 * day, 'CRED');
@@ -89,7 +89,22 @@ void main() {
     }
   });
 
+  test('CRED may pay a little less than the bill (its discount), at the same minute', () {
+    final MatchTxn d = debit(bank, 343871, 0, 'CRED Club'), c = credit(card, 348871, minute, '', kind: TxnKind.transfer);
+    expect(run(<MatchTxn>[d, c]).links, <MatchLink>[MatchLink(d.id, c.id, TransferType.ccBill)]);
+    expect(run(<MatchTxn>[debit(bank, 300000, 0, 'CRED'), credit(card, 348871, minute, '', kind: TxnKind.transfer)]).links, isEmpty, reason: 'too far apart');
+    expect(run(<MatchTxn>[debit(bank, 343871, 0, 'CRED'), credit(card, 348871, day, '', kind: TxnKind.transfer)]).links, isEmpty, reason: 'too late');
+    expect(run(<MatchTxn>[debit(bank, 343871, 0, 'SOMEONE'), credit(card, 348871, minute, '', kind: TxnKind.transfer)]).links, isEmpty);
+  });
+
   group('self transfer', () {
+    test('marking one side as a transfer wins over an earlier undo of the other', () {
+      final MatchTxn d = debit(bank, 500, 0, 'AXIS BANK LTD', kind: TxnKind.transfer, edited: true), c = credit(bank2, 500, 2 * day, 'X', edited: true);
+      expect(run(<MatchTxn>[d, c]).links, <MatchLink>[MatchLink(d.id, c.id, TransferType.selfTransfer)]);
+      final MatchTxn d2 = debit(bank, 500, 0, 'X', edited: true), c2 = credit(bank2, 500, 2 * day, 'X', kind: TxnKind.transfer, edited: true);
+      expect(run(<MatchTxn>[d2, c2]).links, <MatchLink>[MatchLink(d2.id, c2.id, TransferType.selfTransfer)]);
+      expect(run(<MatchTxn>[debit(bank, 500, 0, 'AXIS BANK LTD', edited: true), credit(bank2, 500, 0, 'X', edited: true)]).links, isEmpty, reason: 'both undone');
+    });
     test('a payment to the bank of my other account may take days to arrive', () {
       final MatchTxn d = debit(bank, 500, 0, 'AXIS BANK LTD'), c = credit(bank2, 500, 2 * day, 'Initial Funding');
       expect(run(<MatchTxn>[d, c]).links, <MatchLink>[MatchLink(d.id, c.id, TransferType.selfTransfer)]);

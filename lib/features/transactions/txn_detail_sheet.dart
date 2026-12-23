@@ -29,14 +29,16 @@ import 'note_sheet.dart';
 /// Transaction detail bottom sheet (plan §9.4, mock detail.html).
 /// M1 scope: category, edit, delete, provenance. Groups, funds, rules and
 /// real sources arrive with their milestones.
-Future<void> showTxnDetail(BuildContext context, int txnId) {
-  return showModalBottomSheet<void>(
+Future<void> showTxnDetail(BuildContext context, int txnId) async {
+  final ProviderContainer container = ProviderScope.containerOf(context, listen: false);
+  await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
     builder: (BuildContext ctx) => _TxnDetail(txnId: txnId),
   );
+  refreshTransactions(container);
 }
 
 class _TxnDetail extends ConsumerWidget {

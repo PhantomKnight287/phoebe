@@ -119,6 +119,8 @@ void main() {
     await transfers.unlink(o);
     await transfers.apply();
     expect(await links(), isEmpty, reason: 'undo still wins');
+    await transfers.setKind(o, TxnKind.transfer);
+    expect((await get(i)).kind, TxnKind.transfer, reason: 'changed their mind');
   });
 
   group('delete', () {

@@ -258,4 +258,55 @@ void main() {
     expect(inList(find.text('+₹90,000')), findsOneWidget);
     await teardown(tester);
   });
+
+  group('Activity follows edits at once', () {
+    Future<void> openShop(WidgetTester tester) async {
+      await tester.runAsync(() async {
+        final int a = await db.into(db.accounts).insert(AccountsCompanion.insert(name: 'One', type: AccountType.bank));
+        await TransactionsRepository(db).add(NewTransaction(
+            accountId: a, direction: TxnDirection.debit, amountPaise: 700000,
+            occurredAt: DateTime.now().millisecondsSinceEpoch, kind: TxnKind.expense, merchant: 'SHOP'));
+      });
+      await pumpApp(tester);
+      await settle(tester);
+      await tester.tap(find.text('See all').first);
+      await settle(tester);
+      await tester.tap(find.descendant(of: find.byType(ActivityScreen), matching: find.text('SHOP')));
+      for (int i = 0; i < 5; i++) {
+        await settle(tester);
+      }
+    }
+
+    Future<void> close(WidgetTester tester) async {
+      for (int i = 0; i < 8; i++) {
+        await settle(tester);
+      }
+    }
+
+    Finder inActivity(String t) => find.descendant(of: find.byType(ActivityScreen), matching: find.textContaining(t));
+
+    testWidgets('a change made in the sheet', (WidgetTester tester) async {
+      await openShop(tester);
+      await tester.tap(find.text('Expense'));
+      await close(tester);
+      await tester.tap(find.text('Transfer'));
+      await close(tester);
+      await tester.binding.handlePopRoute();
+      await close(tester);
+      expect(inActivity('Transfer ·'), findsOneWidget);
+      await teardown(tester);
+    });
+
+    testWidgets('an amount changed on the edit screen', (WidgetTester tester) async {
+      await openShop(tester);
+      await tester.tap(find.text('Edit'));
+      await close(tester);
+      await tester.tap(find.bySemanticsLabel('5').last);
+      await close(tester);
+      await tester.tap(find.textContaining('Save').last);
+      await close(tester);
+      expect(inActivity('₹70,005'), findsWidgets);
+      await teardown(tester);
+    });
+  });
 }

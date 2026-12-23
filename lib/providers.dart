@@ -183,6 +183,19 @@ final StreamProvider<int> monthIncomeProvider = StreamProvider<int>((Ref ref) {
       .watchIncome(from: m.start, to: m.end);
 });
 
+/// Reloads every list and total built from transactions. They follow the
+/// database by themselves; screens call this after an edit as well, so a
+/// missed signal can never leave old figures on screen.
+void refreshTransactions(ProviderContainer c) {
+  c
+    ..invalidate(monthTransactionsProvider)
+    ..invalidate(recentTransactionsProvider)
+    ..invalidate(spendByCategoryProvider)
+    ..invalidate(monthIncomeProvider)
+    ..invalidate(last30DaysProvider)
+    ..invalidate(accountSummariesProvider);
+}
+
 /// Last 30 days ending today (IST), oldest first, for the Home bars.
 final StreamProvider<List<int>> last30DaysProvider =
     StreamProvider<List<int>>((Ref ref) {

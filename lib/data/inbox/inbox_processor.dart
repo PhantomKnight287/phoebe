@@ -96,7 +96,7 @@ class InboxProcessor {
   static const String limitsReadKey = 'limits_read';
 
   /// Bump when account resolution changes, so failed events are retried.
-  static const int resolverVersion = 4;
+  static const int resolverVersion = 5;
 
   /// A run refreshes its lock as it goes; a lock not refreshed for this long
   /// belongs to a run that was killed (force-stop, app update) and is taken
@@ -446,6 +446,10 @@ class InboxProcessor {
           .where((Account a) => nameMatchesCardProduct(a.name, product))
           .toList();
       if (named.length == 1) return (named.single, null);
+      if (named.isEmpty) {
+        final Account? known = await _cardKnownAs(product);
+        if (known != null) return (known, null);
+      }
       return (
         null,
         named.isEmpty
@@ -482,6 +486,27 @@ class InboxProcessor {
     if (found.length > 1) return (null, 'more than one account ends $last4');
     if (found.length == 1) return (found.single, null);
     return (await _createAccount(t, last4, parserId), null);
+  }
+
+  /// The card whose own messages (which do give a number) call it [product].
+  /// One product can come as two numbers, a card and its RuPay twin on the
+  /// same bill, so the one used most stands for both.
+  Future<Account?> _cardKnownAs(String product) async {
+    final List<QueryRow> rows = await _db.customSelect(
+      '''
+SELECT t.account_id AS id, COUNT(*) AS named,
+  (SELECT COUNT(*) FROM transactions x WHERE x.account_id = t.account_id) AS uses
+FROM raw_events r
+JOIN transaction_sources s ON s.raw_event_id = r.id
+JOIN transactions t ON t.id = s.transaction_id
+JOIN accounts a ON a.id = t.account_id
+WHERE r.source = 'sms' AND r.body LIKE ?1 AND a.type = 'creditCard' AND a.is_archived = 0
+GROUP BY t.account_id ORDER BY uses DESC LIMIT 1
+''',
+      variables: <Variable<Object>>[Variable<String>('%HDFC Bank $product %card%')],
+    ).get();
+    if (rows.isEmpty) return null;
+    return (_db.select(_db.accounts)..where((Accounts a) => a.id.equals(rows.single.read<int>('id')))).getSingle();
   }
 
   Future<Account> _createAccount(ParsedTxn t, String last4, String parserId) async {

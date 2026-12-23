@@ -146,7 +146,18 @@ MatchResult matchTransfers({
   }
 
   bool free(MatchTxn t) => !t.settled && !used.contains(t.id) && !refunded.containsKey(t.id);
+  bool unused(MatchTxn t) => !used.contains(t.id) || open.contains(t.id);
   bool freeOut(MatchTxn t) => !t.settled && (free(t) || open.contains(t.id));
+
+  /// Both sides free, or one marked as a transfer by the user just now,
+  /// which outweighs whatever was said about the other before.
+  bool bothFree(MatchTxn d, MatchTxn c) =>
+      (freeOut(d) && free(c)) ||
+      (d.markedTransfer != c.markedTransfer &&
+          unused(d) &&
+          unused(c) &&
+          !refunded.containsKey(d.id) &&
+          (d.markedTransfer ? c.kind == TxnKind.income : d.kind == TxnKind.expense));
 
   final List<MatchTxn> credits = <MatchTxn>[
     for (final MatchTxn t in txns)
@@ -169,12 +180,12 @@ MatchResult matchTransfers({
   void pair(TransferType type, bool Function(MatchTxn d) outOk, bool Function(MatchTxn d, MatchTxn c) fits) {
     final List<(int, MatchTxn, MatchTxn)> pairs = <(int, MatchTxn, MatchTxn)>[
       for (final MatchTxn d in outs)
-        if (freeOut(d) && outOk(d))
+        if (outOk(d))
           for (final MatchTxn c in creditsByAmount[d.amountPaise] ?? const <MatchTxn>[])
-            if (c.accountId != d.accountId && free(c) && fits(d, c)) ((c.occurredAt - d.occurredAt).abs(), d, c),
+            if (c.accountId != d.accountId && bothFree(d, c) && fits(d, c)) ((c.occurredAt - d.occurredAt).abs(), d, c),
     ]..sort(((int, MatchTxn, MatchTxn) a, (int, MatchTxn, MatchTxn) b) => a.$1.compareTo(b.$1));
     for (final (_, MatchTxn d, MatchTxn c) in pairs) {
-      if (freeOut(d) && free(c)) add(MatchLink(d.id, c.id, type));
+      if (bothFree(d, c)) add(MatchLink(d.id, c.id, type));
     }
   }
 
@@ -209,6 +220,23 @@ MatchResult matchTransfers({
   pair(TransferType.ccBill, (_) => true,
       (MatchTxn d, MatchTxn c) => billCredit(d, c) && (c.occurredAt - d.occurredAt).abs() <= selfWindowMs);
   pair(TransferType.ccBill, (MatchTxn d) => saysBill(d) || maybeBill(d) || d.kind == TxnKind.transfer, billCredit);
+
+  // CRED takes its discount off what it charges, so it pays a bill slightly
+  // larger than the bank debit, in the same few minutes.
+  for (final MatchTxn d in outs) {
+    if (!freeOut(d) || !maybeBill(d)) continue;
+    for (final MatchTxn c in credits) {
+      final int extra = c.amountPaise - d.amountPaise;
+      if (extra > 0 &&
+          extra * 20 <= c.amountPaise &&
+          free(c) &&
+          billCredit(d, c) &&
+          (c.occurredAt - d.occurredAt).abs() <= 10 * 60 * 1000) {
+        add(MatchLink(d.id, c.id, TransferType.ccBill));
+        break;
+      }
+    }
+  }
 
   // Between the user's own accounts.
   pair(

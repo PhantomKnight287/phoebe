@@ -10,6 +10,7 @@ import 'package:phoebe/data/inbox/raw_inbox_source.dart';
 import 'package:phoebe/data/repositories/raw_events_repository.dart';
 import 'package:phoebe/domain/enums.dart';
 import 'package:phoebe/domain/import/axio.dart';
+import 'package:phoebe/domain/parsing/parsers/all.dart';
 import 'package:phoebe/domain/parsing/parsers/axio_csv/csv_row.dart';
 import 'package:phoebe/domain/parsing/parsers/payzapp/card_payment_received.dart';
 import 'package:phoebe/domain/time.dart';
@@ -169,6 +170,22 @@ void main() {
       final RawEvent e = (await events()).single;
       expect(e.status, RawStatus.failed);
       expect(e.error, 'No parser matched');
+    });
+
+    test('a card named only by product is found through its other messages', () async {
+      final InboxProcessor p = InboxProcessor(db, ParserRegistry(allParsers), now: () => fromIst(2026, 12, 1));
+      final int at = fromIst(2026, 11, 19, 16, 12);
+      const String bill = 'Dear Customer,\nPayment of Rs 3488.71 received towards HDFC Bank Pixel Play Credit Card on 19/11/26 16:12.\nClick https://x.y/z to view limit.';
+      inbox.add(bill, origin: 'AX-PAYZAP-S', at: at);
+      await p.run(inbox);
+      expect((await events()).single.status, RawStatus.failed, reason: 'no card is known by that name yet');
+      inbox.add('Refund Successful!Rs 473.10 from  is credited to HDFC Bank Pixel Play credit card xx2809 on 16/11/26 18:58. Click https://x.y/z to view limit.',
+          origin: 'AX-PAYZAP-S', at: at - 1000);
+      await p.run(inbox);
+      await p.reprocess(from: 0);
+      final Account card = (await db.select(db.accounts).get()).single;
+      expect(card.last4, '2809');
+      expect((await txns()).map((Txn t) => (t.accountId, t.amountPaise)).toSet(), <(int, int)>{(card.id, 47310), (card.id, 348871)});
     });
 
     test('a throwing parser fails the event, not the run', () async {

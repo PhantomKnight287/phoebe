@@ -129,6 +129,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
           note: _note.trim(),
         ));
       }
+      if (mounted) refreshTransactions(ProviderScope.containerOf(context, listen: false));
       await Haptics.success();
       if (mounted) Navigator.of(context).pop();
     } catch (_) {
