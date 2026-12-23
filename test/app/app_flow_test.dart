@@ -110,7 +110,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await settle(tester);
     expect(find.text('Expense'), findsWidgets);
-    expect(find.text('Today'), findsWidgets);
+    expect(find.text(dayMonthLabel(DateTime.now().millisecondsSinceEpoch)), findsWidgets);
     await teardown(tester);
   });
 
@@ -273,7 +273,7 @@ void main() {
       await settle(tester);
       await tester.tap(find.text('See all').first);
       await settle(tester);
-      await tester.tap(find.descendant(of: find.byType(ActivityScreen), matching: find.text('SHOP')));
+      await tester.tap(find.descendant(of: find.byType(ActivityScreen), matching: find.text('Shop')));
       for (int i = 0; i < 5; i++) {
         await settle(tester);
       }
@@ -301,11 +301,16 @@ void main() {
 
     testWidgets('an amount changed on the edit screen', (WidgetTester tester) async {
       await openShop(tester);
+      await tester.tap(find.bySemanticsLabel('More'));
+      await close(tester);
       await tester.tap(find.text('Edit'));
       await close(tester);
       await tester.tap(find.bySemanticsLabel('5').last);
       await close(tester);
       await tester.tap(find.textContaining('Save').last);
+      await close(tester);
+      expect(find.text('₹70,005'), findsOneWidget, reason: 'the page itself');
+      await tester.binding.handlePopRoute();
       await close(tester);
       expect(inActivity('₹70,005'), findsWidgets);
       await teardown(tester);
@@ -333,9 +338,9 @@ void main() {
     }
     final Finder screen = find.byType(IncomeScreen);
     Finder on(Finder f) => find.descendant(of: screen, matching: f);
-    expect(on(find.text('SALARY')), findsOneWidget);
-    expect(on(find.text('FRIEND')), findsOneWidget);
-    for (final String no in <String>['SHOP', 'SHOPBACK', 'LONG AGO']) {
+    expect(on(find.text('Salary')), findsOneWidget);
+    expect(on(find.text('Friend')), findsOneWidget);
+    for (final String no in <String>['Shop', 'Shopback', 'Long Ago']) {
       expect(on(find.text(no)), findsNothing, reason: no);
     }
     expect(on(find.textContaining('90,000')), findsNothing);

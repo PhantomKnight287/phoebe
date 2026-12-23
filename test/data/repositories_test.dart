@@ -7,6 +7,7 @@ import 'package:phoebe/data/repositories/accounts_repository.dart';
 import 'package:phoebe/data/repositories/categories_repository.dart';
 import 'package:phoebe/data/repositories/transactions_repository.dart';
 import 'package:phoebe/domain/enums.dart';
+import 'package:phoebe/domain/time.dart';
 
 const int day = 86400000;
 // 2026-12-01 00:00 UTC, a fixed "month start" for the tests.
@@ -342,5 +343,17 @@ void categoryAndNoteTests() {
       expect(t.userEdited, isFalse);
       expect(t.updatedAt, 5);
     });
+  });
+
+  test('monthly spend is one net figure per month, in the order asked', () async {
+    final PhoebeDatabase d = PhoebeDatabase(NativeDatabase.memory());
+    addTearDown(d.close);
+    final int a = await d.into(d.accounts).insert(AccountsCompanion.insert(name: 'A', type: AccountType.bank));
+    final TransactionsRepository r = TransactionsRepository(d);
+    const MonthRange nov = MonthRange(2026, 11), dec = MonthRange(2026, 12);
+    for (final (int p, int at) in <(int, int)>[(100, nov.start), (50, nov.end - 1), (7, dec.start)]) {
+      await r.add(NewTransaction(accountId: a, direction: TxnDirection.debit, amountPaise: p, occurredAt: at, kind: TxnKind.expense));
+    }
+    expect(await r.watchMonthlySpend(const <MonthRange>[MonthRange(2026, 10), nov, dec]).first, <int>[0, 150, 7]);
   });
 }

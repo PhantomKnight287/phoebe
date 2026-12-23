@@ -4,6 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/db/database.dart';
 import '../../data/repositories/transactions_repository.dart';
 import '../../domain/enums.dart';
+import '../../ui/widgets/charts.dart';
+import '../../domain/time.dart';
+import '../../domain/money.dart';
 import '../../providers.dart';
 import '../../ui/theme/tokens.dart';
 import '../../ui/widgets/fields.dart';
@@ -15,7 +18,7 @@ import '../../ui/widgets/rows.dart';
 import '../common/month_pill.dart';
 import '../privacy/reveal.dart';
 import '../common/txn_format.dart';
-import 'txn_detail_sheet.dart';
+import 'txn_detail_screen.dart';
 
 /// Tab 2: the month's transactions by day, with search and filters.
 class ActivityScreen extends ConsumerStatefulWidget {
@@ -51,9 +54,10 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
   @override
   Widget build(BuildContext context) {
     final AsyncValue<List<TxnView>> txns = ref.watch(monthTransactionsProvider);
+    final MonthRange month = ref.watch(selectedMonthProvider);
+    final List<(MonthRange, int)> months = ref.watch(monthlySpendProvider).asData?.value ?? const <(MonthRange, int)>[];
     final List<Account> accounts = ref.watch(activeAccountsProvider).asData?.value ?? const <Account>[];
     final List<Category> cats = ref.watch(categoriesProvider).asData?.value ?? const <Category>[];
-    final int now = ref.watch(clockProvider)();
     final String q = _search.text.trim().toLowerCase();
 
     final Account? acc = accounts.where((Account a) => a.id == _accountId).firstOrNull;
@@ -61,7 +65,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
 
     return SafeArea(
       bottom: false,
-      child: Column(
+      child: ListView(
         children: <Widget>[
           ScreenHeader(
             title: 'Activity',
@@ -70,6 +74,15 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
               const MonthPill(),
             ],
           ),
+          if (months.isNotEmpty)
+            MonthBars(
+              bars: <MonthBar>[
+                for (final (MonthRange m, int paise) in months)
+                  MonthBar(label: m.label.substring(0, 3), value: paise, valueLabel: compactRupees(paise)),
+              ],
+              selected: months.indexWhere(((MonthRange, int) m) => m.$1 == month),
+              onSelected: (int i) => ref.read(selectedMonthProvider.notifier).select(months[i].$1),
+            ),
           Padding(
             padding: const EdgeInsets.fromLTRB(Dim.screenPad, 8, Dim.screenPad, 0),
             child: PhoebeTextField(
@@ -138,35 +151,32 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
               ],
             ),
           ),
-          Expanded(
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Dim.screenPad, 12, Dim.screenPad, 24),
             child: txns.when(
               loading: () => const SizedBox.shrink(),
-              error: (Object e, StackTrace s) =>
-                  const Center(child: EmptyState(message: 'Could not load transactions.')),
+              error: (Object e, StackTrace s) => const EmptyState(message: 'Could not load transactions.'),
               data: (List<TxnView> all) {
-                final List<DayGroup> days =
-                    groupDays(all.where((TxnView v) => _matches(v, q)).toList(), now);
-                if (days.isEmpty) {
-                  return Center(
-                    child: EmptyState(
-                      message: all.isEmpty
-                          ? 'Nothing recorded this month yet. Tap + to add a transaction.'
-                          : 'No transactions match.',
-                    ),
+                final List<TxnView> rows = all.where((TxnView v) => _matches(v, q)).toList();
+                if (rows.isEmpty) {
+                  return EmptyState(
+                    message: all.isEmpty
+                        ? 'Nothing recorded this month yet. Tap + to add a transaction.'
+                        : 'No transactions match.',
                   );
                 }
-                return ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(Dim.screenPad, 8, Dim.screenPad, 24),
-                  itemCount: days.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 12),
-                  itemBuilder: (BuildContext c, int i) => RaisedCard(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: dayGroupWidgets(
-                        days[i],
-                        (TxnView v) => showTxnDetail(context, v.txn.id),
-                      ),
-                    ),
+                return RaisedCard(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      for (int i = 0; i < rows.length; i++) ...<Widget>[
+                        if (i > 0) const HairlineDivider(),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: TxnRowFor(rows[i], dated: true, onTap: () => showTxnDetail(context, rows[i].txn.id)),
+                        ),
+                      ],
+                    ],
                   ),
                 );
               },

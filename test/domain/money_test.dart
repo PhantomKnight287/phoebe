@@ -36,4 +36,11 @@ void parseTests() {
       }
     });
   });
+
+  test('compactRupees', () {
+    const Map<int, String> cases = <int, String>{
+      0: '₹0', 95000: '₹950', 100000: '₹1K', 7920000: '₹79.2K', 9999900: '₹1L', 43200000: '₹4.3L', 1200000000: '₹1.2Cr', -50000: '-₹500',
+    };
+    cases.forEach((int p, String want) => expect(compactRupees(p), want, reason: '$p'));
+  });
 }

@@ -338,6 +338,22 @@ class TransactionsRepository {
         return out;
       });
 
+  /// Net spend for each of [months], which must be in order, oldest first.
+  Stream<List<int>> watchMonthlySpend(List<MonthRange> months) => _db
+          .customSelect(
+        'SELECT at, paise FROM ($spendRowsSql) WHERE at >= ?1 AND at < ?2',
+        variables: <Variable<Object>>[Variable<int>(months.first.start), Variable<int>(months.last.end)],
+        readsFrom: _spendTables,
+      )
+          .watch()
+          .map((List<QueryRow> rows) {
+        final Map<MonthRange, int> totals = <MonthRange, int>{for (final MonthRange m in months) m: 0};
+        for (final QueryRow r in rows) {
+          totals.update(MonthRange.containing(r.read<int>('at')), (int v) => v + r.read<int>('paise'), ifAbsent: () => 0);
+        }
+        return <int>[for (final MonthRange m in months) totals[m]!];
+      });
+
   Future<List<int>> dailySpend({required int from, required int days}) =>
       watchDailySpend(from: from, days: days).first;
 

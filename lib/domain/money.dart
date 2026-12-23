@@ -20,6 +20,22 @@ String formatRupees(int paise, {bool forcePaise = false}) {
   return f.format(paise / 100);
 }
 
+/// Short form for chart labels: ₹950, ₹79.2K, ₹4.3L, ₹1.2Cr.
+String compactRupees(int paise) {
+  final String sign = paise < 0 ? '-' : '';
+  final int r = paise.abs() ~/ 100;
+  String short(int unit, String suffix) {
+    final int tenths = (r * 10 + unit ~/ 2) ~/ unit;
+    return '$sign₹${tenths ~/ 10}${tenths % 10 == 0 ? '' : '.${tenths % 10}'}$suffix';
+  }
+
+  // Thresholds sit where rounding would reach the next unit.
+  if (r < 1000) return '$sign₹$r';
+  if (r < 99950) return short(1000, 'K');
+  if (r < 9995000) return short(100000, 'L');
+  return short(10000000, 'Cr');
+}
+
 /// Text shown in place of a masked amount (see plan §8.11).
 const String maskedAmount = '₹•••••';
 

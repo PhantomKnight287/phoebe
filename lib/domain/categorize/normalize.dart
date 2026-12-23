@@ -48,7 +48,33 @@ String? vpaHandle(String? vpa) {
 /// Text a bank prints when it names the channel, not who was paid. A rule
 /// learned from one of these would sweep up unrelated payments.
 final RegExp _notAMerchant = RegExp(
-    r'^(?:imps|neft|rtgs|upi|rev upi|payzapp|atm|setu|payment received|money transfer via|neft cr|initial funding|cash withdrawal|atm withdrawal)\b');
+    r'^(?:na$|imps|neft|rtgs|upi|rev upi|payzapp|atm|setu|payment received|money transfer via|neft cr|initial funding|cash withdrawal|atm withdrawal)\b');
+
+/// The name as people would write it: "PYU*MYNTRA" -> "Myntra". Mixed case is
+/// left alone, since someone chose it; UPI ids only lose the bank's mask star.
+/// Empty when the bank gave no name ("NA").
+String displayMerchant(String raw) {
+  String s = raw.trim().replaceAll(RegExp(r'\s+'), ' ');
+  if (s.toUpperCase() == 'NA') return '';
+  if (s.contains('@')) return s.replaceFirst(RegExp(r'^\*'), '');
+  s = s.replaceFirst(_aggregator, '');
+  // "PROTON AG* PROTON AG" repeats itself; "ANTHROPIC* CLAUDE SUB" does not.
+  final int star = s.indexOf('*');
+  if (star > 0) {
+    final String before = s.substring(0, star).trim(), after = s.substring(star + 1).trim();
+    s = after.isEmpty || after == before ? before : '$before $after';
+  }
+  if (s != s.toUpperCase()) return s;
+  return s.splitMapJoin(
+    RegExp(r'[A-Z]+'),
+    onMatch: (Match m) {
+      final String w = m[0]!;
+      const Set<String> words = <String>{'LTD', 'PVT', 'MR', 'MRS', 'DR', 'ST'};
+      final bool initials = w.length <= 3 && !words.contains(w) && (!w.contains(RegExp('[AEIOU]')) || const <String>{'ATM', 'AG', 'UPI'}.contains(w));
+      return initials ? w : w[0] + w.substring(1).toLowerCase();
+    },
+  );
+}
 
 /// What identifies "the same merchant" for rules: the normalised name, or
 /// the whole VPA when that is all we have (its digits are the identity, so

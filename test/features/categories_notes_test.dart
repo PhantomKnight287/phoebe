@@ -7,7 +7,7 @@ import 'package:phoebe/data/repositories/categories_repository.dart';
 import 'package:phoebe/domain/enums.dart';
 import 'package:phoebe/features/categories/categories_screen.dart';
 import 'package:phoebe/features/categories/category_form_screen.dart';
-import 'package:phoebe/features/transactions/txn_detail_sheet.dart';
+import 'package:phoebe/features/transactions/txn_detail_screen.dart';
 import 'package:phoebe/providers.dart';
 import 'package:phoebe/ui/theme/theme.dart';
 import 'package:phoebe/ui/widgets/privacy.dart';

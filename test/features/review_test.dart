@@ -10,7 +10,7 @@ import 'package:phoebe/domain/enums.dart';
 import 'package:phoebe/features/accounts/accounts_screen.dart';
 import 'package:phoebe/features/home/home_screen.dart';
 import 'package:phoebe/features/review/review_screen.dart';
-import 'package:phoebe/features/transactions/txn_detail_sheet.dart';
+import 'package:phoebe/features/transactions/txn_detail_screen.dart';
 import 'package:phoebe/providers.dart';
 import 'package:phoebe/ui/theme/theme.dart';
 import 'package:phoebe/ui/widgets/accounts.dart';
@@ -82,11 +82,11 @@ void main() {
       await spend('XYZ ENTERPRISES', 100);
     });
     await pump(tester, (_) => const ReviewScreen());
-    expect(find.text('XYZ ENTERPRISES'), findsOneWidget);
+    expect(find.text('XYZ Enterprises'), findsOneWidget);
     expect(find.textContaining('1 more'), findsOneWidget);
     await tester.tap(find.text('Groceries'));
     await settle(tester);
-    expect(find.text('XYZ ENTERPRISES'), findsNothing);
+    expect(find.text('XYZ Enterprises'), findsNothing);
     expect(find.text('Nothing to review.'), findsOneWidget);
     late List<Txn> t;
     await tester.runAsync(() async => t = await db.select(db.transactions).get());
@@ -221,6 +221,55 @@ void main() {
     expect(find.text('2 cards, one limit'), findsOneWidget);
     expect(find.text('••3101 '), findsOneWidget);
     expect(find.textContaining('96,500'), findsNothing, reason: 'masked');
+    await teardown(tester);
+  });
+
+  testWidgets('a transaction shows the SMS it came from, with the balance hidden until unlocked', (WidgetTester tester) async {
+    late int id;
+    await seed(tester, () async {
+      id = await spend('*zp6e@pty', 40000);
+      Future<void> sms(String body, int at) async {
+        final int ev = await db.into(db.rawEvents).insert(RawEventsCompanion.insert(
+            source: RawSource.sms, origin: const Value<String>('JX-HDFCBK-S'), receivedAt: at, body: body, contentHash: body));
+        await db.into(db.transactionSources).insert(TransactionSourcesCompanion.insert(transactionId: id, rawEventId: ev));
+      }
+
+      await sms('Txn Rs.400.00\nOn HDFC Bank Card 3453\nAt *zp6e@pty', 1000);
+      await sms('Rs.400 spent. Avl bal INR 12,345.67', 2000);
+    });
+    await pump(tester, (_) => TxnDetailScreen(txnId: id));
+    expect(find.text('zp6e@pty'), findsOneWidget);
+    await tester.scrollUntilVisible(find.textContaining('Avl bal'), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.text('Txn Rs.400.00\nOn HDFC Bank Card 3453\nAt *zp6e@pty'), findsOneWidget, reason: 'word for word');
+    expect(find.textContaining('SMS from JX-HDFCBK-S'), findsNWidgets(2));
+    expect(find.text('Rs.400 spent. Avl bal ₹•••••'), findsOneWidget);
+    PrivacyScope.of(tester.element(find.byType(TxnDetailScreen))).reveal();
+    await tester.pump();
+    expect(find.text('Rs.400 spent. Avl bal INR 12,345.67'), findsOneWidget);
+    await teardown(tester);
+  });
+
+  testWidgets('the switch turns an expense into a transfer and back', (WidgetTester tester) async {
+    late int id;
+    await seed(tester, () async => id = await spend('X', 500));
+    await pump(tester, (_) => TxnDetailScreen(txnId: id));
+    Future<TxnKind> kind() async => (await tester.runAsync(() => db.select(db.transactions).getSingle()))!.kind;
+    await tester.tap(find.byType(Switch));
+    await settle(tester);
+    expect(await kind(), TxnKind.transfer);
+    await tester.tap(find.byType(Switch));
+    await settle(tester);
+    expect(await kind(), TxnKind.expense);
+    await teardown(tester);
+  });
+
+  testWidgets('the transaction page fits the cover screen at large text', (WidgetTester tester) async {
+    late int id;
+    await seed(tester, () async => id = await spend('A VERY LONG MERCHANT NAME THAT GOES ON AND ON', 1234567890));
+    await pump(tester, (BuildContext c) => MediaQuery(
+        data: MediaQuery.of(c).copyWith(textScaler: const TextScaler.linear(1.3)), child: TxnDetailScreen(txnId: id)),
+        size: const Size(340 * 3, 376 * 3));
+    expect(tester.takeException(), isNull);
     await teardown(tester);
   });
 

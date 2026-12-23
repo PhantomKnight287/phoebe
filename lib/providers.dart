@@ -183,12 +183,30 @@ final StreamProvider<int> monthIncomeProvider = StreamProvider<int>((Ref ref) {
       .watchIncome(from: m.start, to: m.end);
 });
 
+/// Net spend of the last 24 months ending with this one, oldest first.
+final StreamProvider<List<(MonthRange, int)>> monthlySpendProvider =
+    StreamProvider<List<(MonthRange, int)>>((Ref ref) {
+      final List<MonthRange> months = <MonthRange>[MonthRange.containing(ref.watch(clockProvider)())];
+      while (months.length < 24) {
+        months.insert(0, months.first.previous);
+      }
+      return ref.watch(transactionsRepositoryProvider).watchMonthlySpend(months).map(
+            (List<int> v) => <(MonthRange, int)>[for (int i = 0; i < v.length; i++) (months[i], v[i])],
+          );
+    });
+
+/// The messages behind a transaction.
+final sourceMessagesProvider = StreamProvider.family<List<RawEvent>, int>(
+  (Ref ref, int txnId) => ref.watch(rawEventsRepositoryProvider).watchForTxn(txnId),
+);
+
 /// Reloads every list and total built from transactions. They follow the
 /// database by themselves; screens call this after an edit as well, so a
 /// missed signal can never leave old figures on screen.
 void refreshTransactions(ProviderContainer c) {
   c
     ..invalidate(monthTransactionsProvider)
+    ..invalidate(monthlySpendProvider)
     ..invalidate(recentTransactionsProvider)
     ..invalidate(spendByCategoryProvider)
     ..invalidate(monthIncomeProvider)

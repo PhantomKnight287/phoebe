@@ -66,6 +66,15 @@ class RawEventsRepository {
         ..where((RawEvents r) => r.id.equals(id) & r.status.equals(RawStatus.parsed.name).not()))
       .write(const RawEventsCompanion(status: Value<RawStatus>(RawStatus.pending)));
 
+  /// The messages a transaction was read from, oldest first.
+  Stream<List<RawEvent>> watchForTxn(int txnId) => (_db.select(_db.rawEvents).join(<Join>[
+        innerJoin(_db.transactionSources, _db.transactionSources.rawEventId.equalsExp(_db.rawEvents.id)),
+      ])
+            ..where(_db.transactionSources.transactionId.equals(txnId))
+            ..orderBy(<OrderingTerm>[OrderingTerm.asc(_db.rawEvents.receivedAt), OrderingTerm.asc(_db.rawEvents.id)]))
+          .watch()
+          .map((List<TypedResult> rows) => <RawEvent>[for (final TypedResult r in rows) r.readTable(_db.rawEvents)]);
+
   /// Newest first, for the debug inbox.
   Stream<List<RawEvent>> watch({Set<RawStatus>? statuses, String? origin, int limit = 500}) {
     final SimpleSelectStatement<RawEvents, RawEvent> q = _db.select(_db.rawEvents)

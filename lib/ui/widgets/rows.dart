@@ -51,6 +51,7 @@ class TxnRow extends StatelessWidget {
     this.credit = false,
     this.sensitive = false,
     this.transfer = false,
+    this.date,
     this.onTap,
   });
 
@@ -62,11 +63,20 @@ class TxnRow extends StatelessWidget {
   final bool credit;
   final bool sensitive;
   final bool transfer;
+
+  /// Shown under the amount, with an arrow for the direction.
+  final String? date;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final PhoebeTokens t = context.tokens;
+    final Widget amount = AmountText(
+      paise,
+      credit: credit && !transfer,
+      sensitive: sensitive,
+      color: transfer ? t.textSecondary : null,
+    );
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTapDown: onTap == null ? null : (_) => Haptics.light(),
@@ -98,13 +108,46 @@ class TxnRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 12),
-            AmountText(
-              paise,
-              credit: credit && !transfer,
-              sensitive: sensitive,
-              color: transfer ? t.textSecondary : null,
-            ),
+            if (date == null)
+              amount
+            else ...<Widget>[
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[amount, Text(date!, style: PhoebeText.caption(t))],
+              ),
+              const SizedBox(width: 10),
+              DirectionMark(credit: credit, transfer: transfer),
+            ],
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Which way the money went: out, in, or between own accounts.
+class DirectionMark extends StatelessWidget {
+  const DirectionMark({super.key, required this.credit, this.transfer = false, this.size = 24});
+  final bool credit;
+  final bool transfer;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final PhoebeTokens t = context.tokens;
+    return Semantics(
+      label: transfer ? 'Transfer' : (credit ? 'Money in' : 'Money out'),
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(color: t.surfaceRaised, shape: BoxShape.circle),
+        child: Icon(
+          transfer
+              ? LucideIcons.arrowLeftRight
+              : (credit ? LucideIcons.arrowDownLeft : LucideIcons.arrowUpRight),
+          size: size * 0.55,
+          color: transfer ? t.textTertiary : (credit ? t.positive : t.textSecondary),
         ),
       ),
     );

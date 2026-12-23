@@ -1,3 +1,4 @@
+import '../money.dart';
 import '../time.dart';
 
 /// Amount and date helpers shared by parsers (plan §5.3). Pure Dart.
@@ -16,6 +17,13 @@ List<int> amountsInPaise(String text) => <int>[
         int.parse(m.group(1)!.replaceAll(',', '')) * 100 +
             int.parse((m.group(2) ?? '').padRight(2, '0')),
     ];
+
+/// [text] with its amounts hidden, except those equal to [keepPaise]. Bank
+/// messages often end with the balance, which is private (plan §8.11).
+String maskAmounts(String text, {int? keepPaise}) => text.replaceAllMapped(_amount, (Match m) {
+      final int paise = int.parse(m.group(1)!.replaceAll(',', '')) * 100 + int.parse((m.group(2) ?? '').padRight(2, '0'));
+      return paise == keepPaise ? m.group(0)! : maskedAmount;
+    });
 
 const List<String> _months = <String>[
   'jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec',

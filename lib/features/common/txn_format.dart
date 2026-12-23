@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/db/database.dart';
 import '../../data/repositories/transactions_repository.dart';
+import '../../domain/categorize/normalize.dart';
 import '../../domain/enums.dart';
 import '../../domain/time.dart';
 import '../../ui/icons.dart';
@@ -19,7 +20,8 @@ String kindLabel(TxnKind k) => switch (k) {
 
 /// Merchant, else the note, else the category, else the kind.
 String txnTitle(TxnView v) {
-  if (v.txn.merchantRaw.trim().isNotEmpty) return v.txn.merchantRaw.trim();
+  final String merchant = displayMerchant(v.txn.merchantRaw);
+  if (merchant.isNotEmpty) return merchant;
   if (v.txn.note.trim().isNotEmpty) return v.txn.note.trim();
   return v.category?.name ?? kindLabel(v.txn.kind);
 }
@@ -40,8 +42,11 @@ bool isPrivateAmount(TxnView v) => v.txn.kind == TxnKind.income;
 
 /// A [TxnRow] for [view].
 class TxnRowFor extends StatelessWidget {
-  const TxnRowFor(this.view, {super.key, this.onTap});
+  const TxnRowFor(this.view, {super.key, this.onTap, this.dated = false});
   final TxnView view;
+
+  /// Shows the date at the right, for lists without day headers.
+  final bool dated;
   final VoidCallback? onTap;
 
   @override
@@ -49,7 +54,9 @@ class TxnRowFor extends StatelessWidget {
     final PhoebeTokens t = context.tokens;
     return TxnRow(
       title: txnTitle(view),
-      caption: '${view.txn.kind == TxnKind.transfer ? 'Transfer · ' : ''}${timeLabel(view.txn.occurredAt)} · ${accountLabel(view.account)}',
+      caption: '${view.txn.kind == TxnKind.transfer ? 'Transfer · ' : ''}'
+          '${dated ? '' : '${timeLabel(view.txn.occurredAt)} · '}${accountLabel(view.account)}',
+      date: dated ? dayMonthLabel(view.txn.occurredAt) : null,
       paise: view.txn.amountPaise,
       icon: txnIcon(view),
       iconColor: txnColor(t, view),

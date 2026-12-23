@@ -15,7 +15,7 @@ import '../../ui/widgets/rows.dart';
 import '../common/month_pill.dart';
 import '../common/txn_format.dart';
 import '../privacy/reveal.dart';
-import 'txn_detail_sheet.dart';
+import 'txn_detail_screen.dart';
 
 /// What Home's Income figure is made of, for the selected month. Amounts
 /// stay hidden until unlocked, like everywhere else (plan §8.11).

@@ -111,4 +111,13 @@ void moreTests() {
     test('a later time is clamped to receipt', () => expect(exactOrReceived(fromIst(2026, 12, 5, 14, 31), received), received));
     test('null falls back', () => expect(exactOrReceived(null, received), received));
   });
+
+  group('maskAmounts', () {
+    const String sms = 'Txn Rs.400.00 On Card 3453 by UPI 951944563326. Avl limit: INR 53,690.35';
+    test('hides every amount but the one that may be shown', () {
+      expect(maskAmounts(sms, keepPaise: 40000), 'Txn Rs.400.00 On Card 3453 by UPI 951944563326. Avl limit: ₹•••••');
+    });
+    test('hides all when none may be shown', () => expect(maskAmounts(sms), isNot(contains('400'))));
+    test('text without amounts is unchanged', () => expect(maskAmounts('Ref 123456'), 'Ref 123456'));
+  });
 }

@@ -58,7 +58,7 @@ void main() {
     await notifier.sync();
     final CategoryNote n = poster.shown.values.single;
     expect(n.txnId, id);
-    expect(n.title, '₹240 · XYZ ENTERPRISES');
+    expect(n.title, '₹240 · XYZ Enterprises');
     expect(n.body, contains('HDFC ••1270'));
     expect(n.actions.map((NoteAction a) => a.label), <String>['Food & Dining', 'Groceries', 'Shopping']);
   });
@@ -75,7 +75,7 @@ void main() {
     await txn('OLD', ago: 49 * hour);
     await txn('NEW', ago: 47 * hour);
     await notifier.sync();
-    expect(poster.shown.values.single.title, contains('NEW'));
+    expect(poster.shown.values.single.title, contains('New'));
   });
 
   test('one that is already up stays after 48 hours, until it is answered', () async {
@@ -106,7 +106,7 @@ void main() {
     expect(summary.title, '5 transactions need a category');
     expect(summary.txnId, isNull);
     final List<String> titles = <String>[for (final CategoryNote n in poster.shown.values) if (n.txnId != null) n.title];
-    expect(titles, <String>['₹240 · SHOP 0', '₹240 · SHOP 1', '₹240 · SHOP 2']);
+    expect(titles, <String>['₹240 · Shop 0', '₹240 · Shop 1', '₹240 · Shop 2']);
   });
 
   test('the summary goes when three or fewer are left', () async {

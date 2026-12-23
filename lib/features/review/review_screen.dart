@@ -18,7 +18,7 @@ import '../../ui/widgets/raised.dart';
 import '../../ui/widgets/rows.dart';
 import '../common/category_picker.dart';
 import '../common/txn_format.dart';
-import '../transactions/txn_detail_sheet.dart';
+import '../transactions/txn_detail_screen.dart';
 
 /// Review queue (plan §9.7, mock review.html): one card per merchant that
 /// needs a category and one per possible card bill, each answered with one

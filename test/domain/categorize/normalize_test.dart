@@ -47,4 +47,29 @@ void main() {
     expect(vpaHandle('no at sign'), isNull);
     expect(vpaHandle(null), isNull);
   });
+
+  group('displayMerchant', () {
+    const Map<String, String> cases = <String, String>{
+      '*zp6e@pty': 'zp6e@pty',
+      'PYU*MYNTRA': 'Myntra',
+      'RSP*SCAPIA': 'Scapia',
+      'ANTHROPIC* CLAUDE SUB': 'Anthropic Claude Sub',
+      'PROTON AG* PROTON AG': 'Proton AG',
+      'APPLE MEDIA SERVICES': 'Apple Media Services',
+      'DHARMENDRA   RAUT': 'Dharmendra Raut',
+      'KFC': 'KFC',
+      'AXIS BANK LTD': 'Axis Bank Ltd',
+      'ATM +SECTOR 9- DELHI': 'ATM +Sector 9- Delhi',
+      'Blinkit': 'Blinkit',
+      'McDonalds India': 'McDonalds India',
+      'user7068@ptybl': 'user7068@ptybl',
+      'NA': '',
+      '  ': '',
+    };
+    cases.forEach((String raw, String want) {
+      test('"$raw" -> "$want"', () => expect(displayMerchant(raw), want));
+    });
+  });
+
+  test('"NA" is no merchant: payments to it have nothing in common', () => expect(merchantKey('NA', null), ''));
 }

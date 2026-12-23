@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../haptics.dart';
 import '../theme/tokens.dart';
+import '../theme/typography.dart';
 
 /// 30 rounded daily bars: past days muted, today in accent (plan §8.6).
 class DailyBars extends StatelessWidget {
@@ -123,6 +125,89 @@ class ProgressBar extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class MonthBar {
+  const MonthBar({required this.label, required this.value, required this.valueLabel});
+  final String label;
+  final int value;
+  final String valueLabel;
+}
+
+/// One column per month, oldest first, scrolled to the newest. The selected
+/// month sits on a raised panel; tapping a column selects it.
+class MonthBars extends StatelessWidget {
+  const MonthBars({super.key, required this.bars, required this.selected, required this.onSelected, this.barHeight = 76});
+  final List<MonthBar> bars;
+  final int selected;
+  final ValueChanged<int> onSelected;
+  final double barHeight;
+
+  @override
+  Widget build(BuildContext context) {
+    final PhoebeTokens t = context.tokens;
+    final int max = bars.fold<int>(1, (int m, MonthBar b) => b.value > m ? b.value : m);
+    final double text = MediaQuery.textScalerOf(context).scale(16);
+    return SizedBox(
+      height: barHeight + text * 2 + 28,
+      child: ListView.builder(
+        scrollDirection: Axis.horizontal,
+        reverse: true,
+        padding: const EdgeInsets.symmetric(horizontal: Dim.screenPad - 6),
+        itemCount: bars.length,
+        itemBuilder: (_, int fromEnd) {
+          final int i = bars.length - 1 - fromEnd;
+          final MonthBar b = bars[i];
+          final bool on = i == selected;
+          return Semantics(
+            button: true,
+            selected: on,
+            label: '${b.label}, ${b.valueLabel} spent',
+            excludeSemantics: true,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTapDown: (_) => Haptics.selection(),
+              onTap: () => onSelected(i),
+              child: Container(
+                width: 60,
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                decoration: BoxDecoration(
+                  color: on ? t.surface : Colors.transparent,
+                  borderRadius: BorderRadius.circular(Dim.radiusTile),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: <Widget>[
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        b.valueLabel,
+                        style: PhoebeText.caption(t).copyWith(
+                          color: on ? t.textPrimary : t.textSecondary,
+                          fontWeight: on ? FontWeight.w700 : FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Container(
+                      width: 18,
+                      height: 6 + (barHeight - 6) * (b.value < 0 ? 0 : b.value / max),
+                      decoration: BoxDecoration(
+                        color: on ? t.accent : t.surfaceRaised,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(b.label, style: PhoebeText.caption(t).copyWith(color: on ? t.textPrimary : t.textTertiary)),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }

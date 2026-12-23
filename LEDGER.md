@@ -414,6 +414,14 @@ domain logic can be built against hand-written `ParsedTxn` objects).
 - Do not test speed with a stopwatch on the Mac: it passed on code that took
   48 s on the phone. Count queries (`_SearchCounter`).
 
+- 2026-12-23 (user request, Axio screenshots): the transaction page is
+  `txn_detail_screen.dart` (was a sheet) and shows its **source SMS**
+  (`sourceMessagesProvider`, `maskAmounts`: balances in messages stay hidden).
+  Edit and Delete are under "More". Activity has `MonthBars` and flat dated
+  rows. Names go through `displayMerchant`; `merchantRaw` is never changed.
+  Left out of Axio's page: split, receipt photo, tags, location (not in plan).
+- "NA" (HDFC's "no name") is no merchant key, so it can never become a rule.
+
 ## Repo map
 
 ```

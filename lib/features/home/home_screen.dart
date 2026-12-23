@@ -23,7 +23,7 @@ import '../privacy/reveal.dart';
 import '../review/review_screen.dart';
 import '../settings/settings_screen.dart';
 import '../transactions/income_screen.dart';
-import '../transactions/txn_detail_sheet.dart';
+import '../transactions/txn_detail_screen.dart';
 
 /// Tab 1 (plan §9.2, mock home.html): spent this month, 30-day bars,
 /// category bar, recent transactions and the accounts strip.
