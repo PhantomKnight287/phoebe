@@ -7,7 +7,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phoebe/data/db/database.dart';
 import 'package:phoebe/data/repositories/transactions_repository.dart';
 import 'package:phoebe/domain/enums.dart';
+import 'package:phoebe/domain/time.dart';
 import 'package:phoebe/features/transactions/activity_screen.dart';
+import 'package:phoebe/features/transactions/income_screen.dart';
 import 'package:phoebe/main.dart';
 import 'package:phoebe/platform/auth.dart';
 import 'package:phoebe/providers.dart';
@@ -308,5 +310,45 @@ void main() {
       expect(inActivity('₹70,005'), findsWidgets);
       await teardown(tester);
     });
+  });
+
+  testWidgets('tapping Income lists the income of the month, hidden until unlocked', (WidgetTester tester) async {
+    await tester.runAsync(() async {
+      final int a = await db.into(db.accounts).insert(AccountsCompanion.insert(name: 'One', type: AccountType.bank));
+      final TransactionsRepository r = TransactionsRepository(db);
+      final int now = DateTime.now().millisecondsSinceEpoch;
+      Future<void> put(String m, TxnDirection d, int paise, TxnKind k, {int? at}) =>
+          r.add(NewTransaction(accountId: a, direction: d, amountPaise: paise, occurredAt: at ?? now, kind: k, merchant: m));
+      await put('SALARY', TxnDirection.credit, 9000000, TxnKind.income);
+      await put('FRIEND', TxnDirection.credit, 100000, TxnKind.income);
+      await put('SHOP', TxnDirection.debit, 5000, TxnKind.expense);
+      await put('SHOPBACK', TxnDirection.credit, 5000, TxnKind.refund);
+      await put('LONG AGO', TxnDirection.credit, 700, TxnKind.income, at: now - 70 * dayMs);
+    });
+    await pumpApp(tester);
+    await settle(tester);
+    await tester.tap(find.bySemanticsLabel('See income'));
+    for (int i = 0; i < 5; i++) {
+      await settle(tester);
+    }
+    final Finder screen = find.byType(IncomeScreen);
+    Finder on(Finder f) => find.descendant(of: screen, matching: f);
+    expect(on(find.text('SALARY')), findsOneWidget);
+    expect(on(find.text('FRIEND')), findsOneWidget);
+    for (final String no in <String>['SHOP', 'SHOPBACK', 'LONG AGO']) {
+      expect(on(find.text(no)), findsNothing, reason: no);
+    }
+    expect(on(find.textContaining('90,000')), findsNothing);
+    await tester.tap(on(find.bySemanticsLabel('Show amounts')));
+    await settle(tester);
+    expect(on(find.text('₹91,000')), findsOneWidget, reason: 'the total');
+    expect(on(find.text('+₹90,000')), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pump(); // starts closing
+    await tester.pump(const Duration(seconds: 1)); // the closing animation
+    await tester.pump();
+    expect(screen, findsNothing);
+    expect(find.text('Spent this month'), findsOneWidget);
+    await teardown(tester);
   });
 }

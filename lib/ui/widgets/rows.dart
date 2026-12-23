@@ -186,6 +186,7 @@ class StatChip extends StatelessWidget {
     required this.paise,
     this.sensitive = false,
     this.credit = false,
+    this.onTap,
   });
 
   final String label;
@@ -193,9 +194,38 @@ class StatChip extends StatelessWidget {
   final bool sensitive;
   final bool credit;
 
+  /// Opens what the figure is made of; adds a chevron and a full-size
+  /// touch target.
+  final VoidCallback? onTap;
+
   @override
   Widget build(BuildContext context) {
     final PhoebeTokens t = context.tokens;
+    if (onTap == null) return _figure(t);
+    return Semantics(
+      container: true,
+      button: true,
+      label: 'See ${label.toLowerCase()}',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (_) => Haptics.selection(),
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: Dim.minTouch),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              ExcludeSemantics(child: _figure(t)),
+              const SizedBox(width: 2),
+              Icon(LucideIcons.chevronRight, size: 14, color: t.textTertiary),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _figure(PhoebeTokens t) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[

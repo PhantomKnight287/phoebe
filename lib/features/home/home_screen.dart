@@ -22,6 +22,7 @@ import '../common/txn_format.dart';
 import '../privacy/reveal.dart';
 import '../review/review_screen.dart';
 import '../settings/settings_screen.dart';
+import '../transactions/income_screen.dart';
 import '../transactions/txn_detail_sheet.dart';
 
 /// Tab 1 (plan §9.2, mock home.html): spent this month, 30-day bars,
@@ -91,7 +92,14 @@ class HomeScreen extends ConsumerWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: <Widget>[
-              StatChip(label: 'Income', paise: income, sensitive: true),
+              StatChip(
+                label: 'Income',
+                paise: income,
+                sensitive: true,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const IncomeScreen()),
+                ),
+              ),
               const SizedBox(width: 14),
               StatChip(label: 'Net', paise: income - spent, sensitive: true),
             ],
