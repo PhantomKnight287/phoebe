@@ -28,6 +28,7 @@ void main() {
       'WWW AMAZON IN': ('Shopping', 85),
       'Amazon India': ('Shopping', 85),
       'AMAZON PAY': (null, 0),
+      'Samsung Pay': (null, 0),
       'TPDDL': ('Electricity', 90),
       'BSES Rajdhani Power': ('Electricity', 90),
       'IGL': ('Gas (piped)', 90),

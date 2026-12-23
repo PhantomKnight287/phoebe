@@ -4,7 +4,7 @@
 /// uncategorised transactions are looked at again.
 library;
 
-const int seedRulesVersion = 1;
+const int seedRulesVersion = 2;
 
 enum SeedMatch {
   /// The name is exactly this. For very short or everyday words.
@@ -57,7 +57,7 @@ const Map<String, String> seedVpaPrefixes = <String, String>{
 
 final List<SeedRule> seedRules = <SeedRule>[
   // Wallets and payment apps: the payee is hidden, so never guess.
-  for (final String p in const <String>['amazon pay', 'amazonpay', 'google pay', 'airtel payments bank', 'jio payments bank'])
+  for (final String p in const <String>['amazon pay', 'amazonpay', 'google pay', 'samsung pay', 'airtel payments bank', 'jio payments bank'])
     SeedRule(p, null),
 
   for (final MapEntry<String, List<String>> e in _billers.entries)

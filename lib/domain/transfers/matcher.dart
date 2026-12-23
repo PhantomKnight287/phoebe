@@ -7,11 +7,12 @@ import '../time.dart';
 /// returns nothing.
 
 class MatchAccount {
-  const MatchAccount({required this.id, required this.type, required this.name, this.last4});
+  const MatchAccount({required this.id, required this.type, required this.name, this.last4, this.institution = ''});
   final int id;
   final AccountType type;
   final String name;
   final String? last4;
+  final String institution;
 }
 
 class MatchTxn {
@@ -38,8 +39,11 @@ class MatchTxn {
   final String? vpa;
   final String? refNo;
 
-  /// The user decided about this one (or undid a link): hands off.
+  /// The user decided about this one (or undid a link): hands off, unless
+  /// what they decided is that it is a transfer.
   final bool userEdited;
+  bool get settled => userEdited && kind != TxnKind.transfer;
+  bool get markedTransfer => userEdited && kind == TxnKind.transfer;
 
   /// The merchant is a shop we recognise, so equal amounts elsewhere are
   /// chance and a credit from it is a refund.
@@ -94,6 +98,10 @@ class MatchResult {
 
 const int billWindowMs = 5 * dayMs;
 const int selfWindowMs = 30 * 60 * 1000;
+
+/// Bank transfers can take days (NEFT, a weekend, funding a new account).
+/// Used only when something says it is one.
+const int slowSelfWindowMs = 5 * dayMs;
 const int refundWindowMs = 60 * dayMs;
 
 /// Says outright that it pays a card.
@@ -137,8 +145,8 @@ MatchResult matchTransfers({
     take(l);
   }
 
-  bool free(MatchTxn t) => !t.userEdited && !used.contains(t.id) && !refunded.containsKey(t.id);
-  bool freeOut(MatchTxn t) => !t.userEdited && (free(t) || open.contains(t.id));
+  bool free(MatchTxn t) => !t.settled && !used.contains(t.id) && !refunded.containsKey(t.id);
+  bool freeOut(MatchTxn t) => !t.settled && (free(t) || open.contains(t.id));
 
   final List<MatchTxn> credits = <MatchTxn>[
     for (final MatchTxn t in txns)
@@ -174,7 +182,7 @@ MatchResult matchTransfers({
   for (final MatchTxn c in credits) {
     if (c.kind != TxnKind.refund || c.refNo == null || !free(c)) continue;
     for (final MatchTxn d in spends) {
-      if (d.refNo == c.refNo && d.accountId == c.accountId && c.amountPaise + (refunded[d.id] ?? 0) <= d.amountPaise && !d.userEdited) {
+      if (d.refNo == c.refNo && d.accountId == c.accountId && c.amountPaise + (refunded[d.id] ?? 0) <= d.amountPaise && !d.settled) {
         add(MatchLink(d.id, c.id, TransferType.refund));
         break;
       }
@@ -197,6 +205,9 @@ MatchResult matchTransfers({
       c.kind == TxnKind.transfer &&
       (c.occurredAt - d.occurredAt).abs() <= billWindowMs;
 
+  // Money into a card minutes from an equal bank debit is that debit.
+  pair(TransferType.ccBill, (_) => true,
+      (MatchTxn d, MatchTxn c) => billCredit(d, c) && (c.occurredAt - d.occurredAt).abs() <= selfWindowMs);
   pair(TransferType.ccBill, (MatchTxn d) => saysBill(d) || maybeBill(d) || d.kind == TxnKind.transfer, billCredit);
 
   // Between the user's own accounts.
@@ -208,6 +219,23 @@ MatchResult matchTransfers({
         (c.kind == TxnKind.income || c.kind == TxnKind.transfer) &&
         !c.knownPurchase &&
         ((d.refNo != null && d.refNo == c.refNo) || (c.occurredAt - d.occurredAt).abs() <= selfWindowMs),
+  );
+  // Slower ones need a sign: the user marked a side, or the payment names
+  // the other account's bank ("AXIS BANK LTD").
+  bool paysBankOf(MatchTxn d, MatchTxn c) {
+    final String b = _plain(accountOf[c.accountId]!.institution);
+    return b.isNotEmpty && ' ${_plain(d.merchant)} '.contains(' $b ');
+  }
+
+  pair(
+    TransferType.selfTransfer,
+    (_) => true,
+    (MatchTxn d, MatchTxn c) =>
+        typeOf(c) == AccountType.bank &&
+        (c.kind == TxnKind.income || c.kind == TxnKind.transfer) &&
+        (d.markedTransfer || c.markedTransfer || paysBankOf(d, c)) &&
+        c.occurredAt - d.occurredAt >= -selfWindowMs &&
+        c.occurredAt - d.occurredAt <= slowSelfWindowMs,
   );
 
   final List<(int, int)> topUps = <(int, int)>[];

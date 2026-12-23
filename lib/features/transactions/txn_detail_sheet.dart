@@ -222,7 +222,7 @@ class _TxnDetail extends ConsumerWidget {
       ],
     );
     if (k == null || k == v.txn.kind) return;
-    await ref.read(transactionsRepositoryProvider).setKind(v.txn.id, k);
+    await ref.read(transfersRepositoryProvider).setKind(v.txn.id, k);
   }
 
   Future<void> _editNote(BuildContext context, WidgetRef ref, TxnView v) async {

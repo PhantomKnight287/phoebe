@@ -96,7 +96,7 @@ class TransfersRepository {
               ),
           ],
           accounts: <MatchAccount>[
-            for (final Account a in accounts) MatchAccount(id: a.id, type: a.type, name: a.name, last4: a.last4),
+            for (final Account a in accounts) MatchAccount(id: a.id, type: a.type, name: a.name, last4: a.last4, institution: a.institution),
           ],
           links: <MatchLink>[
             for (final TransferLink l in stored) MatchLink(l.outTxnId, l.inTxnId, l.type),
@@ -204,6 +204,13 @@ class TransfersRepository {
         } else {
           await _write(q.debit.txn.id, const TransactionsCompanion(userEdited: Value<bool>(true)));
         }
+        await apply();
+      });
+
+  /// The user says what kind this is. Marking a transfer also finds its
+  /// other side.
+  Future<void> setKind(int txnId, TxnKind kind) => _db.transaction(() async {
+        await _txns.setKind(txnId, kind);
         await apply();
       });
 

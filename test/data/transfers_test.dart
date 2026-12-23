@@ -109,6 +109,18 @@ void main() {
     });
   });
 
+  test('marking one side as a transfer links the other at once', () async {
+    final int o = await put(bank, TxnDirection.debit, 500, dec, m: 'SOMEONE'), i = await put(bank2, TxnDirection.credit, 500, dec + 2 * dayMs);
+    await transfers.apply();
+    expect(await links(), isEmpty);
+    await transfers.setKind(i, TxnKind.transfer);
+    expect((await get(o)).kind, TxnKind.transfer);
+    expect((await links()).single.outTxnId, o);
+    await transfers.unlink(o);
+    await transfers.apply();
+    expect(await links(), isEmpty, reason: 'undo still wins');
+  });
+
   group('delete', () {
     test('deleting a refund keeps the purchase, and the other way round', () async {
       Future<(int, int)> pair() async {
@@ -141,7 +153,7 @@ void main() {
   group('questions', () {
     test('yes links both sides; the answer sticks', () async {
       final int o = await put(bank, TxnDirection.debit, 500, dec, m: 'Money Transfer via HDFC Bank Online Banking');
-      final int i = await put(card, TxnDirection.credit, 500, dec, kind: TxnKind.transfer);
+      final int i = await put(card, TxnDirection.credit, 500, dec + dayMs, kind: TxnKind.transfer);
       await transfers.apply();
       final BillAsk q = (await transfers.watchQuestions().first).single;
       expect((q.debit.txn.id, q.credit?.txn.id), (o, i));
@@ -217,7 +229,7 @@ void main() {
 
   test('a kind the user sets sticks', () async {
     final int o = await put(bank, TxnDirection.debit, 500, dec, m: 'CREDIT CARD');
-    await txns.setKind(o, TxnKind.fee);
+    await transfers.setKind(o, TxnKind.fee);
     await transfers.apply();
     expect((await get(o)).kind, TxnKind.fee);
   });

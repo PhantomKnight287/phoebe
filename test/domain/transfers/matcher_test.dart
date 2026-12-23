@@ -8,7 +8,7 @@ const int bank = 1, bank2 = 2, card = 3, wallet = 4;
 
 const List<MatchAccount> accounts = <MatchAccount>[
   MatchAccount(id: bank, type: AccountType.bank, name: 'HDFC Savings', last4: '1270'),
-  MatchAccount(id: bank2, type: AccountType.bank, name: 'Axis Savings', last4: '5555'),
+  MatchAccount(id: bank2, type: AccountType.bank, name: 'Axis Savings', last4: '5555', institution: 'Axis Bank'),
   MatchAccount(id: card, type: AccountType.creditCard, name: 'HDFC Card', last4: '2809'),
   MatchAccount(id: wallet, type: AccountType.wallet, name: 'Paytm Wallet'),
 ];
@@ -81,7 +81,29 @@ void main() {
     });
   });
 
+  test('any bank debit equal to a card payment minutes away is that payment, whatever it is called', () {
+    for (final bool sure in <bool>[false, true]) {
+      final MatchTxn d = debit(bank, 100, 0, sure ? 'Samsung Pay' : 'Money Transfer via HDFC Bank Online Banking', sure: sure);
+      final MatchTxn c = credit(card, 100, 4 * minute, '', kind: TxnKind.transfer);
+      expect(run(<MatchTxn>[d, c]).links, <MatchLink>[MatchLink(d.id, c.id, TransferType.ccBill)]);
+    }
+  });
+
   group('self transfer', () {
+    test('a payment to the bank of my other account may take days to arrive', () {
+      final MatchTxn d = debit(bank, 500, 0, 'AXIS BANK LTD'), c = credit(bank2, 500, 2 * day, 'Initial Funding');
+      expect(run(<MatchTxn>[d, c]).links, <MatchLink>[MatchLink(d.id, c.id, TransferType.selfTransfer)]);
+      expect(run(<MatchTxn>[debit(bank, 500, 0, 'AXIS BANK LTD'), credit(bank2, 500, 6 * day, 'X')]).links, isEmpty);
+    });
+    test('one side the user marked as a transfer finds the other side within days', () {
+      final MatchTxn d = debit(bank, 500, 0, 'SOMEONE'), c = credit(bank2, 500, 2 * day, 'X', kind: TxnKind.transfer, edited: true);
+      expect(run(<MatchTxn>[d, c]).links, <MatchLink>[MatchLink(d.id, c.id, TransferType.selfTransfer)]);
+      final MatchTxn d2 = debit(bank, 500, 0, 'SOMEONE', kind: TxnKind.transfer, edited: true), c2 = credit(bank2, 500, 2 * day, 'X');
+      expect(run(<MatchTxn>[d2, c2]).links, <MatchLink>[MatchLink(d2.id, c2.id, TransferType.selfTransfer)]);
+    });
+    test('equal amounts days apart with no such hint are left alone', () {
+      expect(run(<MatchTxn>[debit(bank, 500, 0, 'SOMEONE'), credit(bank2, 500, 2 * day, 'X')]).links, isEmpty);
+    });
     test('a debit and a credit on two own accounts within 30 minutes', () {
       final MatchTxn d = debit(bank, 500, 0, 'SOMEONE'), c = credit(bank2, 500, 30 * minute, 'ME');
       expect(run(<MatchTxn>[d, c]).links, <MatchLink>[MatchLink(d.id, c.id, TransferType.selfTransfer)]);

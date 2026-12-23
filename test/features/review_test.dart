@@ -124,15 +124,15 @@ void main() {
     await teardown(tester);
   });
 
-  Future<int> put(int account, TxnDirection d, String m, {TxnKind kind = TxnKind.expense}) =>
+  Future<int> put(int account, TxnDirection d, String m, {TxnKind kind = TxnKind.expense, int at = 1000}) =>
       db.into(db.transactions).insert(TransactionsCompanion.insert(
-          accountId: account, direction: d, amountPaise: 348900, occurredAt: 1000, kind: kind,
+          accountId: account, direction: d, amountPaise: 348900, occurredAt: at, kind: kind,
           merchantRaw: Value<String>(m), confidence: const Value<int>(0), createdAt: 1, updatedAt: 1));
 
   Future<(int, int)> bill() async {
     final int card = await db.into(db.accounts).insert(AccountsCompanion.insert(name: 'Pixel', type: AccountType.creditCard, last4: const Value<String?>('2809')));
     final int o = await put(acc, TxnDirection.debit, 'NETBANKING');
-    final int i = await put(card, TxnDirection.credit, '', kind: TxnKind.transfer);
+    final int i = await put(card, TxnDirection.credit, '', kind: TxnKind.transfer, at: 1000 + 86400000);
     await TransfersRepository(db, now: () => 1000).apply();
     return (o, i);
   }
