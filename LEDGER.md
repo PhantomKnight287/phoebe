@@ -399,6 +399,21 @@ domain logic can be built against hand-written `ParsedTxn` objects).
 - To debug on real data: a temporary `_diag` in `providers.dart` printing to
   logcat, never committed, clean build installed afterwards.
 
+- 2026-12-23 (user feedback, "November is off"): three causes, all fixed and
+  checked on the phone. (1) Marking one side Transfer after an Undo left the
+  other side as income (26,000). (2) Messages naming only "Pixel Play" now
+  find the card through its other messages (`_cardKnownAs`: most used wins;
+  2809 and 6366 are both called that), which placed 46 more. (3) CRED charges
+  the bill less its discount: up to 5% under a card payment within 10 min.
+- **Open:** user reports Activity stays stale after an edit from "See all"
+  until a restart. Not reproduced (tried in-memory and isolate databases,
+  2,000 rows, past months, repeat edits, undo and re-mark). Edits now also
+  call `refreshTransactions`. If it comes back, ask which field was edited.
+- Processing commits 50 events at a time; account saves call `retryFailed`,
+  not `reprocess` (4,691 ignored messages were re-read on every save).
+- Do not test speed with a stopwatch on the Mac: it passed on code that took
+  48 s on the phone. Count queries (`_SearchCounter`).
+
 ## Repo map
 
 ```
