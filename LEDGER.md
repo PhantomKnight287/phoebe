@@ -118,7 +118,11 @@ logic can be built against hand-written `ParsedTxn` objects (no formats needed).
 - [x] Android debug APK builds with all of this (2026-12-23).
 - [x] Sticky notification: `data/notify/category_notifier.dart` (all the
       logic, tested with a fake), `platform/note_poster.dart` (plugin).
-- [ ] **On device:** Settings > Allow notifications. Pay an unknown merchant:
+- [x] On device (Z Flip, Android 17, 2026-12-23): updated in place over adb,
+      data kept, existing transactions sorted, Review row and merchants
+      shown, notifications posted (`ONGOING|NO_CLEAR`, 3 buttons) and the
+      user confirms they persist.
+- [ ] **Still to do on device:** Settings > Allow notifications. Pay an unknown merchant:
       it appears; survives "Clear all"; swipe away, reopen the app: it is
       back; tap a category with the app closed: it goes and stays gone, and
       the next payment there is sorted; tap the body: the picker opens
@@ -322,6 +326,8 @@ domain logic can be built against hand-written `ParsedTxn` objects).
   serialises processing. Drift streams in the UI do not see background writes
   until the next query; processing on resume covers that.
 
+- 2026-12-23: **Bank of Baroda SMS (BOBSMS, BOBTXN) are not the user's**, though
+  ~165+ sit in the debug inbox. Never write parsers or create accounts for them.
 - 2026-12-23 M4 choices: Android shows at most **3 notification buttons**, so
   they are the top 3 categories and tapping the body is "Other…". A button
   tap is handed to WorkManager (`choose_category`), since the broadcast's
