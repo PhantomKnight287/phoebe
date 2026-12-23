@@ -422,6 +422,13 @@ domain logic can be built against hand-written `ParsedTxn` objects).
   Left out of Axio's page: split, receipt photo, tags, location (not in plan).
 - "NA" (HDFC's "no name") is no merchant key, so it can never become a rule.
 
+- 2026-12-23 (user, unhappy with the first version): **no centred layouts or
+  decorative padding.** Transaction page is left-aligned on one text edge, no
+  backdrop icon, single-line rows. Page margin is 16 (`Dim.screenPad`), not
+  20. Accounts always read as bank + type + number (`data/account_label.dart`).
+  **Render screens with the phone's real account names** ("HDFC Bank Card
+  3453") at 360 dp and text scale 0.9; short made-up names hid the truncation.
+
 ## Repo map
 
 ```

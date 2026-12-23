@@ -441,7 +441,7 @@ Define tokens in `ui/theme/tokens.dart` as a `ThemeExtension`. **No hex literals
 - Amounts use the `en_IN` format: `₹1,23,456`. Show paise only on the detail screen and where non-zero.
 
 ### 8.4 Layout and shape
-- 4pt grid. Screen horizontal padding 20. Section gap 24.
+- 4pt grid. Screen horizontal padding 16 (user, 2026-12-23). Section gap 24.
 - Radii: cards 24, icon tiles 14 (rounded square) or full circle, pills 20, primary add key 18, inputs 14.
 - Lists live inside a raised card, rows separated by a hairline, 64dp row height, round icon button on the left, merchant over caption (time, account), amount right.
 - Day headers inside the card (Home, Income): "Today" with the day's total right-aligned in `textSecondary`. **Activity** (user request, 2026-12-23, after Axio) has a scrolling row of monthly columns on top instead, and one flat card of rows with the date and a direction mark at the right.

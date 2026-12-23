@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../data/db/database.dart';
+import '../../data/account_label.dart';
 import '../../data/repositories/transactions_repository.dart';
 import '../../domain/categorize/normalize.dart';
 import '../../domain/enums.dart';
@@ -8,6 +8,8 @@ import '../../domain/time.dart';
 import '../../ui/icons.dart';
 import '../../ui/theme/tokens.dart';
 import '../../ui/widgets/rows.dart';
+
+export '../../data/account_label.dart';
 
 String kindLabel(TxnKind k) => switch (k) {
   TxnKind.expense => 'Expense',
@@ -25,9 +27,6 @@ String txnTitle(TxnView v) {
   if (v.txn.note.trim().isNotEmpty) return v.txn.note.trim();
   return v.category?.name ?? kindLabel(v.txn.kind);
 }
-
-String accountLabel(Account a) =>
-    a.last4 == null || a.last4!.isEmpty ? a.name : '${a.name} ••${a.last4}';
 
 IconData txnIcon(TxnView v) => v.category != null
     ? categoryIcon(v.category!.icon)

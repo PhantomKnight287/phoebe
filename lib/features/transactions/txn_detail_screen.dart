@@ -98,13 +98,13 @@ class _TxnDetailScreenState extends ConsumerState<TxnDetailScreen> {
             ),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(Dim.screenPad, 6, Dim.screenPad, 24),
+                padding: const EdgeInsets.fromLTRB(Dim.screenPad, 2, Dim.screenPad, 16),
                 children: <Widget>[
                   _Hero(view: v, onCategory: transfer ? null : () => _pickCategory(context, ref, v)),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 10),
                   _AccountCard(view: v, link: link, onKind: link != null ? null : () => _pickKind(context, ref, v)),
                   if (link != null) ...<Widget>[
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 10),
                     RaisedCard(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: Column(mainAxisSize: MainAxisSize.min, children: _linkRows(context, ref, v, link)),
@@ -113,12 +113,12 @@ class _TxnDetailScreenState extends ConsumerState<TxnDetailScreen> {
                   if (!transfer &&
                       v.category != null &&
                       merchantKey(v.txn.merchantRaw, v.txn.counterpartyVpa).isNotEmpty) ...<Widget>[
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 10),
                     _AlwaysToggle(v),
                   ],
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 10),
                   _NoteCard(note: v.txn.note.trim(), onTap: () => _editNote(context, ref, v)),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 10),
                   _InfoCard(view: v, messages: messages, shownPaise: shown),
                 ],
               ),
@@ -260,7 +260,7 @@ class _AlwaysToggle extends ConsumerWidget {
     }
 
     return RaisedCard(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
       child: MergeSemantics(
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -268,14 +268,21 @@ class _AlwaysToggle extends ConsumerWidget {
           child: Row(
             children: <Widget>[
               Expanded(
-                child: Text(
-                  'Always categorise ${txnTitle(view)} as ${view.category!.name}',
-                  style: PhoebeText.body(t),
+                child: _IconLine(
+                  icon: LucideIcons.repeat,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Text(
+                      'Always categorise ${txnTitle(view)} as ${view.category!.name}',
+                      style: PhoebeText.body(t),
+                    ),
+                  ),
                 ),
               ),
               const SizedBox(width: 12),
               Switch(
                 value: on,
+                padding: EdgeInsets.zero,
                 activeThumbColor: t.onAccentFill,
                 activeTrackColor: t.accentFill,
                 onChanged: set,
@@ -356,8 +363,8 @@ class _RoundKey extends StatelessWidget {
       );
 }
 
-/// Who, how much, what for and when. The category's icon stands large and
-/// faint behind, over the slightest tint of its colour (plan §8.1).
+/// Who, how much, what for and when, all on one left edge, over the
+/// slightest tint of the category's colour (plan §8.1).
 class _Hero extends StatelessWidget {
   const _Hero({required this.view, this.onCategory});
   final TxnView view;
@@ -371,77 +378,52 @@ class _Hero extends StatelessWidget {
     final bool credit = txn.direction == TxnDirection.credit;
     final bool unsorted = view.category == null && !transfer;
     final Color colour = txnColor(t, view);
-    // Room to breathe on the inner screen, compact on the cover.
-    final double gap = (MediaQuery.sizeOf(context).height * 0.045).clamp(12, 40);
     final int refunded = view.spendPaise > 0 ? txn.amountPaise - view.spendPaise : 0;
     return RaisedSurface(
       color: Color.lerp(t.surface, colour, 0.10),
-      child: Stack(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Positioned(
-            right: -24,
-            bottom: -28,
-            child: ExcludeSemantics(child: Icon(txnIcon(view), size: 190, color: colour.withValues(alpha: 0.09))),
+          Text(txnTitle(view), maxLines: 2, overflow: TextOverflow.ellipsis, style: PhoebeText.title(t)),
+          Text(
+            '${DateFormat('EEE, d MMM y').format(istWall(txn.occurredAt))}, ${timeLabel(txn.occurredAt)}',
+            style: PhoebeText.label(t),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Text(txnTitle(view), maxLines: 2, overflow: TextOverflow.ellipsis, style: PhoebeText.title(t)),
-                SizedBox(height: gap),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      DirectionMark(credit: credit, transfer: transfer, size: 30),
-                      const SizedBox(width: 12),
-                      AmountText(
-                        txn.amountPaise,
-                        sensitive: isPrivateAmount(view),
-                        credit: credit && !transfer,
-                        style: PhoebeText.hero(t).copyWith(fontSize: 48, height: 56 / 48),
-                      ),
-                    ],
-                  ),
-                ),
-                if (refunded > 0) ...<Widget>[
-                  const SizedBox(height: 4),
-                  Text('${formatRupees(refunded)} refunded', textAlign: TextAlign.center, style: PhoebeText.label(t)),
-                ],
-                if (!transfer) ...<Widget>[
-                  const SizedBox(height: 12),
-                  Center(
-                    child: RaisedPill(
-                      label: view.category?.name ?? 'Choose category',
-                      accent: unsorted,
-                      leading: Icon(
-                        unsorted ? LucideIcons.tag : txnIcon(view),
-                        size: 16,
-                        color: unsorted ? t.accent : colour,
-                      ),
-                      onTap: onCategory,
-                    ),
-                  ),
-                ],
-                SizedBox(height: gap),
-                Text(
-                  '${DateFormat('EEE, d MMM y').format(istWall(txn.occurredAt))}, ${timeLabel(txn.occurredAt)}',
-                  textAlign: TextAlign.center,
-                  style: PhoebeText.label(t),
-                ),
-              ],
+          const SizedBox(height: 8),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: AmountText(
+              txn.amountPaise,
+              sensitive: isPrivateAmount(view),
+              credit: credit && !transfer,
+              style: PhoebeText.display(t).copyWith(fontSize: 40, height: 48 / 40, letterSpacing: -1),
             ),
           ),
+          if (refunded > 0) Text('${formatRupees(refunded)} refunded', style: PhoebeText.label(t)),
+          if (!transfer) ...<Widget>[
+            const SizedBox(height: 12),
+            RaisedPill(
+              label: view.category?.name ?? 'Choose category',
+              accent: unsorted,
+              leading: Icon(
+                unsorted ? LucideIcons.tag : txnIcon(view),
+                size: 16,
+                color: unsorted ? t.accent : colour,
+              ),
+              onTap: onCategory,
+            ),
+          ],
         ],
       ),
     );
   }
 }
 
-/// The account, and whether this counts. Off means the money only moved.
+/// The account, in full, and under it whether this counts. Off means the
+/// money only moved.
 class _AccountCard extends ConsumerWidget {
   const _AccountCard({required this.view, required this.link, this.onKind});
   final TxnView view;
@@ -467,84 +449,81 @@ class _AccountCard extends ConsumerWidget {
     }
 
     return RaisedCard(
-      padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
-      child: Row(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          CategoryIconButton(
+          _IconLine(
             icon: switch (view.account.type) {
               AccountType.bank => LucideIcons.landmark,
               AccountType.creditCard => LucideIcons.creditCard,
               AccountType.wallet => LucideIcons.wallet,
               AccountType.cash => LucideIcons.banknote,
             },
-            color: t.category('sky'),
-            square: true,
+            child: Text(accountLabel(view.account), style: PhoebeText.headline(t)),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Text(view.account.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: PhoebeText.headline(t)),
-                if ((view.account.last4 ?? '').isNotEmpty)
-                  Text('••${view.account.last4}', style: PhoebeText.caption(t)),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Semantics(
-            button: onKind != null,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTapDown: onKind == null ? null : (_) => Haptics.selection(),
-              onTap: onKind,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: Dim.minTouch),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Text(kindLabel(txn.kind), style: PhoebeText.label(t)),
-                    if (onKind != null) Icon(LucideIcons.chevronDown, size: 14, color: t.textTertiary),
-                  ],
+          const HairlineDivider(),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Semantics(
+                  button: onKind != null,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTapDown: onKind == null ? null : (_) => Haptics.selection(),
+                    onTap: onKind,
+                    child: _IconLine(
+                      icon: LucideIcons.arrowLeftRight,
+                      child: Row(
+                        children: <Widget>[
+                          Text(kindLabel(txn.kind), style: PhoebeText.body(t)),
+                          if (onKind != null) ...<Widget>[
+                            const SizedBox(width: 4),
+                            Icon(LucideIcons.chevronDown, size: 14, color: t.textTertiary),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            ),
+              if (canSwitch)
+                Semantics(
+                  label: debit ? 'Counts as spending' : 'Counts as income',
+                  child: Switch(
+                    value: !transfer,
+                    padding: EdgeInsets.zero,
+                    activeThumbColor: t.onAccentFill,
+                    activeTrackColor: t.accentFill,
+                    onChanged: count,
+                  ),
+                ),
+            ],
           ),
-          if (canSwitch) ...<Widget>[
-            const SizedBox(width: 8),
-            Semantics(
-              label: debit ? 'Counts as spending' : 'Counts as income',
-              child: Switch(
-                value: !transfer,
-                activeThumbColor: t.onAccentFill,
-                activeTrackColor: t.accentFill,
-                onChanged: count,
-              ),
-            ),
-          ],
         ],
       ),
     );
   }
 }
 
-class _CardTitle extends StatelessWidget {
-  const _CardTitle(this.icon, this.text);
+/// A 48dp line with a small icon, so every card on the page shares one
+/// text edge.
+class _IconLine extends StatelessWidget {
+  const _IconLine({required this.icon, required this.child});
   final IconData icon;
-  final String text;
+  final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    final PhoebeTokens t = context.tokens;
-    return Row(
-      children: <Widget>[
-        Icon(icon, size: 18, color: t.textSecondary),
-        const SizedBox(width: 10),
-        Text(text, style: PhoebeText.headline(t).copyWith(color: t.textSecondary)),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: Dim.minTouch),
+        child: Row(
+          children: <Widget>[
+            Icon(icon, size: 18, color: context.tokens.textSecondary),
+            const SizedBox(width: 12),
+            Expanded(child: child),
+          ],
+        ),
+      );
 }
 
 class _NoteCard extends StatelessWidget {
@@ -556,19 +535,17 @@ class _NoteCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final PhoebeTokens t = context.tokens;
     return RaisedCard(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
       onTap: onTap,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          const _CardTitle(LucideIcons.notebookPen, 'Notes'),
-          const SizedBox(height: 8),
-          Text(
+      child: _IconLine(
+        icon: LucideIcons.notebookPen,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Text(
             note.isEmpty ? 'Add a note' : note,
             style: PhoebeText.body(t).copyWith(color: note.isEmpty ? t.textTertiary : null),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -588,13 +565,11 @@ class _InfoCard extends StatelessWidget {
     final bool revealed = PrivacyScope.of(context).revealed;
     final String? ref = view.txn.refNo;
     return RaisedCard(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          const _CardTitle(LucideIcons.list, 'Other info'),
-          const SizedBox(height: 4),
           if (ref != null) _Info(label: 'Reference number', value: ref),
           if (messages.isEmpty)
             _Info(
@@ -646,7 +621,7 @@ class _Info extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Text(label, style: PhoebeText.caption(t)),
-          const SizedBox(height: 4),
+          const SizedBox(height: 2),
           SelectableText(value, style: PhoebeText.body(t)),
         ],
       ),

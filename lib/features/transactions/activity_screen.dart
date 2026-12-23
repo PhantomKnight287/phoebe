@@ -166,15 +166,13 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                   );
                 }
                 return RaisedCard(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
                       for (int i = 0; i < rows.length; i++) ...<Widget>[
                         if (i > 0) const HairlineDivider(),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 4),
-                          child: TxnRowFor(rows[i], dated: true, onTap: () => showTxnDetail(context, rows[i].txn.id)),
-                        ),
+                        TxnRowFor(rows[i], dated: true, onTap: () => showTxnDetail(context, rows[i].txn.id)),
                       ],
                     ],
                   ),

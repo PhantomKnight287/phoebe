@@ -49,10 +49,13 @@ void main() {
     await tester.tap(find.text('Add category'));
     await settle(tester);
     await tester.enterText(find.byType(TextField), 'Pets');
-    await tester.tap(find.bySemanticsLabel('dog'));
-    await tester.pump();
     final Finder formList =
         find.descendant(of: find.byType(CategoryFormScreen), matching: find.byType(Scrollable)).first;
+    await tester.scrollUntilVisible(find.bySemanticsLabel('dog'), 100, scrollable: formList);
+    await Scrollable.ensureVisible(tester.element(find.bySemanticsLabel('dog')), alignment: 0.5);
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('dog'));
+    await tester.pump();
     final Finder save = find.descendant(of: find.byType(CategoryFormScreen), matching: find.text('Add category'));
     await tester.scrollUntilVisible(save, 200, scrollable: formList);
     await tester.tap(save);

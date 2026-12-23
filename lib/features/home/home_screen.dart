@@ -208,7 +208,7 @@ class HomeScreen extends ConsumerWidget {
     final Account a = s.account;
     return AccountCard(
       width: 290,
-      name: a.name,
+      name: accountName(a),
       last4: a.last4 == null || a.last4!.isEmpty ? '' : '••${a.last4}',
       balancePaise: s.balancePaise,
       spentThisMonthPaise: s.spentThisMonthPaise,

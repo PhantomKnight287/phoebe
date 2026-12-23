@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/account_label.dart';
 import '../../data/db/database.dart';
 import '../../data/repositories/accounts_repository.dart';
 import '../../domain/credit/limits.dart';
@@ -22,7 +23,9 @@ class CreditEntryCard extends StatelessWidget {
     final int? due = entry.dueDay;
     return CreditCardCard(
       width: width,
-      name: entry.line?.name ?? a.name,
+      name: entry.members.length > 1 && entry.line != null && entry.line!.name != a.name
+          ? entry.line!.name
+          : accountName(a),
       last4: a.last4 ?? '',
       outstandingPaise: entry.outstandingPaise,
       limitUsed: s.used,

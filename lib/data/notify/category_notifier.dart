@@ -1,6 +1,7 @@
 import '../../domain/categorize/normalize.dart';
 import '../../domain/money.dart';
 import '../../domain/time.dart';
+import '../account_label.dart';
 import '../db/database.dart';
 import '../repositories/categorization_repository.dart';
 
@@ -114,12 +115,11 @@ class CategoryNotifier {
     final Account a = i.newest.account;
     final String name = displayMerchant(t.merchantRaw);
     final String who = name.isEmpty ? 'Unknown merchant' : name;
-    final String account = (a.last4 ?? '').isEmpty ? a.name : '${a.name} ••${a.last4}';
     return CategoryNote(
       id: noteId(t.id),
       txnId: t.id,
       title: '${formatRupees(t.amountPaise)} · $who',
-      body: '$account · Tap for other categories',
+      body: '${accountLabel(a)} · Tap for other categories',
       actions: actions,
     );
   }

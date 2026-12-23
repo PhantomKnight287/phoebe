@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/account_label.dart';
 import '../../data/db/database.dart';
 import '../../data/repositories/accounts_repository.dart';
 import '../../domain/enums.dart';
@@ -109,7 +110,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
     final AccountSummary s = e.first;
     final Account a = s.account;
     return AccountCard(
-      name: a.name,
+      name: accountName(a),
       last4: a.last4 == null || a.last4!.isEmpty ? _typeLabel(a.type) : '••${a.last4}',
       balancePaise: s.balancePaise,
       spentThisMonthPaise: s.spentThisMonthPaise,

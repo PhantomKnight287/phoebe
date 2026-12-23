@@ -123,7 +123,7 @@ class PhoebeTokens extends ThemeExtension<PhoebeTokens> {
 /// Sizes and radii (plan §8.4). 4pt grid.
 class Dim {
   const Dim._();
-  static const double screenPad = 20;
+  static const double screenPad = 16;
   static const double sectionGap = 24;
   static const double radiusCard = 24;
   static const double radiusTile = 14;
