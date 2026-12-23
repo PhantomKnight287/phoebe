@@ -148,6 +148,13 @@ class InboxProcessor {
         await processPending();
       });
 
+  /// Tries failed events again after an account changed. Ignored ones (OTPs,
+  /// promos) do not depend on accounts, and there are thousands of them.
+  Future<bool> retryFailed() => _locked(() async {
+        await _raw.resetFailed();
+        await processPending();
+      });
+
   Future<bool> reprocessOne(int rawEventId) => _locked(() async {
         await _raw.resetOne(rawEventId);
         await processPending();
@@ -269,21 +276,30 @@ class InboxProcessor {
   int _processed = 0;
   int _failedHere = 0;
 
-  /// Processes every pending event, each in its own transaction. An error
-  /// on one event marks it failed and never stops the rest.
+  /// Events committed together. One commit each is slow on a phone; a run
+  /// that is killed redoes at most this many.
+  static const int batchSize = 50;
+
+  /// Processes every pending event. Each has its own nested transaction, so
+  /// an error undoes and fails only that event and never stops the rest.
   Future<void> processPending() async {
     await _applyNewSeedRules();
     await _readOldLimits();
     _knownAs.clear();
     final Categorizer categorizer = await _cats.load();
-    for (final RawEvent e in await _raw.pending()) {
-      try {
-        await _db.transaction(() => _processOne(e, categorizer));
-      } catch (err) {
-        _failedHere++;
-        await _raw.mark(e.id, RawStatus.failed, error: 'Internal error: $err', at: _now());
-      }
-      _processed++;
+    final List<RawEvent> pending = await _raw.pending();
+    for (int i = 0; i < pending.length; i += batchSize) {
+      await _db.transaction(() async {
+        for (final RawEvent e in pending.skip(i).take(batchSize)) {
+          try {
+            await _db.transaction(() => _processOne(e, categorizer));
+          } catch (err) {
+            _failedHere++;
+            await _raw.mark(e.id, RawStatus.failed, error: 'Internal error: $err', at: _now());
+          }
+          _processed++;
+        }
+      });
       await _heartbeat();
     }
     await _transfers.apply();
@@ -291,7 +307,7 @@ class InboxProcessor {
 
   Future<void> _heartbeat() async {
     final int at = _now();
-    if (at - _lastBeat < 10000 && _processed % 50 != 0) return;
+    if (at - _lastBeat < 10000) return;
     _lastBeat = at;
     await (_db.update(_db.syncState)..where((SyncState s) => s.key.equals(lockKey) & s.value.like('$_owner|%')))
         .write(SyncStateCompanion(value: Value<String>('$_owner|$at')));

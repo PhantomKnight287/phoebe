@@ -57,6 +57,11 @@ class RawEventsRepository {
                 r.receivedAt.isBiggerOrEqualValue(from) & r.status.equals(RawStatus.parsed.name).not()))
           .write(const RawEventsCompanion(status: Value<RawStatus>(RawStatus.pending)));
 
+  /// Only the failed ones, for when something other than the parsers changed.
+  Future<int> resetFailed() => (_db.update(_db.rawEvents)
+        ..where((RawEvents r) => r.status.equals(RawStatus.failed.name)))
+      .write(const RawEventsCompanion(status: Value<RawStatus>(RawStatus.pending)));
+
   Future<void> resetOne(int id) => (_db.update(_db.rawEvents)
         ..where((RawEvents r) => r.id.equals(id) & r.status.equals(RawStatus.parsed.name).not()))
       .write(const RawEventsCompanion(status: Value<RawStatus>(RawStatus.pending)));

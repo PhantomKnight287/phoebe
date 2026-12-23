@@ -330,6 +330,28 @@ void main() {
       expect(await db.select(db.transactionSources).get(), hasLength(1));
     });
 
+    test('retrying after an account change leaves ignored messages alone', () async {
+      inbox.add('Your OTP is 1234', at: 1);
+      inbox.add('Rs.1 unknown', at: 2);
+      await proc.run(inbox);
+      now = 200000;
+      await proc.retryFailed();
+      final List<RawEvent> e = await events();
+      expect((e[0].status, e[0].processedAt), (RawStatus.ignored, 100000));
+      expect((e[1].status, e[1].processedAt), (RawStatus.failed, 200000));
+    });
+
+    test('a failure inside a batch undoes only its own message', () async {
+      await db.customStatement(
+          "CREATE TRIGGER boom BEFORE INSERT ON transactions WHEN NEW.amount_paise = 300 BEGIN SELECT RAISE(ABORT, 'boom'); END");
+      for (int i = 1; i <= 120; i++) {
+        inbox.add('TEST debit Rs.$i card 1234', at: i);
+      }
+      await proc.run(inbox);
+      expect(await txns(), hasLength(119));
+      expect((await events()).where((RawEvent e) => e.status == RawStatus.failed).single.body, contains('Rs.3 '));
+    });
+
     test('only touches events received on or after the date', () async {
       inbox.add('Rs.1 old unknown', at: 1000);
       inbox.add('Rs.1 new unknown', at: 9000);

@@ -214,7 +214,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     }
     await repo.setLinkedCards(id, cards);
     // A new or changed account may resolve messages that failed before.
-    ref.read(inboxProcessorProvider).reprocess(from: 0).ignore();
+    ref.read(inboxProcessorProvider).retryFailed().ignore();
     await Haptics.success();
     if (mounted) Navigator.of(context).pop();
   }
@@ -247,7 +247,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     );
     if (bankId == null) return;
     await repo.makeDebitCardOf(cardId: widget.existing!.id, bankId: bankId);
-    ref.read(inboxProcessorProvider).reprocess(from: 0).ignore();
+    ref.read(inboxProcessorProvider).retryFailed().ignore();
     await Haptics.success();
     if (mounted) Navigator.of(context).pop();
   }
