@@ -7,10 +7,13 @@ import 'background/tasks.dart';
 
 import 'data/db/database.dart';
 import 'data/db/open.dart';
+import 'data/repositories/transactions_repository.dart';
 import 'data/repositories/settings_repository.dart';
 import 'features/privacy/reveal.dart';
+import 'features/review/review_screen.dart';
 import 'features/shell/app_shell.dart';
 import 'platform/app_paths.dart';
+import 'platform/note_poster.dart';
 import 'platform/raw_inbox_sqlite.dart';
 import 'providers.dart';
 import 'ui/theme/theme.dart';
@@ -38,9 +41,19 @@ Future<void> main() async {
   } catch (_) {
     // Capture still drains on app start and resume without background work.
   }
+  final LocalNotePoster poster = LocalNotePoster(filesDir);
+  NoteTap? launch;
+  try {
+    await poster.init(onTap: _openReview);
+    launch = await poster.launchedFrom();
+  } catch (_) {
+    // Without notifications the pinned Review row still asks.
+  }
   runApp(
     ProviderScope(
       overrides: [
+        notePosterProvider.overrideWithValue(poster),
+        requestNotesPermissionProvider.overrideWithValue(poster.requestPermission),
         databaseProvider.overrideWithValue(db),
         rawInboxProvider.overrideWithValue(
           SqliteRawInbox('$filesDir/${SqliteRawInbox.fileName}'),
@@ -49,7 +62,18 @@ Future<void> main() async {
       child: const PhoebeApp(),
     ),
   );
+  if (launch case final NoteTap tap) {
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openReview(tap));
+  }
 }
+
+final GlobalKey<NavigatorState> _navigator = GlobalKey<NavigatorState>();
+
+/// A tapped notification: the Review queue, straight on the category picker
+/// when it was about one transaction.
+void _openReview(NoteTap tap) => _navigator.currentState?.push(
+      MaterialPageRoute<void>(builder: (_) => ReviewScreen(askAbout: tap.txnId)),
+    );
 
 class PhoebeApp extends ConsumerStatefulWidget {
   const PhoebeApp({super.key});
@@ -90,10 +114,16 @@ class _PhoebeAppState extends ConsumerState<PhoebeApp> with WidgetsBindingObserv
 
   @override
   Widget build(BuildContext context) {
+    // A category picked, or a transaction deleted, anywhere in the app
+    // clears its notification at once.
+    ref.listen(needsCategoryProvider, (_, AsyncValue<List<TxnView>> next) {
+      if (next.hasValue) syncCategoryNotes(ref);
+    });
     return PrivacyScope(
       controller: _privacy,
       child: MaterialApp(
         title: 'Phoebe',
+        navigatorKey: _navigator,
         debugShowCheckedModeBanner: false,
         theme: buildPhoebeTheme(),
         themeMode: ThemeMode.dark,

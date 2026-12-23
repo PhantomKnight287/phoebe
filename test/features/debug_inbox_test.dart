@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phoebe/data/db/database.dart';
+import 'package:phoebe/data/notify/category_notifier.dart';
 import 'package:phoebe/domain/enums.dart';
 import 'package:phoebe/features/debug_inbox/debug_inbox_screen.dart';
 import 'package:phoebe/features/settings/settings_screen.dart';
@@ -121,7 +122,7 @@ void main() {
   });
 
   group('settings', () {
-    Future<FakeSms> pumpSettings(WidgetTester tester, {TextFilePicker? picker}) async {
+    Future<FakeSms> pumpSettings(WidgetTester tester, {TextFilePicker? picker, _Notes? notes}) async {
       final FakeSms sms = FakeSms();
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 3;
@@ -130,6 +131,10 @@ void main() {
         overrides: [
           databaseProvider.overrideWithValue(db),
           smsBridgeProvider.overrideWithValue(sms),
+          if (notes != null) ...[
+            notePosterProvider.overrideWithValue(notes),
+            requestNotesPermissionProvider.overrideWithValue(() async => notes.on = true),
+          ],
           if (picker != null) textFilePickerProvider.overrideWithValue(picker),
         ],
         child: MaterialApp(theme: buildPhoebeTheme(), home: const SettingsScreen()),
@@ -149,6 +154,16 @@ void main() {
       await settle(tester);
       expect(sms.imports, 1);
       expect(find.text('Queued 3 messages.'), findsOneWidget);
+      await teardown(tester);
+    });
+
+    testWidgets('notifications can be allowed, and the row goes once they are', (WidgetTester tester) async {
+      final _Notes notes = _Notes();
+      await pumpSettings(tester, notes: notes);
+      await tester.tap(find.text('Allow notifications'));
+      await settle(tester);
+      expect(notes.on, isTrue);
+      expect(find.text('Allow notifications'), findsNothing);
       await teardown(tester);
     });
 
@@ -176,6 +191,8 @@ void main() {
     testWidgets('debug inbox opens from Settings', (WidgetTester tester) async {
       await pumpSettings(tester);
       await tester.scrollUntilVisible(find.text('Debug inbox'), 200);
+      await tester.ensureVisible(find.text('Debug inbox'));
+      await tester.pump();
       await tester.tap(find.text('Debug inbox'));
       for (int i = 0; i < 4; i++) {
         await tester.pump(const Duration(milliseconds: 200));
@@ -185,6 +202,12 @@ void main() {
       await teardown(tester);
     });
   });
+}
+
+class _Notes extends NoNotes {
+  bool on = false;
+  @override
+  Future<bool> enabled() async => on;
 }
 
 class FakeSms implements SmsBridge {

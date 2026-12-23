@@ -104,6 +104,23 @@ void main() {
     await teardown(tester);
   });
 
+  testWidgets('opened from a notification, it goes straight to the picker for that transaction', (WidgetTester tester) async {
+    late int id;
+    await seed(tester, () async => id = await spend('XYZ', 24000));
+    await pump(tester, (_) => ReviewScreen(askAbout: id));
+    expect(find.text('New category…'), findsOneWidget);
+    await tester.tap(find.text('Transport'));
+    await settle(tester);
+    expect(find.text('Nothing to review.'), findsOneWidget);
+    await teardown(tester);
+  });
+
+  testWidgets('a notification already answered opens no picker', (WidgetTester tester) async {
+    await pump(tester, (_) => const ReviewScreen(askAbout: 99));
+    expect(find.text('New category…'), findsNothing);
+    await teardown(tester);
+  });
+
   testWidgets('fits the cover screen', (WidgetTester tester) async {
     await seed(tester, () => spend('A VERY LONG MERCHANT NAME THAT GOES ON AND ON', 123456700));
     await pump(tester, (_) => const ReviewScreen(), size: const Size(340 * 3, 376 * 3));

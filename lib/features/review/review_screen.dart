@@ -19,11 +19,35 @@ import '../transactions/txn_detail_sheet.dart';
 /// Review queue (plan §9.7, mock review.html): one card per merchant that
 /// needs a category, each answered with one tap. Bill matches and new
 /// accounts join it in M5.
-class ReviewScreen extends ConsumerWidget {
-  const ReviewScreen({super.key});
+class ReviewScreen extends ConsumerStatefulWidget {
+  const ReviewScreen({super.key, this.askAbout});
+
+  /// Opens the category picker for this transaction straight away (from a
+  /// notification), if it still needs one.
+  final int? askAbout;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ReviewScreen> createState() => _ReviewScreenState();
+}
+
+class _ReviewScreenState extends ConsumerState<ReviewScreen> {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.askAbout != null) WidgetsBinding.instance.addPostFrameCallback((_) => _ask(widget.askAbout!));
+  }
+
+  Future<void> _ask(int txnId) async {
+    final List<TxnView> waiting = await ref.read(categorizationRepositoryProvider).watchNeedsCategory().first;
+    if (!mounted || !waiting.any((TxnView v) => v.txn.id == txnId)) return;
+    final CategoryChoice? c = await pickCategory(context, ref);
+    if (c?.id == null || !mounted) return;
+    await ref.read(categorizationRepositoryProvider).choose(txnId, c!.id!);
+    await Haptics.success();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final PhoebeTokens t = context.tokens;
     final List<TxnView>? waiting = ref.watch(needsCategoryProvider).asData?.value;
     final List<ReviewItem> items = groupForReview(waiting ?? const <TxnView>[]);

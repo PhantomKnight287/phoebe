@@ -98,6 +98,7 @@ class SettingsScreen extends ConsumerWidget {
             Text('Capture', style: PhoebeText.label(t).copyWith(fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             const _SmsCaptureCard(),
+            const _NotesPermissionRow(),
             const SizedBox(height: 10),
             const _AxioImportCard(),
             const SizedBox(height: 24),
@@ -154,6 +155,29 @@ class _NavRow extends StatelessWidget {
           ),
           Icon(LucideIcons.chevronRight, size: 18, color: t.textTertiary),
         ],
+      ),
+    );
+  }
+}
+
+/// Shown only while notifications are off (plan §7.4).
+class _NotesPermissionRow extends ConsumerWidget {
+  const _NotesPermissionRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(notesEnabledProvider).asData?.value ?? true) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: _NavRow(
+        label: 'Allow notifications',
+        caption: 'Off. Phoebe asks what a payment was when it cannot tell. '
+            'If nothing happens, turn them on in Android settings.',
+        onTap: () async {
+          await ref.read(requestNotesPermissionProvider)();
+          ref.invalidate(notesEnabledProvider);
+          await syncCategoryNotes(ref);
+        },
       ),
     );
   }

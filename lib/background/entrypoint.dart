@@ -15,6 +15,8 @@ void callbackDispatcher() {
     switch (task) {
       case processInboxTask:
         return runProcessInbox(dir);
+      case chooseCategoryTask:
+        return runChooseCategory(dir, txnId: input!['txn'] as int, categoryId: input['category'] as int);
       default:
         return true;
     }

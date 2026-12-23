@@ -1,0 +1,140 @@
+import 'package:drift/drift.dart' hide isNull, isNotNull;
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:phoebe/data/db/database.dart';
+import 'package:phoebe/data/notify/category_notifier.dart';
+import 'package:phoebe/data/repositories/categorization_repository.dart';
+import 'package:phoebe/domain/enums.dart';
+
+class FakePoster implements NotePoster {
+  bool allowed = true;
+  final Map<int, CategoryNote> shown = <int, CategoryNote>{};
+  final List<(int, bool)> posts = <(int, bool)>[];
+  @override
+  Future<bool> enabled() async => allowed;
+  @override
+  Future<Set<int>> active() async => shown.keys.toSet();
+  @override
+  Future<void> show(CategoryNote n, {required bool silent}) async {
+    shown[n.id] = n;
+    posts.add((n.id, silent));
+  }
+  @override
+  Future<void> cancel(int id) async => shown.remove(id);
+}
+
+const int hour = 60 * 60 * 1000;
+
+void main() {
+  late PhoebeDatabase db;
+  late FakePoster poster;
+  late CategorizationRepository repo;
+  late CategoryNotifier notifier;
+  late int acc;
+  int now = 1000 * hour;
+
+  setUp(() async {
+    now = 1000 * hour;
+    db = PhoebeDatabase(NativeDatabase.memory());
+    poster = FakePoster();
+    repo = CategorizationRepository(db, now: () => now);
+    notifier = CategoryNotifier(repo, poster, now: () => now);
+    acc = await db.into(db.accounts).insert(AccountsCompanion.insert(name: 'HDFC', type: AccountType.bank, last4: const Value<String?>('1270')));
+  });
+  tearDown(() => db.close());
+
+  Future<int> txn(String merchant, {int ago = 0, TxnKind kind = TxnKind.expense, int paise = 24000}) =>
+      db.into(db.transactions).insert(TransactionsCompanion.insert(
+          accountId: acc, direction: kind == TxnKind.income ? TxnDirection.credit : TxnDirection.debit, amountPaise: paise,
+          occurredAt: now - ago, kind: kind, merchantRaw: Value<String>(merchant), confidence: const Value<int>(0), createdAt: 1, updatedAt: 1));
+  Future<int> cat(String n) async => (await (db.select(db.categories)..where((c) => c.name.equals(n))).getSingle()).id;
+
+  test('an unknown expense is asked about with amount, merchant, account and three categories', () async {
+    final int id = await txn('XYZ ENTERPRISES');
+    await notifier.sync();
+    final CategoryNote n = poster.shown.values.single;
+    expect(n.txnId, id);
+    expect(n.title, '₹240 · XYZ ENTERPRISES');
+    expect(n.body, contains('HDFC ••1270'));
+    expect(n.actions.map((NoteAction a) => a.label), <String>['Food & Dining', 'Groceries', 'Shopping']);
+  });
+
+  test('income, transfers, refunds and cashback are never asked about', () async {
+    for (final TxnKind k in <TxnKind>[TxnKind.income, TxnKind.transfer, TxnKind.refund, TxnKind.cashback]) {
+      await txn('X', kind: k);
+    }
+    await notifier.sync();
+    expect(poster.shown, isEmpty);
+  });
+
+  test('older than 48 hours stays silent (history imports)', () async {
+    await txn('OLD', ago: 49 * hour);
+    await txn('NEW', ago: 47 * hour);
+    await notifier.sync();
+    expect(poster.shown.values.single.title, contains('NEW'));
+  });
+
+  test('one that is already up stays after 48 hours, until it is answered', () async {
+    final int id = await txn('XYZ');
+    await notifier.sync();
+    now += 72 * hour;
+    await notifier.sync();
+    expect(poster.shown, hasLength(1));
+    await repo.choose(id, await cat('Rent'));
+    await notifier.sync();
+    expect(poster.shown, isEmpty);
+  });
+
+  test('swiped away without an answer, it comes back', () async {
+    await txn('XYZ');
+    await notifier.sync();
+    poster.shown.clear();
+    await notifier.sync();
+    expect(poster.shown, hasLength(1));
+  });
+
+  test('at most three, newest first, then a summary of all of them', () async {
+    for (int i = 0; i < 5; i++) {
+      await txn('SHOP $i', ago: i * hour);
+    }
+    await notifier.sync();
+    final CategoryNote summary = poster.shown[CategoryNotifier.summaryId]!;
+    expect(summary.title, '5 transactions need a category');
+    expect(summary.txnId, isNull);
+    final List<String> titles = <String>[for (final CategoryNote n in poster.shown.values) if (n.txnId != null) n.title];
+    expect(titles, <String>['₹240 · SHOP 0', '₹240 · SHOP 1', '₹240 · SHOP 2']);
+  });
+
+  test('the summary goes when three or fewer are left', () async {
+    final List<int> ids = <int>[for (int i = 0; i < 4; i++) await txn('SHOP $i')];
+    await notifier.sync();
+    await repo.choose(ids.first, await cat('Rent'));
+    await notifier.sync();
+    expect(poster.shown, hasLength(3));
+    expect(poster.shown.containsKey(CategoryNotifier.summaryId), isFalse);
+  });
+
+  test('one merchant is one question', () async {
+    await txn('XYZ', ago: hour);
+    await txn('XYZ');
+    await notifier.sync();
+    expect(poster.shown, hasLength(1));
+  });
+
+  test('only the first makes a sound', () async {
+    await txn('A');
+    await txn('B', ago: 1);
+    await notifier.sync();
+    expect(poster.posts.map(((int, bool) p) => p.$2), <bool>[false, true]);
+    poster.posts.clear();
+    await notifier.sync();
+    expect(poster.posts.every(((int, bool) p) => p.$2), isTrue);
+  });
+
+  test('nothing is posted without permission', () async {
+    poster.allowed = false;
+    await txn('XYZ');
+    await notifier.sync();
+    expect(poster.posts, isEmpty);
+  });
+}

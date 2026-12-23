@@ -6,12 +6,15 @@ plugins {
 
 android {
     namespace = "fyi.procrastinator.phoebe"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications needs at least 37.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // Required by flutter_local_notifications.
+        isCoreLibraryDesugaringEnabled = true
     }
 
     defaultConfig {
@@ -53,4 +56,5 @@ dependencies {
     // from SmsReceiver (capture/InboxWork.kt).
     implementation("androidx.work:work-runtime:2.11.2")
     implementation("androidx.activity:activity-ktx:1.10.1")
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

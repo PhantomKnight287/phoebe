@@ -7,6 +7,7 @@ import 'data/db/database.dart';
 import 'data/inbox/inbox_processor.dart';
 import 'data/inbox/raw_inbox_source.dart';
 import 'data/inbox/sms_import.dart';
+import 'data/notify/category_notifier.dart';
 import 'data/repositories/raw_events_repository.dart';
 import 'data/repositories/accounts_repository.dart';
 import 'data/repositories/categories_repository.dart';
@@ -59,6 +60,30 @@ final Provider<CategorizationRepository> categorizationRepositoryProvider =
         now: ref.watch(clockProvider),
       ),
     );
+
+/// Overridden in `main` with the phone's notifications.
+final Provider<NotePoster> notePosterProvider = Provider<NotePoster>((Ref ref) => const NoNotes());
+
+/// Asks for permission to post; overridden together with the poster.
+final Provider<Future<bool> Function()> requestNotesPermissionProvider =
+    Provider<Future<bool> Function()>((Ref ref) => () async => false);
+
+final FutureProvider<bool> notesEnabledProvider = FutureProvider<bool>(
+  (Ref ref) => ref.watch(notePosterProvider).enabled(),
+);
+
+/// Brings the sticky category notifications up to date (plan §7.4).
+Future<void> syncCategoryNotes(WidgetRef ref) async {
+  try {
+    await CategoryNotifier(
+      ref.read(categorizationRepositoryProvider),
+      ref.read(notePosterProvider),
+      now: ref.read(clockProvider),
+    ).sync();
+  } catch (e) {
+    debugPrint('Phoebe: category notifications failed: $e');
+  }
+}
 
 /// Expenses waiting for the user to pick a category, newest first.
 final StreamProvider<List<TxnView>> needsCategoryProvider =
@@ -190,6 +215,10 @@ final FutureProvider<bool> smsPermissionProvider = FutureProvider<bool>(
 /// swallowed: failed events stay visible in the debug inbox instead.
 Future<void> processInboxNow(WidgetRef ref) async {
   try {
+    // A background isolate may have written since the last look; streams
+    // here only notice their own connection's writes.
+    final PhoebeDatabase db = ref.read(databaseProvider);
+    db.markTablesUpdated(db.allTables);
     final Stopwatch sw = Stopwatch()..start();
     final bool ran = await ref.read(inboxProcessorProvider).run(ref.read(rawInboxProvider));
     debugPrint('Phoebe: process_inbox ${ran ? 'ran in ${sw.elapsedMilliseconds} ms' : 'skipped (another run holds the lock)'}');
@@ -204,7 +233,10 @@ Future<void> processInboxNow(WidgetRef ref) async {
   } catch (e, st) {
     debugPrint('Phoebe: process_inbox failed: $e\n$st');
   }
+  if (!ref.context.mounted) return;
   ref.invalidate(lastRunProvider);
+  ref.invalidate(notesEnabledProvider);
+  await syncCategoryNotes(ref);
 }
 
 /// Debug builds only: status counts and the commonest failure reasons, so

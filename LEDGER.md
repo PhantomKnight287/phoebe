@@ -4,7 +4,7 @@ This file is the memory of the project. Whoever (human or agent) works next
 reads it **first**, does the next task, and updates it **last**. Conversation
 context does not survive; this file does.
 
-Last updated: 2026-12-22 (M2 parsers session). Update the date each time.
+Last updated: 2026-12-23 (M4 categorisation session). Update the date each time.
 
 ## How to resume (do this every session)
 
@@ -28,7 +28,7 @@ Last updated: 2026-12-22 (M2 parsers session). Update the date each time.
 | M1 Data layer and manual entry | Done in code and tests; Android debug APK builds (2026-12-22); on-device check pending |
 | M2 SMS capture, parser framework, debug inbox | **In progress.** 20 HDFC + 6 Axis parsers, dedup, linked cards, auto-created accounts; on-device check with the user pending |
 | M3 Notification listener | Not started. Needs user notification samples |
-| M4 Dedup and categorisation | Not started |
+| M4 Dedup and categorisation | **Code and tests done**; notifications never run on a phone yet (checklist below) |
 | M5 Transfers and credit cards | Not started |
 | M6 Email (IMAP) | Not started. Needs user email samples |
 | M7 Home and Insights (and widgets) | Not started |
@@ -102,6 +102,32 @@ the debug inbox.
 
 While blocked, M4 (dedup, normalisation) and M5 (transfer matcher) domain
 logic can be built against hand-written `ParsedTxn` objects (no formats needed).
+
+## M4 checklist (dedup and categorisation)
+
+- [x] Dedup (done in M2). Three-source acceptance needs M3 and M6 parsers.
+- [x] `domain/categorize/`: `normalize.dart` (`merchantKey` = what "same
+      merchant" means), `categorizer.dart` (order and confidence),
+      `seed_rules.dart` (bump `seedRulesVersion` after edits: stored
+      uncategorised transactions are looked at again).
+- [x] `CategorizationRepository`: `choose` (rule + merchant default + other
+      waiting ones), `forget`, `topCategories`, `watchNeedsCategory`,
+      `categorizeMissing`. Processor categorises on insert and on merge.
+- [x] Review queue (`features/review/`), pinned Home row, "Always categorise
+      X as Y" switch in the detail sheet, shared `pickCategory`.
+- [x] Android debug APK builds with all of this (2026-12-23).
+- [x] Sticky notification: `data/notify/category_notifier.dart` (all the
+      logic, tested with a fake), `platform/note_poster.dart` (plugin).
+- [ ] **On device:** Settings > Allow notifications. Pay an unknown merchant:
+      it appears; survives "Clear all"; swipe away, reopen the app: it is
+      back; tap a category with the app closed: it goes and stays gone, and
+      the next payment there is sorted; tap the body: the picker opens
+      (cold start too); works on the cover screen; import raises none.
+- [ ] Rules screen (plan §9.9: list, edit, delete, seed viewer). Not in M4's
+      acceptance; `forget` covers one merchant at a time meanwhile.
+- [ ] `CHANGELOG.md` entry once the device check passes.
+
+Next unblocked work: M5 (transfer matcher, refunds, credit lines, schema v3).
 
 ## M1 checklist (finished 2026-12-21; kept for reference)
 
@@ -295,6 +321,25 @@ domain logic can be built against hand-written `ParsedTxn` objects).
   `busy_timeout = 5000` added, and the `inbox_lock` row (10-min stale timeout)
   serialises processing. Drift streams in the UI do not see background writes
   until the next query; processing on resume covers that.
+
+- 2026-12-23 M4 choices: Android shows at most **3 notification buttons**, so
+  they are the top 3 categories and tapping the body is "Other…". A button
+  tap is handed to WorkManager (`choose_category`), since the broadcast's
+  isolate can be killed. No `deleteIntent`: every sync re-posts what is
+  missing (app resume, each capture, every 15 min). One card/notification
+  per merchant, not per transaction.
+- `choose` does not set `user_edited`; confidence 100 protects the category.
+  Choosing again also moves what the earlier choice sorted. A category from
+  an Axio row is 95: it beats the dictionary, not a user rule.
+- Seed rules match whole words; longest wins. Wallets ("amazon pay") are
+  known-but-unanswerable. Channel labels (IMPS, PAYZAPP, ATM…) give an empty
+  key, so no rule is ever learned from them.
+- Added `flutter_local_notifications` (plan §1): needs `compileSdk 37` and
+  core library desugaring. It pulls in `http` through its web part; Phoebe
+  never calls it.
+- **Known gap:** seed rules and Axio categories find a category by *name*,
+  so renaming a built-in category stops its automatic matches. Fix with a
+  `seed_key` column in schema v3 (M5).
 
 ## Repo map
 
