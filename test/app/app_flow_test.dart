@@ -1,11 +1,13 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phoebe/data/db/database.dart';
 import 'package:phoebe/data/repositories/transactions_repository.dart';
 import 'package:phoebe/domain/enums.dart';
+import 'package:phoebe/features/transactions/activity_screen.dart';
 import 'package:phoebe/main.dart';
 import 'package:phoebe/platform/auth.dart';
 import 'package:phoebe/providers.dart';
@@ -180,6 +182,80 @@ void main() {
     expect(find.text('₹12,345'), findsWidgets);
     await tester.pump(const Duration(minutes: 2, seconds: 1));
     expect(find.text('₹12,345'), findsNothing);
+    await teardown(tester);
+  });
+
+  group('back button', () {
+    int tab(WidgetTester t) => t.widget<IndexedStack>(find.byType(IndexedStack).first).index!;
+    Future<bool> back(WidgetTester t) async {
+      bool exited = false;
+      t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (MethodCall c) async {
+        if (c.method == 'SystemNavigator.pop') exited = true;
+        return null;
+      });
+      await t.binding.handlePopRoute();
+      await t.pump(const Duration(milliseconds: 100));
+      return exited;
+    }
+
+    testWidgets('goes back through the tabs visited, then leaves from Home', (WidgetTester tester) async {
+      await pumpApp(tester);
+      await settle(tester);
+      await tester.tap(find.text('Activity'));
+      await tester.pump();
+      await tester.tap(find.text('Accounts').last);
+      await tester.pump();
+      expect(tab(tester), 3);
+      expect(await back(tester), isFalse);
+      expect(tab(tester), 1);
+      expect(await back(tester), isFalse);
+      expect(tab(tester), 0);
+      expect(await back(tester), isTrue);
+      await teardown(tester);
+    });
+
+    testWidgets('always passes Home before leaving', (WidgetTester tester) async {
+      await pumpApp(tester);
+      await settle(tester);
+      await tester.tap(find.text('Activity'));
+      await tester.pump();
+      await tester.tap(find.text('Home'));
+      await tester.pump();
+      expect(await back(tester), isFalse);
+      expect(tab(tester), 1);
+      expect(await back(tester), isFalse);
+      expect(tab(tester), 0);
+      expect(await back(tester), isTrue);
+      await teardown(tester);
+    });
+  });
+
+  testWidgets('Activity: only income is hidden, and the eye there shows it', (WidgetTester tester) async {
+    await tester.runAsync(() async {
+      Future<int> acc(String n) => db.into(db.accounts).insert(AccountsCompanion.insert(name: n, type: AccountType.bank));
+      final int a = await acc('One'), b = await acc('Two');
+      final TransactionsRepository r = TransactionsRepository(db);
+      final int now = DateTime.now().millisecondsSinceEpoch;
+      await r.addTransfer(fromId: a, toId: b, amountPaise: 700000, occurredAt: now);
+      Future<void> credit(int paise, TxnKind k) =>
+          r.add(NewTransaction(accountId: a, direction: TxnDirection.credit, amountPaise: paise, occurredAt: now, kind: k));
+      await credit(30000, TxnKind.refund);
+      await credit(9000000, TxnKind.income);
+    });
+    await pumpApp(tester);
+    await settle(tester);
+    await tester.tap(find.text('Activity'));
+    await settle(tester);
+    final Finder list = find.byType(ActivityScreen);
+    Finder inList(Finder f) => find.descendant(of: list, matching: f);
+    expect(inList(find.text('₹7,000')), findsNWidgets(2), reason: 'both sides of the transfer, without a plus');
+    expect(inList(find.textContaining('Transfer ·')), findsNWidgets(2));
+    expect(inList(find.text('+₹300')), findsOneWidget);
+    expect(inList(find.text('+₹•••••')), findsOneWidget);
+    await tester.tap(inList(find.bySemanticsLabel('Show amounts')));
+    await settle(tester);
+    expect(auth.calls, 1);
+    expect(inList(find.text('+₹90,000')), findsOneWidget);
     await teardown(tester);
   });
 }

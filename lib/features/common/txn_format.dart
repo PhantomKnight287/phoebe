@@ -34,7 +34,11 @@ IconData txnIcon(TxnView v) => v.category != null
 Color txnColor(PhoebeTokens t, TxnView v) =>
     t.category(v.category?.colorToken ?? 'slate');
 
-/// A [TxnRow] for [v]. Credits are masked by the row itself.
+/// Private amounts (plan §8.11): income. Refunds, cashback and the user's
+/// own transfers say nothing about what they earn.
+bool isPrivateAmount(TxnView v) => v.txn.kind == TxnKind.income;
+
+/// A [TxnRow] for [view].
 class TxnRowFor extends StatelessWidget {
   const TxnRowFor(this.view, {super.key, this.onTap});
   final TxnView view;
@@ -45,11 +49,13 @@ class TxnRowFor extends StatelessWidget {
     final PhoebeTokens t = context.tokens;
     return TxnRow(
       title: txnTitle(view),
-      caption: '${timeLabel(view.txn.occurredAt)} · ${accountLabel(view.account)}',
+      caption: '${view.txn.kind == TxnKind.transfer ? 'Transfer · ' : ''}${timeLabel(view.txn.occurredAt)} · ${accountLabel(view.account)}',
       paise: view.txn.amountPaise,
       icon: txnIcon(view),
       iconColor: txnColor(t, view),
       credit: view.txn.direction == TxnDirection.credit,
+      sensitive: isPrivateAmount(view),
+      transfer: view.txn.kind == TxnKind.transfer,
       onTap: onTap,
     );
   }

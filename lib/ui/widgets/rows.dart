@@ -38,7 +38,8 @@ class CategoryIconButton extends StatelessWidget {
 }
 
 /// One transaction (plan §8.4): icon, merchant over caption, amount right.
-/// Credits (income) are masked until revealed.
+/// Income is [sensitive]: masked until revealed. A [transfer] only moved
+/// money, so it is quiet and has no plus sign.
 class TxnRow extends StatelessWidget {
   const TxnRow({
     super.key,
@@ -48,6 +49,8 @@ class TxnRow extends StatelessWidget {
     required this.icon,
     required this.iconColor,
     this.credit = false,
+    this.sensitive = false,
+    this.transfer = false,
     this.onTap,
   });
 
@@ -57,6 +60,8 @@ class TxnRow extends StatelessWidget {
   final IconData icon;
   final Color iconColor;
   final bool credit;
+  final bool sensitive;
+  final bool transfer;
   final VoidCallback? onTap;
 
   @override
@@ -93,7 +98,12 @@ class TxnRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 12),
-            AmountText(paise, credit: credit, sensitive: credit),
+            AmountText(
+              paise,
+              credit: credit && !transfer,
+              sensitive: sensitive,
+              color: transfer ? t.textSecondary : null,
+            ),
           ],
         ),
       ),

@@ -154,7 +154,7 @@ class _KitchenSinkScreenState extends State<KitchenSinkScreen> {
                     paise: 3800000,
                     icon: LucideIcons.briefcase,
                     iconColor: c('periwinkle'),
-                    credit: true,
+                    credit: true, sensitive: true,
                   ),
                 ],
               ),

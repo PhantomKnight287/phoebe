@@ -16,11 +16,13 @@ import '../../ui/theme/typography.dart';
 import '../../ui/widgets/amounts.dart';
 import '../../ui/widgets/keys.dart';
 import '../../ui/widgets/picker.dart';
+import '../../ui/widgets/privacy.dart';
 import '../../ui/widgets/raised.dart';
 import '../../ui/widgets/rows.dart';
 import '../../ui/widgets/sheet.dart';
 import '../common/category_picker.dart';
 import '../common/txn_format.dart';
+import '../privacy/reveal.dart';
 import 'add_transaction_screen.dart';
 import 'note_sheet.dart';
 
@@ -85,12 +87,19 @@ class _TxnDetail extends ConsumerWidget {
                   ],
                 ),
                 const SizedBox(height: 10),
-                AmountText(
-                  paise,
-                  sensitive: credit,
-                  credit: credit,
-                  forcePaise: true,
-                  style: PhoebeText.hero(t).copyWith(fontSize: 46, height: 56 / 46, letterSpacing: -1.5),
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: AmountText(
+                        paise,
+                        sensitive: isPrivateAmount(v),
+                        credit: credit && !isTransfer,
+                        forcePaise: true,
+                        style: PhoebeText.hero(t).copyWith(fontSize: 46, height: 56 / 46, letterSpacing: -1.5),
+                      ),
+                    ),
+                    if (isPrivateAmount(v)) EyeButton(onRequestReveal: () => requestReveal(context, ref)),
+                  ],
                 ),
                 const SizedBox(height: 10),
                 RaisedCard(

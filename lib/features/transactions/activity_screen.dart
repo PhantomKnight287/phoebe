@@ -9,9 +9,11 @@ import '../../ui/theme/tokens.dart';
 import '../../ui/widgets/fields.dart';
 import '../../ui/widgets/header.dart';
 import '../../ui/widgets/picker.dart';
+import '../../ui/widgets/privacy.dart';
 import '../../ui/widgets/raised.dart';
 import '../../ui/widgets/rows.dart';
 import '../common/month_pill.dart';
+import '../privacy/reveal.dart';
 import '../common/txn_format.dart';
 import 'txn_detail_sheet.dart';
 
@@ -61,7 +63,13 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
       bottom: false,
       child: Column(
         children: <Widget>[
-          const ScreenHeader(title: 'Activity', trailing: <Widget>[MonthPill()]),
+          ScreenHeader(
+            title: 'Activity',
+            trailing: <Widget>[
+              EyeButton(onRequestReveal: () => requestReveal(context, ref)),
+              const MonthPill(),
+            ],
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(Dim.screenPad, 8, Dim.screenPad, 0),
             child: PhoebeTextField(
