@@ -385,6 +385,20 @@ domain logic can be built against hand-written `ParsedTxn` objects).
   says filter Activity; do that with M7).
 - Fixed: the Home category bar drew every category above ₹10 equally wide.
 
+- 2026-12-23 (user feedback): **back retraces tabs** (`AppShell`, each tab
+  once, out only from Home). **Only income is masked in lists**
+  (`isPrivateAmount`); transfers, refunds and cashback show, transfers in grey
+  with "Transfer ·" and no plus. The eye is on Activity and on an income's
+  detail sheet.
+- Matcher, from the phone's real misses: any bank debit within 30 min of an
+  equal card payment is that bill; a bank-to-bank transfer may take 5 days if
+  the user marked a side as Transfer or the payee is the other account's bank.
+  So `user_edited` + kind transfer means "find the other side", and
+  `user_edited` + any other kind means hands off. Verified on the phone: 23
+  bills and the 23 Nov HDFC to Axis transfer.
+- To debug on real data: a temporary `_diag` in `providers.dart` printing to
+  logcat, never committed, clean build installed afterwards.
+
 ## Repo map
 
 ```
