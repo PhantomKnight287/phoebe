@@ -151,7 +151,11 @@ logic can be built against hand-written `ParsedTxn` objects (no formats needed).
 - [x] `domain/credit/limits.dart`, `CreditLinesRepository`, `AccountEntry` /
       `groupEntries` (one card per line), card form sharing, Review suggestion.
 - [x] Both acceptance scenarios are tests (`transfers_test`, `credit_lines_test`).
-- [ ] On device: upgrade keeps the data, months look right, Axis 6478 + 3101.
+- [x] Phone upgraded to v3 on 2026-12-23: first start clean, all 7,660 events
+      there. Pre-upgrade copy (encrypted) at `files/phoebe-before-v3.db` in
+      the app's private storage: **delete it once the user confirms**, since
+      "Erase all data" does not know about it.
+- [ ] User to confirm: months look right, links are right, Axis 6478 + 3101.
 - [ ] `CHANGELOG.md` entries for M4 and M5 once checked on the phone.
 
 Next unblocked work: M7 (Home and Insights), then M7A.
