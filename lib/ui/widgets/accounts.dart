@@ -192,7 +192,16 @@ class AccountCard extends StatelessWidget {
   }
 }
 
+/// One card of a shared limit, as a chip on the shared card.
+class CardMember {
+  const CardMember({required this.last4, required this.outstandingPaise, this.onTap});
+  final String last4;
+  final int outstandingPaise;
+  final VoidCallback? onTap;
+}
+
 /// A credit card drawn as a card: outstanding, limit used, due date.
+/// With [members] it stands for several cards sharing one limit.
 class CreditCardCard extends StatelessWidget {
   const CreditCardCard({
     super.key,
@@ -201,6 +210,9 @@ class CreditCardCard extends StatelessWidget {
     required this.outstandingPaise,
     required this.limitUsed,
     required this.dueInDays,
+    this.availablePaise,
+    this.limitEstimated = false,
+    this.members = const <CardMember>[],
     this.onTap,
     this.width,
   });
@@ -209,9 +221,16 @@ class CreditCardCard extends StatelessWidget {
   final String last4;
   final int outstandingPaise;
 
-  /// 0..1
-  final double limitUsed;
+  /// 0..1; null when the limit is unknown.
+  final double? limitUsed;
   final int? dueInDays;
+
+  /// Shown instead of the percentage when known. Sensitive.
+  final int? availablePaise;
+
+  /// The limit behind [limitUsed] was worked out, not set.
+  final bool limitEstimated;
+  final List<CardMember> members;
   final VoidCallback? onTap;
   final double? width;
 
@@ -220,6 +239,7 @@ class CreditCardCard extends StatelessWidget {
     final PhoebeTokens t = context.tokens;
     final Color white = t.onCredit;
     final TextStyle s = TextStyle(fontFamily: PhoebeText.family, color: white);
+    final TextStyle small = s.copyWith(fontSize: 12.5, color: white.withValues(alpha: 0.85));
     return GestureDetector(
       onTapDown: onTap == null ? null : (_) => Haptics.light(),
       onTap: onTap,
@@ -327,12 +347,14 @@ class CreditCardCard extends StatelessWidget {
                     children: <Widget>[
                       Flexible(
                         child: Text(
-                          '•••• •••• •••• ${last4.isEmpty ? '••••' : last4}',
+                          members.length > 1
+                              ? '${members.length} cards, one limit'
+                              : '•••• •••• •••• ${last4.isEmpty ? '••••' : last4}',
                           maxLines: 1,
                           overflow: TextOverflow.clip,
                           style: s.copyWith(
                             fontSize: 14,
-                            letterSpacing: 3,
+                            letterSpacing: members.length > 1 ? 0 : 3,
                             color: white.withValues(alpha: 0.9),
                           ),
                         ),
@@ -350,7 +372,7 @@ class CreditCardCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 12),
                   ProgressBar(
-                    fraction: limitUsed,
+                    fraction: limitUsed ?? 0,
                     color: white,
                     trackColor: white.withValues(alpha: 0.17),
                   ),
@@ -359,15 +381,25 @@ class CreditCardCard extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: <Widget>[
                       Flexible(
-                        child: Text(
-                          '${(limitUsed * 100).round()}% of limit used',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: s.copyWith(
-                            fontSize: 12.5,
-                            color: white.withValues(alpha: 0.85),
-                          ),
-                        ),
+                        child: availablePaise == null
+                            ? Text(
+                                limitUsed == null ? 'Limit not set' : '${(limitUsed! * 100).round()}% of limit used',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: small,
+                              )
+                            : FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: <Widget>[
+                                    if (limitEstimated) Text('≈ ', style: small),
+                                    AmountText(availablePaise!, sensitive: true, style: small),
+                                    Text(' available', style: small),
+                                  ],
+                                ),
+                              ),
                       ),
                       const SizedBox(width: 8),
                       Text(
@@ -386,10 +418,55 @@ class CreditCardCard extends StatelessWidget {
                       ),
                     ],
                   ),
+                  if (members.length > 1) ...<Widget>[
+                    const SizedBox(height: 10),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: <Widget>[for (final CardMember m in members) _MemberChip(m, small)],
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MemberChip extends StatelessWidget {
+  const _MemberChip(this.member, this.style);
+  final CardMember member;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final PhoebeTokens t = context.tokens;
+    return Semantics(
+      button: member.onTap != null,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: member.onTap == null ? null : (_) => Haptics.selection(),
+        onTap: member.onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 36),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+            color: t.onCredit.withValues(alpha: 0.17),
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text('••${member.last4} ', style: style.copyWith(fontWeight: FontWeight.w700)),
+              AmountText(member.outstandingPaise, sensitive: true, style: style),
+            ],
+          ),
         ),
       ),
     );

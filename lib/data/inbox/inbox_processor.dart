@@ -91,6 +91,10 @@ class InboxProcessor {
   /// The seed dictionary version last applied to stored transactions.
   static const String seedRulesKey = 'seed_rules';
 
+  /// Set once transactions stored before available limits were read have
+  /// been looked at again.
+  static const String limitsReadKey = 'limits_read';
+
   /// Bump when account resolution changes, so failed events are retried.
   static const int resolverVersion = 4;
 
@@ -211,6 +215,34 @@ class InboxProcessor {
         );
   }
 
+  Future<void> _readOldLimits() async {
+    final SyncStateData? done =
+        await (_db.select(_db.syncState)..where((SyncState s) => s.key.equals(limitsReadKey))).getSingleOrNull();
+    if (done != null) return;
+    final List<TypedResult> rows = await (_db.select(_db.transactionSources).join(<Join>[
+      innerJoin(_db.rawEvents, _db.rawEvents.id.equalsExp(_db.transactionSources.rawEventId)),
+      innerJoin(_db.transactions, _db.transactions.id.equalsExp(_db.transactionSources.transactionId)),
+    ])
+          ..where(_db.transactions.availableLimitPaise.isNull() &
+              _db.rawEvents.source.equals(RawSource.sms.name) &
+              _db.rawEvents.body.lower().like('%limit%')))
+        .get();
+    await _db.transaction(() async {
+      for (final TypedResult r in rows) {
+        final RawEvent e = r.readTable(_db.rawEvents);
+        final ParseOutcome o = _registry.run(RawMessage(
+            source: e.source, origin: e.origin, receivedAt: e.receivedAt, title: e.title, body: e.body));
+        if (o is! Parsed || o.txn.availableLimitPaise == null) continue;
+        await (_db.update(_db.transactions)
+              ..where((Transactions t) => t.id.equals(r.read(_db.transactionSources.transactionId)!)))
+            .write(TransactionsCompanion(availableLimitPaise: Value<int?>(o.txn.availableLimitPaise)));
+      }
+      await _db.into(_db.syncState).insertOnConflictUpdate(
+            SyncStateCompanion.insert(key: limitsReadKey, value: 'true'),
+          );
+    });
+  }
+
   /// Moves inbox rows into `raw_events`; returns how many were new. Rows are
   /// deleted from the inbox only after they are committed here.
   Future<int> drain(RawInboxSource inbox) async {
@@ -241,6 +273,7 @@ class InboxProcessor {
   /// on one event marks it failed and never stops the rest.
   Future<void> processPending() async {
     await _applyNewSeedRules();
+    await _readOldLimits();
     final Categorizer categorizer = await _cats.load();
     for (final RawEvent e in await _raw.pending()) {
       try {

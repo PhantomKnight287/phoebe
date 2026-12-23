@@ -12,6 +12,7 @@ import 'data/repositories/raw_events_repository.dart';
 import 'data/repositories/accounts_repository.dart';
 import 'data/repositories/categories_repository.dart';
 import 'data/repositories/categorization_repository.dart';
+import 'data/repositories/credit_lines_repository.dart';
 import 'data/repositories/settings_repository.dart';
 import 'data/repositories/transactions_repository.dart';
 import 'data/repositories/transfers_repository.dart';
@@ -68,6 +69,20 @@ final Provider<TransfersRepository> transfersRepositoryProvider =
         ref.watch(databaseProvider),
         now: ref.watch(clockProvider),
       ),
+    );
+
+final Provider<CreditLinesRepository> creditLinesRepositoryProvider =
+    Provider<CreditLinesRepository>(
+      (Ref ref) => CreditLinesRepository(
+        ref.watch(databaseProvider),
+        now: ref.watch(clockProvider),
+      ),
+    );
+
+/// Cards whose messages suggest they share a limit.
+final StreamProvider<List<ShareSuggestion>> shareSuggestionsProvider =
+    StreamProvider<List<ShareSuggestion>>(
+      (Ref ref) => ref.watch(creditLinesRepositoryProvider).watchSuggestions(),
     );
 
 /// Open "Card bill payment?" questions, newest first.

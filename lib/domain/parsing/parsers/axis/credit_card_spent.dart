@@ -29,5 +29,6 @@ class AxisCreditCardSpent extends AxisSmsParser {
         accountLast4: x.group(2),
         instrument: InstrumentHint.creditCard,
         merchantRaw: x.group(8)!.trim(),
+        availableLimitPaise: parseAmountToken(x.group(9)!),
       );
 }

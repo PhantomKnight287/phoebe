@@ -6,6 +6,7 @@ import '../../data/db/database.dart';
 import '../../domain/enums.dart';
 import '../../domain/money.dart';
 import '../../data/repositories/accounts_repository.dart';
+import '../../data/repositories/credit_lines_repository.dart';
 import '../../providers.dart';
 import '../../ui/haptics.dart';
 import '../../ui/icons.dart';
@@ -47,6 +48,10 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
   String? _error;
   bool _saving = false;
 
+  /// The shared limit this card is on. While set, the limit and days on this
+  /// screen are the line's (plan §6.2).
+  CreditLine? _line;
+
   bool get _editing => widget.existing != null;
   bool get _isCard => _type == AccountType.creditCard;
 
@@ -66,6 +71,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
       ref.read(accountsRepositoryProvider).linkedCards(a.id).then((List<String> c) {
         if (mounted && _cards.text.isEmpty) _cards.text = c.join(', ');
       });
+      if (a.creditLineId != null) _loadLine(a.id);
     }
   }
 
@@ -77,6 +83,49 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
       c.dispose();
     }
     super.dispose();
+  }
+
+  Future<void> _loadLine(int cardId) async {
+    final CreditLine? l = await ref.read(creditLinesRepositoryProvider).lineOf(cardId);
+    final Account? a = await ref.read(accountsRepositoryProvider).byId(cardId);
+    if (!mounted || a == null) return;
+    setState(() {
+      _line = l;
+      final int? limit = l == null ? a.creditLimitPaise : l.limitPaise;
+      _limit.text = limit == null ? '' : _rupees(limit);
+      _statementDay.text = (l == null ? a.statementDay : l.statementDay)?.toString() ?? '';
+      _dueDay.text = (l == null ? a.dueDay : l.dueDay)?.toString() ?? '';
+    });
+  }
+
+  Future<void> _share() async {
+    final int id = widget.existing!.id;
+    final List<Account> others = (await ref.read(accountsRepositoryProvider).watchActive().first)
+        .where((Account a) =>
+            a.type == AccountType.creditCard && a.id != id && (_line == null || a.creditLineId != _line!.id))
+        .toList();
+    if (!mounted) return;
+    if (others.isEmpty) return _fail('Add the other card first');
+    final int? other = await showPicker<int>(
+      context,
+      title: 'Shares a limit with',
+      options: <PickerOption<int>>[
+        for (final Account a in others)
+          PickerOption<int>(value: a.id, label: a.name, subtitle: a.last4 == null ? a.institution : '••${a.last4}'),
+      ],
+    );
+    if (other == null) return;
+    // On a line already: the other card joins it. Otherwise join the other's.
+    final CreditLinesRepository lines = ref.read(creditLinesRepositoryProvider);
+    _line == null ? await lines.share(id, other) : await lines.share(other, id);
+    await _loadLine(id);
+    await Haptics.success();
+  }
+
+  Future<void> _stopSharing() async {
+    await ref.read(creditLinesRepositoryProvider).leave(widget.existing!.id);
+    await _loadLine(widget.existing!.id);
+    await Haptics.success();
   }
 
   static String _rupees(int paise) {
@@ -129,7 +178,19 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     final int id;
     if (_editing) {
       id = widget.existing!.id;
-      await repo.update(widget.existing!.copyWith(
+      // Fresh, because sharing changes the stored card while this is open.
+      final Account now = (await repo.byId(id))!;
+      final CreditLine? line = _isCard ? _line : null;
+      if (line != null) {
+        await ref.read(creditLinesRepositoryProvider).update(line.copyWith(
+              limitPaise: Value<int?>(limit),
+              statementDay: Value<int?>(_day(_statementDay)),
+              dueDay: Value<int?>(_day(_dueDay)),
+            ));
+      }
+      if (!_isCard && now.creditLineId != null) await ref.read(creditLinesRepositoryProvider).leave(id);
+      await repo.update(now.copyWith(
+        creditLineId: Value<int?>(line?.id),
         name: name,
         type: _type,
         institution: inst,
@@ -276,7 +337,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
               const SizedBox(height: 14),
               PhoebeTextField(
                 controller: _limit,
-                label: 'Credit limit',
+                label: _line == null ? 'Credit limit' : 'Shared credit limit',
                 hint: '0',
                 prefixText: '₹ ',
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -304,6 +365,22 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
                     ),
                   ),
                 ],
+              ),
+            ],
+            if (_editing && _isCard && widget.existing!.type == AccountType.creditCard) ...<Widget>[
+              const SizedBox(height: 14),
+              GhostKey(label: _line == null ? 'Shares a limit with…' : 'Add another card to this limit', onTap: _share),
+              if (_line != null) ...<Widget>[
+                const SizedBox(height: 10),
+                GhostKey(label: 'Stop sharing', onTap: _stopSharing),
+              ],
+              const SizedBox(height: 6),
+              Text(
+                _line == null
+                    ? 'For add-on, RuPay or virtual cards that use the same credit limit.'
+                    : 'The limit and days above belong to every card sharing it.',
+                style: PhoebeText.caption(t),
+                textAlign: TextAlign.center,
               ),
             ],
             if (_error != null) ...<Widget>[

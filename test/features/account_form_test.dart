@@ -91,4 +91,46 @@ void main() {
     expect(find.text('This is a debit card'), findsNothing);
     await teardown(tester);
   });
+
+  testWidgets('a card can share a limit with another, edit it once for both, and stop', (WidgetTester tester) async {
+    final AccountsRepository repo = AccountsRepository(db);
+    late Account a;
+    late int b;
+    await tester.runAsync(() async {
+      Future<int> card(String l, int? limit) => repo.add(AccountsCompanion.insert(
+          name: 'Axis $l', type: AccountType.creditCard, last4: Value<String?>(l), creditLimitPaise: Value<int?>(limit)));
+      a = (await repo.byId(await card('6478', null)))!;
+      b = await card('3101', 10000000);
+    });
+    final Finder list = find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first;
+    Future<void> tapText(String s) async {
+      await tester.scrollUntilVisible(find.text(s), 200, scrollable: list);
+      await tester.ensureVisible(find.text(s));
+      await tester.pump();
+      await tester.tap(find.text(s));
+      await settle(tester);
+    }
+
+    await pumpForm(tester, a);
+    await tapText('Shares a limit with…');
+    await tester.tap(find.text('Axis 3101'));
+    await settle(tester);
+    expect(find.text('Shared credit limit'), findsOneWidget);
+    expect(find.text('100000'), findsOneWidget, reason: 'taken from the other card');
+    await tester.enterText(find.widgetWithText(TextField, '100000'), '150000');
+    await tapText('Save changes');
+    await tester.runAsync(() async {
+      final CreditLine l = await db.select(db.creditLines).getSingle();
+      expect(l.limitPaise, 15000000);
+      expect(((await repo.byId(a.id))!.creditLineId, (await repo.byId(b))!.creditLineId), (l.id, l.id));
+      a = (await repo.byId(a.id))!;
+    });
+
+    await tester.pump(const Duration(milliseconds: 500));
+    await pumpForm(tester, a);
+    await tapText('Stop sharing');
+    expect(find.text('Shares a limit with…'), findsOneWidget);
+    await tester.runAsync(() async => expect(await db.select(db.creditLines).get(), isEmpty));
+    await teardown(tester);
+  });
 }

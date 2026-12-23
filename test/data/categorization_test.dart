@@ -66,6 +66,13 @@ void main() {
     expect(await repo.watchNeedsCategory().first, isEmpty);
   });
 
+  test('renaming a built-in category keeps its automatic matches', () async {
+    final int food = await cat('Food & Dining');
+    await (db.update(db.categories)..where((Categories c) => c.id.equals(food))).write(const CategoriesCompanion(name: Value<String>('Eating out')));
+    await see('ZOMATO');
+    expect((await txns()).single.categoryId, food);
+  });
+
   test('an unknown merchant has confidence 0 and needs a category; a credit does not', () async {
     await see('XYZ ENTERPRISES');
     await see('XYZ ENTERPRISES', credit: true);

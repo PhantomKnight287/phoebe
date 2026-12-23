@@ -7,11 +7,13 @@ import 'package:phoebe/data/db/database.dart';
 import 'package:phoebe/data/db/tables.dart';
 import 'package:phoebe/data/repositories/transfers_repository.dart';
 import 'package:phoebe/domain/enums.dart';
+import 'package:phoebe/features/accounts/accounts_screen.dart';
 import 'package:phoebe/features/home/home_screen.dart';
 import 'package:phoebe/features/review/review_screen.dart';
 import 'package:phoebe/features/transactions/txn_detail_sheet.dart';
 import 'package:phoebe/providers.dart';
 import 'package:phoebe/ui/theme/theme.dart';
+import 'package:phoebe/ui/widgets/accounts.dart';
 import 'package:phoebe/ui/widgets/privacy.dart';
 
 void main() {
@@ -194,6 +196,31 @@ void main() {
     await settle(tester);
     final Txn t = (await tester.runAsync(() => db.select(db.transactions).getSingle()))!;
     expect((t.kind, t.userEdited), (TxnKind.transfer, true));
+    await teardown(tester);
+  });
+
+  testWidgets('cards that share a limit are offered and become one card', (WidgetTester tester) async {
+    await seed(tester, () async {
+      Future<void> card(String l, int spent, int left, int at) async {
+        final int c = await db.into(db.accounts).insert(AccountsCompanion.insert(name: 'Axis $l', type: AccountType.creditCard, last4: Value<String?>(l)));
+        await db.into(db.transactions).insert(TransactionsCompanion.insert(
+            accountId: c, direction: TxnDirection.debit, amountPaise: spent, occurredAt: at, kind: TxnKind.expense, merchantRaw: Value<String>('M$l'),
+            categoryId: const Value<int?>(1), availableLimitPaise: Value<int?>(left), createdAt: 1, updatedAt: 1));
+      }
+
+      await card('6478', 100000, 9900000, 10);
+      await card('3101', 250000, 9650000, 20);
+    });
+    await pump(tester, (_) => const ReviewScreen());
+    expect(find.text('Do these cards share a limit?'), findsOneWidget);
+    await tester.tap(find.text('Combine'));
+    await settle(tester);
+    expect(find.text('Nothing to review.'), findsOneWidget);
+    await pump(tester, (_) => const AccountsScreen());
+    expect(find.byType(CreditCardCard), findsOneWidget);
+    expect(find.text('2 cards, one limit'), findsOneWidget);
+    expect(find.text('••3101 '), findsOneWidget);
+    expect(find.textContaining('96,500'), findsNothing, reason: 'masked');
     await teardown(tester);
   });
 

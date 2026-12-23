@@ -24,5 +24,6 @@ class HdfcCardPaymentReceived extends HdfcSmsParser {
         accountLast4: x.group(2),
         instrument: InstrumentHint.creditCard,
         looksLikeCardBillPayment: true,
+        availableLimitPaise: parseAmountToken(x.group(6)!),
       );
 }

@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/db/database.dart';
 import '../../data/repositories/accounts_repository.dart';
 import '../../data/repositories/transactions_repository.dart';
-import '../../domain/enums.dart';
 import '../../domain/time.dart';
 import '../../providers.dart';
 import '../../ui/haptics.dart';
@@ -17,6 +16,7 @@ import '../../ui/widgets/charts.dart';
 import '../../ui/widgets/privacy.dart';
 import '../../ui/widgets/raised.dart';
 import '../../ui/widgets/rows.dart';
+import '../common/credit_entry_card.dart';
 import '../common/month_pill.dart';
 import '../common/txn_format.dart';
 import '../privacy/reveal.dart';
@@ -43,10 +43,11 @@ class HomeScreen extends ConsumerWidget {
     final int income = ref.watch(monthIncomeProvider).asData?.value ?? 0;
     final List<int> daily = ref.watch(last30DaysProvider).asData?.value ?? List<int>.filled(30, 0);
     final List<TxnView> recent = ref.watch(recentTransactionsProvider).asData?.value ?? const <TxnView>[];
-    final List<AccountSummary> accounts =
-        ref.watch(accountSummariesProvider).asData?.value ?? const <AccountSummary>[];
+    final List<AccountEntry> accounts =
+        groupEntries(ref.watch(accountSummariesProvider).asData?.value ?? const <AccountSummary>[]);
     final int waiting = ref.watch(needsCategoryProvider).asData?.value.length ?? 0;
-    final int bills = ref.watch(billQuestionsProvider).asData?.value.length ?? 0;
+    final int others = (ref.watch(billQuestionsProvider).asData?.value.length ?? 0) +
+        (ref.watch(shareSuggestionsProvider).asData?.value.length ?? 0);
     final int today = istStartOfDay(now);
 
     String? nameOf(int? id) => cats.where((Category c) => c.id == id).firstOrNull?.name;
@@ -132,10 +133,10 @@ class HomeScreen extends ConsumerWidget {
               ),
             ),
           ],
-          if (waiting + bills > 0)
+          if (waiting + others > 0)
             Padding(
               padding: const EdgeInsets.fromLTRB(Dim.screenPad, 16, Dim.screenPad, 0),
-              child: _ReviewRow(categories: waiting, others: bills),
+              child: _ReviewRow(categories: waiting, others: others),
             ),
           const SizedBox(height: Dim.sectionGap),
           Padding(
@@ -193,20 +194,10 @@ class HomeScreen extends ConsumerWidget {
     );
   }
 
-  Widget _stripCard(PhoebeTokens t, AccountSummary s, int i, int now) {
+  Widget _stripCard(PhoebeTokens t, AccountEntry e, int i, int now) {
+    if (e.isCard) return CreditEntryCard(e, now: now, width: 290, onOpen: (_) => onOpenTab(3));
+    final AccountSummary s = e.first;
     final Account a = s.account;
-    if (a.type == AccountType.creditCard) {
-      final int limit = a.creditLimitPaise ?? 0;
-      return CreditCardCard(
-        width: 290,
-        name: a.name,
-        last4: a.last4 ?? '',
-        outstandingPaise: s.balancePaise,
-        limitUsed: limit <= 0 ? 0 : (s.balancePaise / limit).clamp(0.0, 1.0),
-        dueInDays: a.dueDay == null ? null : daysUntilDayOfMonth(now, a.dueDay!),
-        onTap: () => onOpenTab(3),
-      );
-    }
     return AccountCard(
       width: 290,
       name: a.name,

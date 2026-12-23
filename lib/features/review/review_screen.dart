@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/db/database.dart';
 import '../../data/repositories/categorization_repository.dart';
+import '../../data/repositories/credit_lines_repository.dart';
 import '../../data/repositories/transactions_repository.dart';
 import '../../data/repositories/transfers_repository.dart';
 import '../../domain/money.dart';
@@ -49,12 +50,16 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     await Haptics.success();
   }
 
+  static Widget _padded(Widget child) => Padding(padding: const EdgeInsets.only(bottom: 12), child: child);
+
   @override
   Widget build(BuildContext context) {
     final PhoebeTokens t = context.tokens;
     final List<TxnView>? waiting = ref.watch(needsCategoryProvider).asData?.value;
     final List<ReviewItem> items = groupForReview(waiting ?? const <TxnView>[]);
     final List<BillAsk> bills = ref.watch(billQuestionsProvider).asData?.value ?? const <BillAsk>[];
+    final List<ShareSuggestion> shares =
+        ref.watch(shareSuggestionsProvider).asData?.value ?? const <ShareSuggestion>[];
     final List<Category> top = ref.watch(_topProvider).asData?.value ?? const <Category>[];
     return Scaffold(
       backgroundColor: t.bg,
@@ -85,21 +90,20 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
             Expanded(
               child: waiting == null
                   ? const SizedBox.shrink()
-                  : items.isEmpty && bills.isEmpty
+                  : items.isEmpty && bills.isEmpty && shares.isEmpty
                       ? const Center(child: EmptyState(message: 'Nothing to review.'))
                       : ListView.builder(
                           padding: const EdgeInsets.fromLTRB(Dim.screenPad, 4, Dim.screenPad, 24),
-                          itemCount: bills.length + items.length,
-                          itemBuilder: (_, int i) {
-                            final bool bill = i < bills.length;
-                            return Padding(
-                              key: ValueKey<int>(bill
-                                  ? bills[i].debit.txn.id
-                                  : items[i - bills.length].newest.txn.id),
-                              padding: const EdgeInsets.only(bottom: 12),
-                              child: bill ? _BillCard(bills[i]) : _ReviewCard(items[i - bills.length], top),
-                            );
-                          },
+                          itemCount: shares.length + bills.length + items.length,
+                          itemBuilder: (_, int i) => _padded(
+                            i < shares.length
+                                ? _ShareCard(shares[i], key: ValueKey<String>('s${shares[i].a.id}-${shares[i].b.id}'))
+                                : i < shares.length + bills.length
+                                    ? _BillCard(bills[i - shares.length],
+                                        key: ValueKey<int>(bills[i - shares.length].debit.txn.id))
+                                    : _ReviewCard(items[i - shares.length - bills.length], top,
+                                        key: ValueKey<int>(items[i - shares.length - bills.length].newest.txn.id)),
+                          ),
                         ),
             ),
           ],
@@ -115,10 +119,75 @@ final _topProvider = FutureProvider.autoDispose<List<Category>>(
   (Ref ref) => ref.watch(categorizationRepositoryProvider).topCategories(),
 );
 
+/// "These cards share a limit?" (plan §6.2). Never combined without a yes.
+class _ShareCard extends ConsumerWidget {
+  const _ShareCard(this.pair, {super.key});
+  final ShareSuggestion pair;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final PhoebeTokens t = context.tokens;
+    final CreditLinesRepository repo = ref.read(creditLinesRepositoryProvider);
+    return RaisedCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              CategoryIconButton(icon: LucideIcons.creditCard, color: t.category('periwinkle')),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Text('Do these cards share a limit?', style: PhoebeText.headline(t)),
+                    Text(
+                      'Spending on ${accountLabel(pair.a)} and ${accountLabel(pair.b)} lowers the same available limit.',
+                      style: PhoebeText.caption(t),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: GhostKey(
+                  label: 'Not shared',
+                  height: Dim.minTouch,
+                  onTap: () async {
+                    await repo.dismiss(pair);
+                    await Haptics.success();
+                  },
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: GhostKey(
+                  label: 'Combine',
+                  height: Dim.minTouch,
+                  onTap: () async {
+                    await repo.share(pair.b.id, pair.a.id);
+                    await Haptics.success();
+                  },
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// "Card bill payment?" (mock review.html). The bank side's amount is a
 /// debit, so it is not masked.
 class _BillCard extends ConsumerWidget {
-  const _BillCard(this.ask);
+  const _BillCard(this.ask, {super.key});
   final BillAsk ask;
 
   @override
@@ -177,7 +246,7 @@ class _BillCard extends ConsumerWidget {
 }
 
 class _ReviewCard extends ConsumerWidget {
-  const _ReviewCard(this.item, this.top);
+  const _ReviewCard(this.item, this.top, {super.key});
   final ReviewItem item;
   final List<Category> top;
 

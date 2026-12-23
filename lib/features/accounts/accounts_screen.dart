@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/db/database.dart';
 import '../../data/repositories/accounts_repository.dart';
 import '../../domain/enums.dart';
-import '../../domain/time.dart';
 import '../../providers.dart';
 import '../../ui/haptics.dart';
 import '../../ui/icons.dart';
@@ -15,6 +14,7 @@ import '../../ui/widgets/privacy.dart';
 import '../../ui/widgets/raised.dart';
 import '../../ui/widgets/rows.dart';
 import '../../ui/widgets/sheet.dart';
+import '../common/credit_entry_card.dart';
 import '../privacy/reveal.dart';
 import 'account_form_screen.dart';
 
@@ -78,7 +78,8 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                     loading: () => const SizedBox.shrink(),
                     error: (Object e, StackTrace s) =>
                         const Center(child: EmptyState(message: 'Could not load accounts.')),
-                    data: (List<AccountSummary> list) {
+                    data: (List<AccountSummary> all) {
+                      final List<AccountEntry> list = groupEntries(all);
                       if (list.isEmpty) {
                         return Center(
                           child: EmptyState(
@@ -103,20 +104,10 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
     );
   }
 
-  Widget _card(PhoebeTokens t, AccountSummary s, int index, int now) {
+  Widget _card(PhoebeTokens t, AccountEntry e, int index, int now) {
+    if (e.isCard) return CreditEntryCard(e, now: now, onOpen: _openForm);
+    final AccountSummary s = e.first;
     final Account a = s.account;
-    if (a.type == AccountType.creditCard) {
-      final int limit = a.creditLimitPaise ?? 0;
-      final double used = limit <= 0 ? 0 : (s.balancePaise / limit).clamp(0.0, 1.0);
-      return CreditCardCard(
-        name: a.name,
-        last4: a.last4 ?? '',
-        outstandingPaise: s.balancePaise,
-        limitUsed: used,
-        dueInDays: a.dueDay == null ? null : daysUntilDayOfMonth(now, a.dueDay!),
-        onTap: () => _openForm(a),
-      );
-    }
     return AccountCard(
       name: a.name,
       last4: a.last4 == null || a.last4!.isEmpty ? _typeLabel(a.type) : '••${a.last4}',

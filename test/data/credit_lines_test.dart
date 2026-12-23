@@ -1,0 +1,141 @@
+import 'package:drift/drift.dart' hide isNull, isNotNull;
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:phoebe/data/db/database.dart';
+import 'package:phoebe/data/db/tables.dart';
+import 'package:phoebe/data/inbox/inbox_processor.dart';
+import 'package:phoebe/data/repositories/accounts_repository.dart';
+import 'package:phoebe/data/repositories/credit_lines_repository.dart';
+import 'package:phoebe/domain/enums.dart';
+import 'package:phoebe/domain/parsing/parsers/all.dart';
+import 'package:phoebe/domain/parsing/raw_message.dart';
+import 'package:phoebe/domain/parsing/registry.dart';
+import 'package:phoebe/domain/time.dart';
+
+void main() {
+  late PhoebeDatabase db;
+  late CreditLinesRepository lines;
+  late AccountsRepository accounts;
+  late InboxProcessor proc;
+  int at = fromIst(2026, 12, 20, 10);
+  final int from = fromIst(2026, 12, 1), to = fromIst(2027, 1, 1);
+
+  setUp(() {
+    db = PhoebeDatabase(NativeDatabase.memory());
+    lines = CreditLinesRepository(db, now: () => 1);
+    accounts = AccountsRepository(db);
+    proc = InboxProcessor(db, ParserRegistry(allParsers), now: () => to);
+    at = fromIst(2026, 12, 20, 10);
+  });
+  tearDown(() => db.close());
+
+  RawMessage sms(String body) => RawMessage(source: RawSource.sms, origin: 'AX-AXISBK-S', receivedAt: at += 60000, body: body);
+  // The shapes of the committed Axis fixtures.
+  Future<void> spend(String card, String rs, String left, {String m = 'District Mo'}) async {
+    final DateTime w = istWall(at + 60000);
+    String two(int n) => n.toString().padLeft(2, '0');
+    await proc.importMessages(<RawMessage>[
+      sms('Spent INR $rs \nusing Axis Bank Credit Card no. XX$card on ${two(w.day)}-${two(w.month)}-26 ${two(w.hour)}:${two(w.minute)}:00 IST at \n$m. \n'
+          'Avl limit: INR $left. Not you? SMS BLOCK $card to +919951860002.'),
+    ]);
+  }
+  Future<void> pay(String card, String rs) async => proc.importMessages(<RawMessage>[
+        sms('Payment of INR $rs has been received towards your Axis Bank Credit Card XX$card on 20-12-26 - Axis Bank'),
+      ]);
+  Future<int> id(String last4) async =>
+      (await (db.select(db.accounts)..where((Accounts a) => a.last4.equals(last4))).getSingle()).id;
+  Future<List<AccountEntry>> entries() async =>
+      groupEntries(await accounts.watchSummaries(monthStart: from, monthEnd: to).first);
+
+  test('acceptance: Axis 6478 and add-on 3101 on one line', () async {
+    await spend('6478', '1000.00', '99000.00');
+    await spend('3101', '2500.50', '96499.50');
+    await lines.share(await id('6478'), await id('3101'));
+    await lines.update((await db.select(db.creditLines).getSingle()).copyWith(limitPaise: const Value<int?>(10000000), dueDay: const Value<int?>(5)));
+
+    AccountEntry e = (await entries()).single;
+    expect(e.members, hasLength(2));
+    expect((e.outstandingPaise, e.status.available, e.dueDay), (350050, 9649950, 5));
+
+    await spend('6478', '499.50', '96000.00');
+    e = (await entries()).single;
+    expect(e.status.available, 9600000);
+
+    await pay('6478', '4000.00');
+    e = (await entries()).single;
+    expect((e.outstandingPaise, e.status.available), (0, 10000000));
+  });
+
+  test('a card on its own uses its own limit and due day', () async {
+    await db.into(db.accounts).insert(AccountsCompanion.insert(
+        name: 'C', type: AccountType.creditCard, creditLimitPaise: const Value<int?>(1000), openingBalancePaise: const Value<int>(250), dueDay: const Value<int?>(9)));
+    final AccountEntry e = (await entries()).single;
+    expect((e.line, e.status.available, e.status.used, e.dueDay), (null, 750, 0.25, 9));
+  });
+
+  test('messages stored before limits were read are read again, once', () async {
+    await spend('6478', '1000.00', '99000.00');
+    await db.update(db.transactions).write(const TransactionsCompanion(availableLimitPaise: Value<int?>(null)));
+    await (db.delete(db.syncState)..where((SyncState s) => s.key.equals(InboxProcessor.limitsReadKey))).go();
+    await proc.processPending();
+    expect((await db.select(db.transactions).getSingle()).availableLimitPaise, 9900000);
+  });
+
+  group('sharing', () {
+    Future<int> card(String l, {int? limit, int? due}) => db.into(db.accounts).insert(AccountsCompanion.insert(
+        name: 'Card $l', type: AccountType.creditCard, last4: Value<String?>(l), creditLimitPaise: Value<int?>(limit), dueDay: Value<int?>(due)));
+
+    test('the line starts from what the cards had; a third card joins it', () async {
+      final int a = await card('1111'), b = await card('2222', limit: 500, due: 7), c = await card('3333', limit: 9);
+      await lines.share(a, b);
+      final CreditLine l = await db.select(db.creditLines).getSingle();
+      expect((l.limitPaise, l.dueDay), (500, 7));
+      await lines.share(c, a);
+      expect(await db.select(db.creditLines).get(), hasLength(1));
+      expect((await db.select(db.accounts).get()).every((Account x) => x.creditLineId == l.id), isTrue);
+    });
+    test('when one card is left the line goes and that card keeps the limit', () async {
+      final int a = await card('1111'), b = await card('2222', limit: 500, due: 7);
+      await lines.share(a, b);
+      await lines.leave(b);
+      expect(await db.select(db.creditLines).get(), isEmpty);
+      final Account left = (await accounts.byId(a))!;
+      expect((left.creditLineId, left.creditLimitPaise, left.dueDay), (null, 500, 7));
+    });
+    test('a member turned into a debit card leaves no broken line behind', () async {
+      final int bank = await db.into(db.accounts).insert(AccountsCompanion.insert(name: 'B', type: AccountType.bank));
+      final int a = await card('1111'), b = await card('2222', limit: 500);
+      await lines.share(a, b);
+      await accounts.makeDebitCardOf(cardId: b, bankId: bank);
+      expect(await db.select(db.creditLines).get(), isEmpty);
+      expect((await accounts.byId(a))!.creditLineId, isNull);
+    });
+    test('only cards can share', () async {
+      final int bank = await db.into(db.accounts).insert(AccountsCompanion.insert(name: 'B', type: AccountType.bank));
+      expect(() async => lines.share(await card('1111'), bank), throwsArgumentError);
+    });
+  });
+
+  group('suggestion', () {
+    test('two cards of one bank with one falling limit are offered, never joined by themselves', () async {
+      await spend('6478', '1000.00', '99000.00');
+      await spend('3101', '2500.00', '96500.00');
+      final ShareSuggestion s = (await lines.watchSuggestions().first).single;
+      expect(<String?>{s.a.last4, s.b.last4}, <String>{'6478', '3101'});
+      expect(await db.select(db.creditLines).get(), isEmpty);
+      await lines.share(s.a.id, s.b.id);
+      expect(await lines.watchSuggestions().first, isEmpty);
+    });
+    test('"not shared" is remembered', () async {
+      await spend('6478', '1000.00', '99000.00');
+      await spend('3101', '2500.00', '96500.00');
+      await lines.dismiss((await lines.watchSuggestions().first).single);
+      expect(await lines.watchSuggestions().first, isEmpty);
+    });
+    test('separate limits are not offered', () async {
+      await spend('6478', '1000.00', '99000.00');
+      await spend('3101', '2500.00', '40000.00');
+      expect(await lines.watchSuggestions().first, isEmpty);
+    });
+  });
+}

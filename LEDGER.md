@@ -29,7 +29,7 @@ Last updated: 2026-12-23 (M4 categorisation session). Update the date each time.
 | M2 SMS capture, parser framework, debug inbox | **In progress.** 20 HDFC + 6 Axis parsers, dedup, linked cards, auto-created accounts; on-device check with the user pending |
 | M3 Notification listener | Not started. Needs user notification samples |
 | M4 Dedup and categorisation | **Code and tests done**; notifications never run on a phone yet (checklist below) |
-| M5 Transfers and credit cards | Not started |
+| M5 Transfers and credit cards | **Code and tests done**; checking on the phone (checklist below) |
 | M6 Email (IMAP) | Not started. Needs user email samples |
 | M7 Home and Insights (and widgets) | Not started |
 | M7A Groups and Funds | Not started |
@@ -136,7 +136,25 @@ logic can be built against hand-written `ParsedTxn` objects (no formats needed).
       acceptance; `forget` covers one merchant at a time meanwhile.
 - [ ] `CHANGELOG.md` entry once the device check passes.
 
-Next unblocked work: M5 (transfer matcher, refunds, credit lines, schema v3).
+## M5 checklist (transfers and credit cards)
+
+- [x] **Schema v3**: `credit_lines`, `accounts.credit_line_id`,
+      `transactions.available_limit_paise`, `categories.seed_key` (renaming a
+      built-in category keeps its rules). Migration tests start from the real
+      old schema, `test/data/schemas/v2.sql`; **dump the next one before every
+      schema change**. Steps must be safe to rerun (`_addColumn`).
+- [x] `domain/transfers/matcher.dart` (pure) and `TransfersRepository`
+      (`apply` after every processing run, `answerBill`, `unlink`, own VPAs).
+- [x] **One spend definition**: `spendRowsSql` for totals, `TxnView.spendPaise`
+      for rows. A refund comes off the day, category and account of its
+      purchase; one with no known purchase, off the day it arrived.
+- [x] `domain/credit/limits.dart`, `CreditLinesRepository`, `AccountEntry` /
+      `groupEntries` (one card per line), card form sharing, Review suggestion.
+- [x] Both acceptance scenarios are tests (`transfers_test`, `credit_lines_test`).
+- [ ] On device: upgrade keeps the data, months look right, Axis 6478 + 3101.
+- [ ] `CHANGELOG.md` entries for M4 and M5 once checked on the phone.
+
+Next unblocked work: M7 (Home and Insights), then M7A.
 
 ## M1 checklist (finished 2026-12-21; kept for reference)
 
@@ -348,9 +366,20 @@ domain logic can be built against hand-written `ParsedTxn` objects).
 - Added `flutter_local_notifications` (plan §1): needs `compileSdk 37` and
   core library desugaring. It pulls in `http` through its web part; Phoebe
   never calls it.
-- **Known gap:** seed rules and Axio categories find a category by *name*,
-  so renaming a built-in category stops its automatic matches. Fix with a
-  `seed_key` column in schema v3 (M5).
+
+- 2026-12-23 M5 choices: a debit that says "credit card" or a known card's
+  last 4 is a bill at once; CRED/BBPS/BillDesk, or an unlabelled debit equal
+  to a card credit, is only a **question** in Review (stored in `sync_state`
+  `bill_questions`; kept out of "needs a category" until answered no). With no
+  card side, only the last 90 days are asked about.
+- Money back into a bank is a refund only from a **recognised shop**: a friend
+  paying you back stays income. Self transfers skip recognised purchases.
+- Undo sets `user_edited`, which is how the matcher knows to leave it alone.
+- `TransactionsRepository.delete` removes the other leg only if no message is
+  behind it. It used to delete both sides of any link.
+- Tapping a member chip on a shared card opens that card's form (plan §9.5
+  says filter Activity; do that with M7).
+- Fixed: the Home category bar drew every category above ₹10 equally wide.
 
 ## Repo map
 
