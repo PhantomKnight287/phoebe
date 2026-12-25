@@ -84,4 +84,20 @@ void main() {
     expect((await db.select(db.categories).get()).map((Category c) => c.countsAsSpend), <bool>[true, true]);
     expect((await db.customSelect('PRAGMA user_version').getSingle()).read<int>('user_version'), db.schemaVersion);
   });
+
+  test('rules made for masked payees keep working once the star is dropped', () async {
+    final Directory tmp = Directory.systemTemp.createTempSync('phoebe_mig');
+    addTearDown(() => tmp.deleteSync(recursive: true));
+    final File f = File('${tmp.path}/db.sqlite');
+    final Database raw = sqlite3.open(f.path);
+    raw.execute(File('test/data/schemas/v3.sql').readAsStringSync());
+    raw.execute("INSERT INTO categories (id, name, icon, color_token) VALUES (1, 'Food', 'x', 'sky')");
+    raw.execute("INSERT INTO merchant_rules (match_type, pattern, category_id, origin, created_at) VALUES ('vpa', '*8051@ybl', 1, 'user', 1)");
+    raw.execute("INSERT INTO merchants (normalized_key, display_name) VALUES ('*8051@ybl', '*8051@ybl'), ('8051@ybl', 'x')");
+    raw.close();
+    final PhoebeDatabase db = PhoebeDatabase(NativeDatabase(f));
+    addTearDown(db.close);
+    expect((await db.select(db.merchantRules).get()).single.pattern, '8051@ybl');
+    expect(await db.select(db.merchants).get(), isNotEmpty);
+  });
 }

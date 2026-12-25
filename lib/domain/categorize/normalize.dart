@@ -81,7 +81,8 @@ String displayMerchant(String raw) {
 /// they are kept). Empty when the message names no merchant.
 String merchantKey(String merchant, String? vpa) {
   final String m = merchant.trim();
-  if (m.contains('@')) return m.toLowerCase();
+  // HDFC masks some UPI ids ("*2917@ybl"); other sources drop the star.
+  if (m.contains('@')) return m.toLowerCase().replaceFirst(RegExp(r'^\*+'), '');
   final String n = normalizeMerchant(m);
   if (n.isEmpty) return m.isEmpty ? (vpa ?? '').trim().toLowerCase() : '';
   return _notAMerchant.hasMatch(n) ? '' : n;

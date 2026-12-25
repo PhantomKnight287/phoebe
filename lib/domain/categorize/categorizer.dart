@@ -42,7 +42,8 @@ class Categorizer {
 
   Guess guess({required String merchant, String? vpa}) {
     final String key = merchantKey(merchant, vpa);
-    final String address = (merchant.contains('@') ? merchant : vpa ?? '').trim().toLowerCase();
+    final String address =
+        (merchant.contains('@') ? merchant : vpa ?? '').trim().toLowerCase().replaceFirst(RegExp(r'^\*+'), '');
     for (final UserRule r in userRules) {
       if (_matches(r, key, address)) return Guess(r.categoryId, 100);
     }

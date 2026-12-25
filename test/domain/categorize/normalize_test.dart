@@ -33,6 +33,7 @@ void main() {
       expect(merchantKey('9876501234@ybl', null), '9876501234@ybl');
       expect(merchantKey('Shop.One@OKSBI', null), 'shop.one@oksbi');
     });
+    test("the bank's mask star is not part of who it is", () => expect(merchantKey('*2917@YBL', null), '2917@ybl'));
     test('a name wins over the VPA', () => expect(merchantKey('Ravi Kumar', 'ravi@ybl'), 'ravi kumar'));
     test('no name falls back to the VPA', () => expect(merchantKey('', 'ravi@ybl'), 'ravi@ybl'));
     test('labels that name no merchant give no key, so no rule is learned from them', () {

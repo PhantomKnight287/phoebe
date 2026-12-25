@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/account_label.dart';
 import '../../data/repositories/transactions_repository.dart';
-import '../../domain/categorize/normalize.dart';
 import '../../domain/enums.dart';
 import '../../domain/time.dart';
 import '../../ui/icons.dart';
@@ -22,8 +21,7 @@ String kindLabel(TxnKind k) => switch (k) {
 
 /// Merchant, else the note, else the category, else the kind.
 String txnTitle(TxnView v) {
-  final String merchant = displayMerchant(v.txn.merchantRaw);
-  if (merchant.isNotEmpty) return merchant;
+  if (v.name.isNotEmpty) return v.name;
   if (v.txn.note.trim().isNotEmpty) return v.txn.note.trim();
   return v.category?.name ?? kindLabel(v.txn.kind);
 }

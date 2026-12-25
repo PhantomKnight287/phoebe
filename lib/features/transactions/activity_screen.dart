@@ -46,7 +46,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
     if (_categoryId != _all && v.txn.categoryId != _categoryId) return false;
     if (_kind != null && v.txn.kind != _kind) return false;
     if (q.isEmpty) return true;
-    final String hay = '${v.txn.merchantRaw} ${v.txn.note} ${v.category?.name ?? ''} ${v.account.name}'
+    final String hay = '${v.name} ${v.txn.merchantRaw} ${v.txn.note} ${v.category?.name ?? ''} ${v.account.name}'
         .toLowerCase();
     return hay.contains(q) || '${v.txn.amountPaise ~/ 100}'.contains(q);
   }

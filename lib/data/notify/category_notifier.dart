@@ -1,4 +1,3 @@
-import '../../domain/categorize/normalize.dart';
 import '../../domain/money.dart';
 import '../../domain/time.dart';
 import '../account_label.dart';
@@ -130,8 +129,7 @@ class CategoryNotifier {
   static CategoryNote _note(ReviewItem i, List<NoteAction> actions) {
     final Txn t = i.newest.txn;
     final Account a = i.newest.account;
-    final String name = displayMerchant(t.merchantRaw);
-    final String who = name.isEmpty ? 'Unknown merchant' : name;
+    final String who = i.newest.name.isEmpty ? 'Unknown merchant' : i.newest.name;
     return CategoryNote(
       id: noteId(t.id),
       txnId: t.id,

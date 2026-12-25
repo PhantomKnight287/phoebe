@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../domain/categorize/normalize.dart';
 import '../../domain/enums.dart';
 import '../../domain/parsing/parsed_txn.dart';
 import '../../domain/time.dart';
@@ -8,16 +9,28 @@ import '../db/tables.dart';
 
 /// A transaction row plus what the UI needs to draw it.
 class TxnView {
-  const TxnView({required this.txn, required this.account, this.category, this.spendPaise = 0});
+  const TxnView({required this.txn, required this.account, this.category, this.spendPaise = 0, this.givenName});
   final Txn txn;
   final Account account;
   final Category? category;
+
+  /// What the user calls this payee, if they renamed it.
+  final String? givenName;
+
+  /// The payee as people would write it; empty when nobody is named.
+  String get name => givenName ?? displayMerchant(txn.merchantRaw);
 
   /// What this row adds to spending: a purchase less its refunds; minus the
   /// amount for a refund whose purchase is unknown; 0 for everything else.
   /// Summed over a month's rows it equals the month's total.
   final int spendPaise;
 }
+
+/// Names the user gave payees, by merchant key.
+Future<Map<String, String>> loadPayeeNames(PhoebeDatabase db) async => <String, String>{
+      for (final Merchant m in await db.select(db.merchants).get())
+        if (m.displayName.isNotEmpty) m.normalizedKey: m.displayName,
+    };
 
 /// The spend definition (plan §6), in one place: one row per thing that
 /// changes a spend figure, as (account_id, category_id, at, paise).
@@ -268,7 +281,7 @@ class TransactionsRepository {
     watchedTables: <TableInfo<Table, dynamic>>[_db.transferLinks],
   );
 
-  TxnView _view(TypedResult r) {
+  TxnView _view(TypedResult r, Map<String, String> names) {
     final Txn t = r.readTable(_db.transactions);
     final Category? c = r.readTableOrNull(_db.categories);
     int spend = 0;
@@ -279,7 +292,7 @@ class TransactionsRepository {
         spend = -t.amountPaise;
       }
     }
-    return TxnView(txn: t, account: r.readTable(_db.accounts), category: c, spendPaise: spend);
+    return TxnView(txn: t, account: r.readTable(_db.accounts), category: c, spendPaise: spend, givenName: names[merchantKey(t.merchantRaw, t.counterpartyVpa)]);
   }
 
   /// Newest first. [from] and [to] are UTC epoch millis (to exclusive).
@@ -293,13 +306,18 @@ class TransactionsRepository {
     if (from != null) q.where(_db.transactions.occurredAt.isBiggerOrEqualValue(from));
     if (to != null) q.where(_db.transactions.occurredAt.isSmallerThanValue(to));
     if (limit != null) q.limit(limit);
-    return q.watch().map((List<TypedResult> rows) => rows.map(_view).toList());
+    return q.watch().asyncMap((List<TypedResult> rows) async {
+      final Map<String, String> names = await loadPayeeNames(_db);
+      return <TxnView>[for (final TypedResult r in rows) _view(r, names)];
+    });
   }
 
   Stream<TxnView?> watchOne(int id) {
     final JoinedSelectStatement<HasResultSet, dynamic> q = _joined()
       ..where(_db.transactions.id.equals(id));
-    return q.watch().map((List<TypedResult> rows) => rows.isEmpty ? null : _view(rows.first));
+    return q
+        .watch()
+        .asyncMap((List<TypedResult> rows) async => rows.isEmpty ? null : _view(rows.first, await loadPayeeNames(_db)));
   }
 
   Set<ResultSetImplementation<dynamic, dynamic>> get _spendTables =>

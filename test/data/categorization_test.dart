@@ -198,4 +198,32 @@ void main() {
     expect(t[0].categoryId, await cat('Food & Dining'));
     expect(t[1].categoryId, isNull);
   });
+
+  group('renaming a payee', () {
+    Future<List<String>> names() async =>
+        <String>[for (final TxnView v in await TransactionsRepository(db).watch().first) v.name];
+
+    test('names every payment to it, past and future, masked or not', () async {
+      await see('*5325@hdfcbank');
+      await see('5325@HDFCBANK', paise: 200);
+      await see('OTHER SHOP', paise: 300);
+      await repo.rename((await txns()).first.id, 'Milk man');
+      expect(await names(), <String>['Other Shop', 'Milk man', 'Milk man']);
+      await see('*5325@hdfcbank', paise: 400);
+      expect((await names()).first, 'Milk man');
+    });
+    test('an empty name goes back to the original; choosing a category keeps the name', () async {
+      await see('*5325@hdfcbank');
+      final int id = (await txns()).single.id;
+      await repo.rename(id, 'Milk man');
+      await repo.choose(id, await cat('Groceries'));
+      expect(await names(), <String>['Milk man']);
+      await repo.rename(id, ' ');
+      expect(await names(), <String>['5325@hdfcbank']);
+    });
+    test('a payment that names no one gets no name of its own', () async {
+      await see('NA');
+      expect(await repo.rename((await txns()).single.id, 'X'), isFalse);
+    });
+  });
 }

@@ -91,14 +91,18 @@ class CategorizationRepository {
         OrderingTerm.desc(_db.transactions.occurredAt),
         OrderingTerm.desc(_db.transactions.id),
       ]);
-    return q.watch().map((List<TypedResult> rows) => <TxnView>[
-          for (final TypedResult r in rows)
-            TxnView(
-              txn: r.readTable(_db.transactions),
-              account: r.readTable(_db.accounts),
-              category: r.readTableOrNull(_db.categories),
-            ),
-        ]);
+    return q.watch().asyncMap((List<TypedResult> rows) async {
+      final Map<String, String> names = await loadPayeeNames(_db);
+      return <TxnView>[
+        for (final TypedResult r in rows)
+          TxnView(
+            txn: r.readTable(_db.transactions),
+            account: r.readTable(_db.accounts),
+            category: r.readTableOrNull(_db.categories),
+            givenName: names[merchantKey(r.readTable(_db.transactions).merchantRaw, r.readTable(_db.transactions).counterpartyVpa)],
+          ),
+      ];
+    });
   }
 
   /// The user picked [categoryId] for a transaction. Remembers it for the
@@ -133,6 +137,25 @@ class CategorizationRepository {
           updatedAt: Value<int>(_now()),
         ));
         return ids.toList();
+      });
+
+  /// Calls this payment's payee [name] everywhere, from now on. An empty name
+  /// goes back to the bank's. False when the payment names no payee.
+  Future<bool> rename(int txnId, String name) => _db.transaction(() async {
+        final Txn t = await (_db.select(_db.transactions)..where((Transactions x) => x.id.equals(txnId))).getSingle();
+        final String key = merchantKey(t.merchantRaw, t.counterpartyVpa);
+        if (key.isEmpty) return false;
+        final String n = name.trim().replaceAll(RegExp(r'\s+'), ' ');
+        await _db.into(_db.merchants).insert(
+              MerchantsCompanion.insert(normalizedKey: key, displayName: n),
+              onConflict: DoUpdate<$MerchantsTable, Merchant>(
+                (_) => MerchantsCompanion(displayName: Value<String>(n)),
+                target: <Column<Object>>[_db.merchants.normalizedKey],
+              ),
+            );
+        // Lists read the names along with their transactions.
+        _db.markTablesUpdated(<TableInfo<Table, dynamic>>{_db.transactions});
+        return true;
       });
 
   static RuleMatchType _ruleType(String key) => key.contains('@') ? RuleMatchType.vpa : RuleMatchType.exact;
@@ -207,7 +230,8 @@ class CategorizationRepository {
     await _db.into(_db.merchants).insert(
           MerchantsCompanion.insert(
             normalizedKey: key,
-            displayName: t.merchantRaw.isEmpty ? key : t.merchantRaw,
+            // Empty until the user names it.
+            displayName: '',
             defaultCategoryId: Value<int?>(categoryId),
           ),
           onConflict: DoUpdate<$MerchantsTable, Merchant>(

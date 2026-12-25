@@ -15,9 +15,13 @@ class AccountSummary {
     required this.spentThisMonthPaise,
     this.line,
     this.stated,
+    this.lastUsedAt,
   });
 
   final Account account;
+
+  /// When its latest transaction was; null if it has none.
+  final int? lastUsedAt;
 
   /// The shared credit limit this card is on, if any.
   final CreditLine? line;
@@ -183,7 +187,7 @@ class AccountsRepository {
     return _db
         .customSelect(
           '''
-SELECT a.id AS id,
+SELECT a.id AS id, MAX(t.occurred_at) AS last_used,
   COALESCE(SUM(CASE WHEN t.direction = 'credit' THEN t.amount_paise END), 0) AS credits,
   COALESCE(SUM(CASE WHEN t.direction = 'debit' THEN t.amount_paise END), 0) AS debits,
   COALESCE((SELECT SUM(s.paise) FROM ($spendRowsSql) s
@@ -267,6 +271,6 @@ GROUP BY a.id
     final int balance = a.type == AccountType.creditCard
         ? cardOutstanding(opening: a.openingBalancePaise, credits: credits, debits: debits)
         : netBalance(opening: a.openingBalancePaise, credits: credits, debits: debits);
-    return AccountSummary(account: a, balancePaise: balance, spentThisMonthPaise: spent, line: line, stated: stated);
+    return AccountSummary(account: a, balancePaise: balance, spentThisMonthPaise: spent, line: line, stated: stated, lastUsedAt: r?.readNullable<int>('last_used'));
   }
 }

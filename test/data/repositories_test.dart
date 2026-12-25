@@ -358,4 +358,16 @@ void categoryAndNoteTests() {
     }
     expect(await r.watchMonthlySpend(const <MonthRange>[MonthRange(2026, 10), nov, dec]).first, <int>[0, 150, 7]);
   });
+
+  test('a summary knows when the account was last used', () async {
+    final PhoebeDatabase d = PhoebeDatabase(NativeDatabase.memory());
+    addTearDown(d.close);
+    final int a = await d.into(d.accounts).insert(AccountsCompanion.insert(name: 'A', type: AccountType.bank));
+    await d.into(d.accounts).insert(AccountsCompanion.insert(name: 'B', type: AccountType.bank));
+    for (final int at in <int>[5, 99, 7]) {
+      await TransactionsRepository(d).add(NewTransaction(accountId: a, direction: TxnDirection.debit, amountPaise: 1, occurredAt: at, kind: TxnKind.expense));
+    }
+    final List<AccountSummary> s = await AccountsRepository(d).watchSummaries(monthStart: 0, monthEnd: 1).first;
+    expect(s.map((AccountSummary x) => x.lastUsedAt), <int?>[99, null]);
+  });
 }

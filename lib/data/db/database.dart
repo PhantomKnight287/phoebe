@@ -33,13 +33,20 @@ class PhoebeDatabase extends _$PhoebeDatabase {
   /// Bump with every schema change and add a step to [_upgradeSteps].
   /// Migrations are additive: never drop or recreate user data.
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   /// `from -> to` steps, run in order.
   static final Map<int, Future<void> Function(Migrator, PhoebeDatabase)>
   _upgradeSteps = <int, Future<void> Function(Migrator, PhoebeDatabase)>{
     // v2 (M2): linked card numbers per account.
     2: (Migrator m, PhoebeDatabase db) => m.createTable(db.accountCards),
+    // v6: a payee's key no longer includes the bank's mask star.
+    6: (Migrator m, PhoebeDatabase db) async {
+      await db.customStatement("UPDATE merchant_rules SET pattern = ltrim(pattern, '*') WHERE match_type = 'vpa'");
+      await db.customStatement("UPDATE OR IGNORE merchants SET normalized_key = ltrim(normalized_key, '*')");
+      // Earlier versions stored the raw text here, not a name the user gave.
+      await db.customStatement("UPDATE merchants SET display_name = ''");
+    },
     // v5: the user counts investments as spending.
     5: (Migrator m, PhoebeDatabase db) =>
         db.customStatement("UPDATE categories SET counts_as_spend = 1 WHERE seed_key = 'Investments'"),
