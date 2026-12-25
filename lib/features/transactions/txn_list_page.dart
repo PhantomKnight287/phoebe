@@ -43,7 +43,9 @@ class AccountScreen extends ConsumerWidget {
     final Account? a =
         ref.watch(activeAccountsProvider).value?.where((Account a) => a.id == accountId).firstOrNull;
     return TxnListPage(
-      title: a == null ? '' : accountLabel(a),
+      title: a == null ? '' : accountName(a),
+      subtitle: (a?.last4 ?? '').isEmpty ? null : '••${a!.last4}',
+      showAccount: false,
       totalLabel: 'Spent',
       empty: 'Nothing on this account this month.',
       where: (TxnView v) => v.txn.accountId == accountId,
@@ -67,12 +69,18 @@ class TxnListPage extends ConsumerWidget {
     required this.where,
     required this.amount,
     this.totalLabel,
+    this.subtitle,
+    this.showAccount = true,
     this.private = false,
     this.onEdit,
   });
   final String title;
   final String empty;
   final String? totalLabel;
+
+  /// Under the title, where it is never cut off (a card's number).
+  final String? subtitle;
+  final bool showAccount;
   final bool private;
   final bool Function(TxnView) where;
   final int Function(TxnView) amount;
@@ -106,7 +114,13 @@ class TxnListPage extends ConsumerWidget {
                 key(LucideIcons.arrowLeft, 'Back', () => Navigator.of(context).pop()),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: PhoebeText.title(t)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: PhoebeText.title(t)),
+                      if (subtitle != null) Text(subtitle!, style: PhoebeText.label(t)),
+                    ],
+                  ),
                 ),
                 EyeButton(onRequestReveal: () => requestReveal(context, ref)),
                 if (onEdit != null) ...<Widget>[
@@ -124,7 +138,7 @@ class TxnListPage extends ConsumerWidget {
                 EmptyState(message: empty)
               else
                 for (final DayGroup g in groupDays(rows, now))
-                  ...dayGroupWidgets(g, (TxnView v) => showTxnDetail(context, v.txn.id)),
+                  ...dayGroupWidgets(g, (TxnView v) => showTxnDetail(context, v.txn.id), showAccount: showAccount),
             ],
           ],
         ),

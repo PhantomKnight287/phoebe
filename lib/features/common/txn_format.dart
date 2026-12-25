@@ -39,11 +39,14 @@ bool isPrivateAmount(TxnView v) => v.txn.kind == TxnKind.income;
 
 /// A [TxnRow] for [view].
 class TxnRowFor extends StatelessWidget {
-  const TxnRowFor(this.view, {super.key, this.onTap, this.dated = false});
+  const TxnRowFor(this.view, {super.key, this.onTap, this.dated = false, this.showAccount = true});
   final TxnView view;
 
   /// Shows the date at the right, for lists without day headers.
   final bool dated;
+
+  /// Off where every row is the same account.
+  final bool showAccount;
   final VoidCallback? onTap;
 
   @override
@@ -52,7 +55,10 @@ class TxnRowFor extends StatelessWidget {
     return TxnRow(
       title: txnTitle(view),
       caption: '${view.txn.kind == TxnKind.transfer ? 'Transfer · ' : ''}'
-          '${accountLabel(view.account)}${dated ? '' : ' · ${timeLabel(view.txn.occurredAt)}'}',
+          '${<String>[
+            if (showAccount) accountLabel(view.account),
+            if (!dated) timeLabel(view.txn.occurredAt),
+          ].join(' · ')}',
       date: dated ? dayMonthLabel(view.txn.occurredAt) : null,
       paise: view.txn.amountPaise,
       icon: txnIcon(view),
@@ -93,7 +99,7 @@ List<DayGroup> groupDays(List<TxnView> rows, int nowMs) {
 }
 
 /// A day's header and rows, as widgets to place inside a card's column.
-List<Widget> dayGroupWidgets(DayGroup g, void Function(TxnView) onTap) => <Widget>[
+List<Widget> dayGroupWidgets(DayGroup g, void Function(TxnView) onTap, {bool showAccount = true}) => <Widget>[
       DayHeader(label: g.label, totalPaise: g.spentPaise > 0 ? g.spentPaise : null),
-      for (final TxnView v in g.rows) TxnRowFor(v, onTap: () => onTap(v)),
+      for (final TxnView v in g.rows) TxnRowFor(v, onTap: () => onTap(v), showAccount: showAccount),
     ];

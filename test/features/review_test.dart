@@ -334,6 +334,7 @@ void main() {
     await tester.tap(find.text('HDFC ••1270'));
     await settle(tester);
     expect(find.descendant(of: find.byType(AccountScreen), matching: find.text('Shop')), findsOneWidget);
+    expect(find.descendant(of: find.byType(AccountScreen), matching: find.text('••1270')), findsOneWidget, reason: 'which account, in full');
     await teardown(tester);
   });
 
