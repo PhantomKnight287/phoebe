@@ -555,6 +555,18 @@ Brand? bankBrand(String institution) {
   return null;
 }
 
+/// The name to store for a bank or wallet the user typed: "hdfc" is the
+/// "HDFC Bank" its messages are matched by. Only a plain short form is
+/// changed; "SBI Card" says more, so it stays.
+String institutionName(String typed) {
+  final String t = typed.trim().replaceAll(RegExp(r'\s+'), ' ');
+  final Brand? b = bankBrand(t);
+  if (b == null) return t;
+  final String low = t.toLowerCase();
+  final bool plain = low == b.id || low == '${b.id} bank' || low == b.name.toLowerCase();
+  return plain ? b.name : t;
+}
+
 /// The shop behind a payment. Its UPI id is only asked when there is no
 /// name: a name says who it is, brand or not.
 Brand? merchantBrand(String merchantRaw, String? vpa) {

@@ -84,4 +84,15 @@ void main() {
       expect(merchantBrand(s, null), isNull, reason: s);
     }
   });
+
+  test('a bank typed loosely gets the name its messages use; anything more is kept', () {
+    for (final String t in <String>['hdfc', 'HDFC BANK', ' Hdfc  bank ']) {
+      expect(institutionName(t), 'HDFC Bank', reason: t);
+    }
+    expect(institutionName('paytm'), 'Paytm');
+    expect(institutionName('SBI Card'), 'SBI Card');
+    expect(institutionName('State Bank of India'), 'State Bank of India');
+    expect(institutionName(' Bank  of Baroda '), 'Bank of Baroda');
+    expect(institutionName(''), '');
+  });
 }

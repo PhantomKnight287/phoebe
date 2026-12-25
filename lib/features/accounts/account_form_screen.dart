@@ -122,7 +122,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
   Future<void> _saveLogo(String institution) async {
     final String? logo = _logo;
     if (logo == null) return;
-    if (institution.isEmpty || bankBrand(institution) != null) return _dropLogo();
+    if (institution.isEmpty) return _dropLogo();
     _logo = null; // It is the bank's now.
     final String? before = await ref.read(bankLogosRepositoryProvider).set(institution, logo);
     if (VendorImage.parse(before ?? '') case PhotoImage(file: final String name)) await _photos?.delete(name);
@@ -208,7 +208,10 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
   }
 
   Future<void> _save() async {
-    final String inst = _type == AccountType.cash ? '' : _institution.trim();
+    // Untouched, it stays exactly as it was.
+    final String inst = _type == AccountType.cash
+        ? ''
+        : (_institution == widget.existing?.institution ? _institution : institutionName(_institution));
     int opening = 0;
     if (_opening.text.trim().isNotEmpty) {
       final int? p = parseRupeesToPaise(_opening.text);
@@ -235,7 +238,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     final String typed = _name.text.trim();
     final String name = typed.isNotEmpty ? typed : (sameName ? was.name : madeUpName(_type, inst, last4));
     if (name.isEmpty) {
-      return _fail(_type == AccountType.cash ? 'Give the account a name' : 'Choose a bank or give the account a name');
+      return _fail(_type == AccountType.cash ? 'Give the account a name' : 'Enter a bank or give the account a name');
     }
     setState(() {
       _saving = true;

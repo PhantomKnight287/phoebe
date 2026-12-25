@@ -16,11 +16,7 @@ class BrandTile extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.brand,
-    this.image,
   });
-
-  /// In place of [brand], 40 wide.
-  final Widget? image;
   final String label;
   final Brand? brand;
 
@@ -50,7 +46,7 @@ class BrandTile extends StatelessWidget {
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: selected ? t.accent : Colors.transparent, width: 2),
                 ),
-                child: image ?? BrandLogo(
+                child: BrandLogo(
                   brand: brand,
                   size: 40,
                   fallback: CategoryIconButton(icon: icon, color: t.textSecondary, square: true),

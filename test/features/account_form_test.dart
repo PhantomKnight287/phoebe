@@ -168,23 +168,25 @@ void main() {
     tester.view.physicalSize = const Size(1080, 6000);
     await tester.pump();
     bool has(String s) => find.text(s).evaluate().isNotEmpty;
-    expect((has('HDFC'), has('Debit card last 4 (optional)'), has('Credit limit')), (true, true, false));
+    expect((has('Bank'), has('HDFC'), has('Debit card last 4 (optional)'), has('Credit limit')), (true, false, true, false),
+        reason: 'the user says which bank, there is no wall of logos');
     await tapOn(tester, 'Card');
     for (final String h in cardHelp) {
       expect(find.text(h), findsOneWidget);
     }
-    expect((has('HDFC'), has('RuPay'), has('Debit card last 4 (optional)')), (true, true, false));
+    expect((has('RuPay'), has('Debit card last 4 (optional)')), (true, false));
     await tapOn(tester, 'Wallet');
-    expect((has('Paytm'), has('HDFC'), has('Credit limit')), (true, false, false));
+    expect((has('Wallet provider'), has('Credit limit')), (true, false));
     await tapOn(tester, 'Cash');
-    expect((has('Paytm'), has('Last 4 digits (optional)'), has('Balance today')), (false, false, true));
+    expect((has('Wallet provider'), has('Last 4 digits (optional)'), has('Balance today')), (false, false, true));
     await teardown(tester);
   });
 
   testWidgets('a card with no nickname: bank, network and days are chosen by tapping', (WidgetTester tester) async {
     await pumpForm(tester, null);
     await tapOn(tester, 'Card');
-    await tapOn(tester, 'HDFC');
+    // As people type it; stored the way the bank's messages are matched.
+    await type(tester, 'Bank', ' hdfc ');
     await type(tester, 'Last 4 digits (optional)', '3453');
     await tapOn(tester, 'RuPay');
     await type(tester, 'Credit limit', '300000');
@@ -204,9 +206,8 @@ void main() {
   testWidgets('any other bank can be typed, and something must name the account', (WidgetTester tester) async {
     await pumpForm(tester, null);
     await tapOn(tester, 'Add account');
-    expect(find.text('Choose a bank or give the account a name'), findsOneWidget);
-    await tapOn(tester, 'Other');
-    await type(tester, 'Bank name', 'Bank of Baroda');
+    expect(find.text('Enter a bank or give the account a name'), findsOneWidget);
+    await type(tester, 'Bank', 'Bank of Baroda');
     await tapOn(tester, 'Add account');
     await tester.runAsync(() async {
       final Account a = await db.select(db.accounts).getSingle();
@@ -227,7 +228,7 @@ void main() {
         dueDay: const Value<int?>(2))));
     await pumpForm(tester, null);
     await tapOn(tester, 'Card');
-    await tapOn(tester, 'HDFC');
+    await type(tester, 'Bank', 'HDFC');
     await type(tester, 'Nickname', 'Pixel');
     await tapOn(tester, 'Shares a limit with…');
     await tester.tap(find.text('Regalia ••2809'));
@@ -291,7 +292,7 @@ void main() {
   testWidgets('a wallet without a nickname is called what its top-ups are paid to', (WidgetTester tester) async {
     await pumpForm(tester, null);
     await tapOn(tester, 'Wallet');
-    await tapOn(tester, 'Paytm');
+    await type(tester, 'Wallet provider', 'paytm');
     await type(tester, 'Last 4 digits (optional)', '1234');
     await tapOn(tester, 'Add account');
     await tester.runAsync(() async => expect((await db.select(db.accounts).getSingle()).name, 'Paytm'));

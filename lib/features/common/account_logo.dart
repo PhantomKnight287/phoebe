@@ -21,7 +21,7 @@ IconData accountIcon(AccountType type) => switch (type) {
   AccountType.cash => LucideIcons.banknote,
 };
 
-/// A bank's or wallet's logo: the built-in one, else what the user chose.
+/// A bank's or wallet's logo: what the user chose, else the built-in one.
 class InstitutionLogo extends ConsumerWidget {
   const InstitutionLogo(this.institution, {super.key, required this.fallback, this.size = 36, this.chosen});
   final String institution;
@@ -33,16 +33,18 @@ class InstitutionLogo extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final Brand? known = bankBrand(institution);
-    if (known == null) {
-      final String stored =
-          chosen ?? ref.watch(bankLogosProvider).value?[BankLogosRepository.keyOf(institution)] ?? '';
-      if (VendorImage.parse(stored) case PhotoImage(file: final String name)) {
+    final String stored = chosen ?? ref.watch(bankLogosProvider).value?[BankLogosRepository.keyOf(institution)] ?? '';
+    Brand? brand = bankBrand(institution);
+    switch (VendorImage.parse(stored)) {
+      case PhotoImage(file: final String name):
         final File? file = ref.watch(photoStoreProvider)?.file(name);
         if (file != null) return LogoImage(file: file, label: institution, size: size, photo: true, fallback: fallback);
-      }
+      case BrandImage(brand: final Brand b):
+        brand = b;
+      case NoImage() || AutomaticImage():
+        break;
     }
-    return BrandLogo(brand: known, size: size, fallback: fallback);
+    return BrandLogo(brand: brand, size: size, fallback: fallback);
   }
 }
 

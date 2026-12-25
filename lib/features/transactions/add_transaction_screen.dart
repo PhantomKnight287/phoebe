@@ -473,8 +473,9 @@ class _Keypad extends StatelessWidget {
   }
 }
 
-/// A key that squashes under the finger and springs back. The haptic comes
-/// with the digit, since a refused one feels different.
+/// A key that squashes under the finger, lights up and springs back while the
+/// light fades. The point and ⌫ have no tile, so the digits stand out. The
+/// haptic comes with the digit, since a refused one feels different.
 class _DigitKey extends StatefulWidget {
   const _DigitKey({required this.label, required this.onKey, required this.onClear});
   final String label;
@@ -493,6 +494,8 @@ class _DigitKeyState extends State<_DigitKey> {
   Widget build(BuildContext context) {
     final PhoebeTokens t = context.tokens;
     final bool delete = widget.label == '⌫';
+    final bool digit = !delete && widget.label != '.';
+    final Color ink = _down ? t.onAccentFill : (digit ? t.textPrimary : t.textSecondary);
     final bool still = MediaQuery.disableAnimationsOf(context);
     return Semantics(
       button: true,
@@ -512,15 +515,20 @@ class _DigitKeyState extends State<_DigitKey> {
           duration: Duration(milliseconds: _down ? 50 : 220),
           curve: _down ? Curves.easeOut : Curves.easeOutBack,
           child: AnimatedContainer(
-            duration: Duration(milliseconds: _down ? 0 : 220),
+            // A quick tap must still be seen, so the light outlasts the finger.
+            duration: Duration(milliseconds: _down || still ? 0 : 380),
+            curve: Curves.easeOut,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: _down ? t.edgeLight : t.surface,
-              borderRadius: BorderRadius.circular(Dim.radiusKey),
+              color: _down ? t.accentFill : (digit ? t.surface : t.surface.withValues(alpha: 0)),
+              borderRadius: BorderRadius.circular(24),
             ),
             child: delete
-                ? Icon(LucideIcons.delete, size: 24, color: t.textPrimary)
-                : Text(widget.label, style: PhoebeText.title(t).copyWith(fontSize: 24, fontWeight: FontWeight.w500)),
+                ? Icon(LucideIcons.delete, size: 26, color: ink)
+                : Text(
+                    widget.label,
+                    style: PhoebeText.title(t).copyWith(fontSize: digit ? 30 : 34, fontWeight: FontWeight.w600, color: ink),
+                  ),
           ),
         ),
       ),
