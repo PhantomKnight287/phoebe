@@ -50,14 +50,16 @@ class HomeScreen extends ConsumerWidget {
     final List<TxnView> recent = recentOrNull ?? const <TxnView>[];
     final List<AccountEntry> accounts =
         groupEntries(ref.watch(accountSummariesProvider).value ?? const <AccountSummary>[]);
-    final int waiting = ref.watch(needsCategoryProvider).value?.length ?? 0;
+    final int waiting = ref.watch(needsCategoryProvider).value?.where((TxnView v) => v.txn.occurredAt >= reviewSince(now)).length ?? 0;
     final int others = (ref.watch(billQuestionsProvider).value?.length ?? 0) +
         (ref.watch(shareSuggestionsProvider).value?.length ?? 0);
     final int today = istStartOfDay(now);
 
     String? nameOf(int? id) => cats.where((Category c) => c.id == id).firstOrNull?.name;
-    Color colorOf(int? id) =>
-        t.category(cats.where((Category c) => c.id == id).firstOrNull?.colorToken ?? 'slate');
+    // No category is not a category: quieter than any of them.
+    Color colorOf(int? id) => id == null
+        ? t.textTertiary
+        : t.category(cats.where((Category c) => c.id == id).firstOrNull?.colorToken ?? 'slate');
 
     return SafeArea(
       bottom: false,

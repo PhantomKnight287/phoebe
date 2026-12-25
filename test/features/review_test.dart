@@ -249,6 +249,24 @@ void main() {
     await teardown(tester);
   });
 
+  testWidgets('only the last 30 days ask for attention; older ones wait behind a button', (WidgetTester tester) async {
+    await seed(tester, () async {
+      await spend('RECENT', 100);
+      await spend('ANCIENT', 200);
+      await (db.update(db.transactions)..where((Transactions t) => t.merchantRaw.equals('ANCIENT')))
+          .write(const TransactionsCompanion(occurredAt: Value<int>(1000 - 31 * 86400000)));
+    });
+    await pump(tester, (_) => HomeScreen(onOpenTab: (_) {}));
+    await tester.tap(find.text('1 transaction needs a category'));
+    await settle(tester);
+    expect(find.descendant(of: find.byType(ReviewScreen), matching: find.text('Recent')), findsOneWidget);
+    expect(find.descendant(of: find.byType(ReviewScreen), matching: find.text('Ancient')), findsNothing);
+    await tester.tap(find.text('Show 1 older'));
+    await settle(tester);
+    expect(find.descendant(of: find.byType(ReviewScreen), matching: find.text('Ancient')), findsOneWidget);
+    await teardown(tester);
+  });
+
   testWidgets('an investment says it is not counted instead of claiming to be', (WidgetTester tester) async {
     late int id;
     await seed(tester, () async {

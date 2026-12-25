@@ -54,7 +54,7 @@ class TxnRowFor extends StatelessWidget {
     return TxnRow(
       title: txnTitle(view),
       caption: '${view.txn.kind == TxnKind.transfer ? 'Transfer · ' : ''}'
-          '${dated ? '' : '${timeLabel(view.txn.occurredAt)} · '}${accountLabel(view.account)}',
+          '${accountLabel(view.account)}${dated ? '' : ' · ${timeLabel(view.txn.occurredAt)}'}',
       date: dated ? dayMonthLabel(view.txn.occurredAt) : null,
       paise: view.txn.amountPaise,
       icon: txnIcon(view),

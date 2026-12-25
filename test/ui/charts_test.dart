@@ -19,6 +19,9 @@ void main() {
     ];
     expect(w, hasLength(2));
     expect(w[0] / w[1], closeTo(3, 0.05));
+    for (final Element e in find.descendant(of: find.byType(StackedColourBar), matching: find.byType(ColoredBox)).evaluate()) {
+      expect((e.renderObject! as RenderBox).size.height, 12, reason: 'zero height is invisible');
+    }
   });
 
   testWidgets('a day with more refunds than spending draws as an empty bar', (WidgetTester tester) async {

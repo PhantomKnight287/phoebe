@@ -71,6 +71,8 @@ class StackedColourBar extends StatelessWidget {
       child: SizedBox(
         height: height,
         child: Row(
+          // Without this the segments are 0 high.
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             for (int i = 0; i < shown.length; i++) ...<Widget>[
               if (i > 0) const SizedBox(width: 3),

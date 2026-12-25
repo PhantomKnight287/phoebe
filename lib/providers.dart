@@ -124,6 +124,10 @@ Future<void> syncCategoryNotes(WidgetRef ref) async {
   }
 }
 
+/// Older uncategorised payments (years of them after an import) do not ask
+/// for attention; Review keeps them behind a button.
+int reviewSince(int nowMs) => nowMs - 30 * dayMs;
+
 /// Expenses waiting for the user to pick a category, newest first.
 final StreamProvider<List<TxnView>> needsCategoryProvider =
     StreamProvider<List<TxnView>>(

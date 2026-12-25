@@ -18,7 +18,6 @@ class AccountCard extends StatelessWidget {
     required this.spentThisMonthPaise,
     required this.tint,
     this.onTap,
-    this.onRefresh,
     this.width,
   });
 
@@ -28,7 +27,6 @@ class AccountCard extends StatelessWidget {
   final int spentThisMonthPaise;
   final Color tint;
   final VoidCallback? onTap;
-  final VoidCallback? onRefresh;
   final double? width;
 
   @override
@@ -169,14 +167,6 @@ class AccountCard extends StatelessWidget {
                                 ),
                               ],
                             ),
-                          ),
-                        ),
-                        GestureDetector(
-                          onTap: onRefresh,
-                          child: Icon(
-                            LucideIcons.refreshCw,
-                            size: 16,
-                            color: t.inkOnLight.withValues(alpha: 0.7),
                           ),
                         ),
                       ],

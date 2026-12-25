@@ -35,6 +35,8 @@ class ReviewScreen extends ConsumerStatefulWidget {
 }
 
 class _ReviewScreenState extends ConsumerState<ReviewScreen> {
+  bool _older = false;
+
   @override
   void initState() {
     super.initState();
@@ -56,7 +58,11 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   Widget build(BuildContext context) {
     final PhoebeTokens t = context.tokens;
     final List<TxnView>? waiting = ref.watch(needsCategoryProvider).value;
-    final List<ReviewItem> items = groupForReview(waiting ?? const <TxnView>[]);
+    final List<ReviewItem> all = groupForReview(waiting ?? const <TxnView>[]);
+    final int since = reviewSince(ref.watch(clockProvider)());
+    final List<ReviewItem> items =
+        _older ? all : all.where((ReviewItem i) => i.newest.txn.occurredAt >= since).toList();
+    final int older = all.length - items.length;
     final List<BillAsk> bills = ref.watch(billQuestionsProvider).value ?? const <BillAsk>[];
     final List<ShareSuggestion> shares =
         ref.watch(shareSuggestionsProvider).value ?? const <ShareSuggestion>[];
@@ -91,12 +97,20 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
               child: waiting == null
                   ? const SizedBox.shrink()
                   : items.isEmpty && bills.isEmpty && shares.isEmpty
-                      ? const Center(child: EmptyState(message: 'Nothing to review.'))
+                      ? Center(
+                          child: EmptyState(
+                            message: older == 0 ? 'Nothing to review.' : 'Nothing recent to review.',
+                            actionLabel: older == 0 ? null : 'Show $older older',
+                            onAction: () => setState(() => _older = true),
+                          ),
+                        )
                       : ListView.builder(
                           padding: const EdgeInsets.fromLTRB(Dim.screenPad, 4, Dim.screenPad, 24),
-                          itemCount: shares.length + bills.length + items.length,
+                          itemCount: shares.length + bills.length + items.length + (older > 0 ? 1 : 0),
                           itemBuilder: (_, int i) => _padded(
-                            i < shares.length
+                            i == shares.length + bills.length + items.length
+                                ? GhostKey(label: 'Show $older older', onTap: () => setState(() => _older = true))
+                                : i < shares.length
                                 ? _ShareCard(shares[i], key: ValueKey<String>('s${shares[i].a.id}-${shares[i].b.id}'))
                                 : i < shares.length + bills.length
                                     ? _BillCard(bills[i - shares.length],
