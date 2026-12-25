@@ -1,0 +1,16 @@
+{
+  "source": "email",
+  "origin": "alerts@hdfcbank.bank.in",
+  "receivedAt": "2026-11-22T16:14:07+05:30",
+  "title": "View: Account update for your HDFC Bank A/c",
+  "expect": {
+    "direction": "credit",
+    "amountPaise": 200000,
+    "occurredAt": "2026-11-22T16:14:07+05:30",
+    "accountLast4": "1270",
+    "instrument": "bank",
+    "merchantRaw": "SUNITA DEVI W/O MOHAN SHARMA",
+    "vpa": "*4242@oksbi",
+    "refNo": "632600000762"
+  }
+}

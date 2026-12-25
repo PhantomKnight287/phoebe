@@ -159,7 +159,7 @@ class _FundFormScreenState extends ConsumerState<FundFormScreen> {
               runSpacing: 8,
               children: <Widget>[
                 RaisedPill(
-                  label: _by == null ? 'By when?' : 'By ${dayMonthLabel(_by!)} ${istWall(_by!).year}',
+                  label: _by == null ? 'By when?' : 'By ${fullDateLabel(_by!)}',
                   onTap: _pickMonth,
                 ),
                 RaisedPill(label: group == null ? 'Link to a group' : 'For $group', onTap: () => _pickGroup(groups)),

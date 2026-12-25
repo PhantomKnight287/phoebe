@@ -197,6 +197,31 @@ void main() {
     expect(await sync.run(), 0);
   });
 
+  test('all the alerts for one card payment, SMS and emails, are one payment', () async {
+    RawMessage mailOf(String id, String n, String title, int at) => RawMessage(source: RawSource.email, origin: 'alerts@hdfcbank.bank.in',
+        receivedAt: at, title: title, body: File('test/fixtures/$id/$n.txt').readAsStringSync());
+    final int at = fromIst(2026, 10, 2, 13, 26) + 49000;
+    await processor.importMessages(<RawMessage>[
+      mailOf('email.hdfc.debit_card.v1', '01', 'Rs.2273.62 debited via Debit Card **9473', at),
+      mailOf('_negative', 'email_forex_notice_01', 'Important: Forex Conversion Markup Fee on cross border transaction using Debit Card Transaction', at),
+      RawMessage(source: RawSource.sms, origin: 'VM-HDFCBK-S', receivedAt: at + 4000,
+          body: 'ALERT:Rs.2273.62 spent via HDFC BANK Debit Card xx9473 at ANTHROPIC* CLAUDE SUB on Oct 2 2026 1:26PM without PIN/OTP.Not you?'),
+    ]);
+    expect((await txns()).map((Txn t) => t.amountPaise), <int>[227362]);
+  });
+
+  test('a dollar payment told by SMS and email is one payment', () async {
+    final String sms = File('test/fixtures/sms.axis.credit_card_spent_foreign.v1/01.txt').readAsStringSync().trimRight();
+    final int at = fromIst(2026, 12, 1, 22, 16) + 31000;
+    final RawMessage a = RawMessage(source: RawSource.sms, origin: 'JK-AXISBK-S', receivedAt: at, body: sms);
+    final RawMessage b = RawMessage(source: RawSource.email, origin: 'alerts@axis.bank.in', receivedAt: at,
+        title: 'USD 23.6 spent on credit card no. XX6478', body: fixture('email.axis.card_spent_foreign.v1'));
+    await processor.importMessages(<RawMessage>[a]);
+    await processor.importMessages(<RawMessage>[b]);
+    expect(await txns(), hasLength(1));
+    expect(await db.select(db.transactionSources).get(), hasLength(2));
+  });
+
   test('two mailboxes: each has its own place, and one in trouble does not stop the other', () async {
     final FakeMail second = FakeMail()..box[90] = bus(90);
     mail.box[5] = old(5, now - dayMs);

@@ -226,5 +226,5 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
     );
   }
 
-  static String _day(int ms) => '${dayMonthLabel(ms)} ${istWall(ms).year}';
+  static String _day(int ms) => fullDateLabel(ms);
 }

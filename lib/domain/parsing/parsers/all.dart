@@ -6,6 +6,16 @@ import 'email/axis_card_spent.dart';
 import 'email/hdfc_emandate.dart';
 import 'email/hdfc_upi_account.dart';
 import 'email/hdfc_upi_card.dart';
+import 'email/hdfc_debit_card.dart';
+import 'email/hdfc_debit_card_used.dart';
+import 'email/hdfc_credit_card.dart';
+import 'email/hdfc_upi_credit.dart';
+import 'email/hdfc_deposit.dart';
+import 'email/hdfc_upi_to_account.dart';
+import 'email/axis_upi_credit.dart';
+import 'email/axis_account_credited.dart';
+import 'email/axis_account_charged.dart';
+import 'email/axis_card_spent_foreign.dart';
 import 'hdfc/amt_sent.dart';
 import 'hdfc/upi_credit_old.dart';
 import 'hdfc/credit_card_upi_old.dart';
@@ -80,6 +90,16 @@ final List<TxnParser> allParsers = <TxnParser>[
   HdfcEmailEmandate(),
   AxisEmailCardSpent(),
   AxisEmailAccountDebited(),
+  HdfcEmailDebitCard(),
+  HdfcEmailDebitCardUsed(),
+  HdfcEmailCreditCard(),
+  HdfcEmailUpiCredit(),
+  HdfcEmailDeposit(),
+  HdfcEmailUpiToAccount(),
+  AxisEmailUpiCredit(),
+  AxisEmailAccountCredited(),
+  AxisEmailAccountCharged(),
+  AxisEmailCardSpentForeign(),
   HdfcCreditCardUpiV2(),
   HdfcMoneyTransferOld(),
   HdfcAmtSent(),

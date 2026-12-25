@@ -1,0 +1,14 @@
+{
+  "source": "email",
+  "origin": "alerts@axis.bank.in",
+  "receivedAt": "2026-11-26T20:01:28+05:30",
+  "title": "Debit transaction alert for Axis Bank A/c",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 23600,
+    "occurredAt": "2026-11-26T19:51:00+05:30",
+    "accountLast4": "5943",
+    "instrument": "bank",
+    "merchantRaw": "Dr Card Charges GST ISSUE"
+  }
+}

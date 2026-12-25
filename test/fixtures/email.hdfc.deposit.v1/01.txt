@@ -1,0 +1,14 @@
+Dear Customer,
+You have received a credit in your HDFC Bank account.
+Details of the transaction:
+Amount received: INR 14,895.60
+Account: XX1270
+Date: 05-OCT-2026
+Reference Details: NEFT Cr-CITI0100000-WISE PAYMENTS IPL PA CB EXP ESCROW-Test User-CITIN26700000488
+Available Balance: INR 1,23,456.78
+For real-time account balance, please call 1800 270 3333.
+Thank you for banking with HDFC Bank.
+Warm Regards,
+HDFC Bank
+For more details on Service charges and Fees, click here.
+© HDFC Bank

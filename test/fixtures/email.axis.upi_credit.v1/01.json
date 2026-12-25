@@ -1,0 +1,15 @@
+{
+  "source": "email",
+  "origin": "alerts@axis.bank.in",
+  "receivedAt": "2026-11-25T12:16:05+05:30",
+  "title": "INR 1.00 was credited to your A/c.",
+  "expect": {
+    "direction": "credit",
+    "amountPaise": 100,
+    "occurredAt": "2026-11-25T12:16:00+05:30",
+    "accountLast4": "5943",
+    "instrument": "bank",
+    "merchantRaw": "ANITA RAN",
+    "refNo": "669500000747"
+  }
+}

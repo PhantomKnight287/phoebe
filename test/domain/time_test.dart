@@ -41,6 +41,17 @@ void main() {
     expect(whenLabel(fromIst(2026, 12, 1, 14, 34), now), '1 Dec, 2:34 pm');
   });
 
+  test('labels follow the phone', () {
+    addTearDown(() => ClockStyle.current = const ClockStyle());
+    final int now = fromIst(2026, 12, 25, 20);
+    final int at = fromIst(2026, 12, 21, 18, 22);
+    ClockStyle.current = ClockStyle.of(use24Hour: true, region: 'IN');
+    expect((timeLabel(at), whenLabel(at, now), timeLabel(fromIst(2026, 12, 23, 6, 6))), ('18:22', '21 Dec, 18:22', '06:06'));
+    ClockStyle.current = ClockStyle.of(use24Hour: false, region: 'US');
+    expect((whenLabel(at, now), dayLabel(at, now)), ('Dec 21, 6:22 pm', 'Mon, Dec 21'));
+    expect((fullDateLabel(at), longDateLabel(at)), ('Dec 21, 2026', 'Mon, Dec 21, 2026'));
+  });
+
   test('days until a day of month', () {
     final int now = fromIst(2026, 12, 20, 9);
     expect(daysUntilDayOfMonth(now, 20), 0);

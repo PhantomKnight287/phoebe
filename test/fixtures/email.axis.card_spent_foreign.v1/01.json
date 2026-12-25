@@ -1,0 +1,17 @@
+{
+  "source": "email",
+  "origin": "alerts@axis.bank.in",
+  "receivedAt": "2026-12-01T22:16:31+05:30",
+  "title": "USD 23.6 spent on credit card no. XX6478",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 0,
+    "occurredAt": "2026-12-01T22:16:00+05:30",
+    "accountLast4": "6478",
+    "instrument": "creditCard",
+    "merchantRaw": "ANTHROPIC",
+    "foreignCurrency": "USD",
+    "foreignMinor": 2360,
+    "availableLimitPaise": 4321035
+  }
+}

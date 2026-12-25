@@ -289,7 +289,7 @@ class FundScreen extends ConsumerWidget {
               Wrap(
                 children: <Widget>[
                   AmountText(monthly, sensitive: true, whole: true, style: small.copyWith(color: t.textPrimary)),
-                  Text(' a month reaches it by ${dayMonthLabel(f.targetDate!)} ${istWall(f.targetDate!).year}', style: small),
+                  Text(' a month reaches it by ${fullDateLabel(f.targetDate!)}', style: small),
                 ],
               ),
             ],

@@ -1,0 +1,15 @@
+{
+  "source": "email",
+  "origin": "alerts@hdfcbank.bank.in",
+  "receivedAt": "2026-10-02T13:26:49+05:30",
+  "title": "Rs.2273.62 debited via Debit Card **9473",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 227362,
+    "occurredAt": "2026-10-02T13:26:00+05:30",
+    "accountLast4": "9473",
+    "instrument": "debitCard",
+    "merchantRaw": "ANTHROPIC* CLAUDE SUB",
+    "refNo": null
+  }
+}

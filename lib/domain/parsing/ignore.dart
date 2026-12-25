@@ -48,6 +48,13 @@ final RegExp _autopayActivation = RegExp(r'^AutoPay activation successful\.', ca
 /// "Decline!" and "Payment Failed!" notices (PayZapp): no money moved.
 final RegExp _declineNotice = RegExp(r'^(Decline!|Payment Failed!)');
 
+/// "Your payment for X is registered for E-mandate": what it charges now, if
+/// anything, has its own alert.
+final RegExp _mandateRegistered = RegExp(r'\bis registered for E-mandate\b');
+
+/// HDFC's note on forex fees, sent next to the alert for the same purchase.
+final RegExp _forexNotice = RegExp(r'^Important: Forex Conversion Markup Fee on cross border transaction');
+
 final List<IgnoreRule> defaultIgnoreRules = <IgnoreRule>[
   IgnoreRule('ignore.promo_sender.v1', (String t, RawMessage m) => _promoSender.hasMatch(m.origin.trim())),
   IgnoreRule('ignore.future_debit.v1', (String t, RawMessage m) => _futureDebit.hasMatch(t)),
@@ -58,6 +65,8 @@ final List<IgnoreRule> defaultIgnoreRules = <IgnoreRule>[
   IgnoreRule('ignore.statement.v1', (String t, RawMessage m) => _statement.hasMatch(t) && !_pastTxn.hasMatch(t)),
   IgnoreRule('ignore.mandate_setup.v1', (String t, RawMessage m) => _mandateSetup.hasMatch(t) && !_pastTxn.hasMatch(t)),
   IgnoreRule('ignore.autopay_activation.v1', (String t, RawMessage m) => _autopayActivation.hasMatch(m.body)),
+  IgnoreRule('ignore.mandate_registered.v1', (String t, RawMessage m) => _mandateRegistered.hasMatch(t)),
+  IgnoreRule('ignore.forex_notice.v1', (String t, RawMessage m) => m.source == RawSource.email && _forexNotice.hasMatch(m.title)),
   // A message with no rupee amount cannot become a transaction.
   IgnoreRule('ignore.no_amount.v1', (String t, RawMessage m) => amountsInPaise(t).isEmpty),
 ];

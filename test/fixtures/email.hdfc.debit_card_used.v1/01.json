@@ -1,0 +1,14 @@
+{
+  "source": "email",
+  "origin": "alerts@hdfcbank.bank.in",
+  "receivedAt": "2026-10-22T18:46:47+05:30",
+  "title": "Transaction Alert: Check details now!",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 25833,
+    "occurredAt": "2026-10-22T18:46:00+05:30",
+    "accountLast4": "9473",
+    "instrument": "debitCard",
+    "merchantRaw": "UNKEYED, INC."
+  }
+}

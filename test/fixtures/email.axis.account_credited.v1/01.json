@@ -1,0 +1,14 @@
+{
+  "source": "email",
+  "origin": "alerts@axis.bank.in",
+  "receivedAt": "2026-11-25T12:25:37+05:30",
+  "title": "Credit transaction alert for Axis Bank A/c",
+  "expect": {
+    "direction": "credit",
+    "amountPaise": 2600000,
+    "occurredAt": "2026-11-25T12:18:00+05:30",
+    "accountLast4": "5943",
+    "instrument": "bank",
+    "merchantRaw": "Initial Funding-NT00000001"
+  }
+}

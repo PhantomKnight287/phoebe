@@ -184,13 +184,12 @@ Why it matters: HDFC stops UPI SMS for payments up to Rs 500 on 1 Jan 2027
       known payment, 1 new (Axis account), no suspected doubles; the old
       single connection carried over. Not checked yet: an older read on the
       real mailbox, and the background poll.
-- [ ] 46 emails from Oct to Dec are unread, already on the phone as samples:
-      about 20 "Rs.X debited via Debit Card", 7 forex markup fee, 8 other
-      "Account update", 2 HDFC and 3 Axis credits, 1 USD card spend, a few
-      single ones. Ask the user before pulling their text.
-- [ ] Samples needed for: money received, HDFC debit card swipe, HDFC credit
-      card swipe, Axis UPI to a merchant (P2M), refunds, card bill payments.
-      Until then these stay in the debug inbox.
+- [x] The 46 unread emails of Oct to Dec: ten more formats (HDFC debit card
+      x2, credit card, UPI in, NEFT in, UPI to an account; Axis UPI in,
+      credited, charged, USD card spend) and two ignore rules (forex fee
+      notice, e-mandate registered). Fixtures anonymised.
+- [ ] Still no samples of: refunds, card bill payments, Axis UPI to a
+      merchant (P2M).
 - [ ] `CHANGELOG.md` entry once checked.
 
 Next unblocked work: M8, encrypted backup and restore first.
@@ -555,6 +554,12 @@ domain logic can be built against hand-written `ParsedTxn` objects).
   payment carry the same UPI reference, so they merge; emails without one
   (card spend, e-mandate) rely on amount, account and time. Email parsers
   match on whitespace-collapsed text because HDFC's line breaks vary.
+
+- 2026-12-25 **Dates and times follow the phone** (user). `ClockStyle.current`
+  in `domain/time.dart`, set by `DeviceClock` from the 12/24-hour setting and
+  region. Always use the label functions there, never a bare `DateFormat`.
+  Flutter's calendar picker still uses its US layout: fixing that needs
+  `flutter_localizations` (not approved yet).
 
 ## Repo map
 

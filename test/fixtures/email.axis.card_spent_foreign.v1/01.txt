@@ -1,0 +1,26 @@
+01-12-2026 Dear Test User,
+Here's the summary of your Axis Bank Credit Card Transaction:
+Transaction Amount:
+USD 23.6
+Merchant Name:
+ANTHROPIC*
+Axis Bank Credit Card No.
+XX6478
+Date & Time:
+01-12-2026, 22:16:29 IST
+Available Limit*:
+INR 43210.35
+Total Credit Limit*:
+INR 80000
+*The information above includes the available and total credit limit across all of your Axis Bank credit cards.
+If this transaction was not intiated by you:
+SMS BLOCK 6478
+to +919951860002
+or
+Call us at:
+18001035577
+(Toll Free)
+18604195555
+(Charges Applicable)
+Always open to help you.
+Regards, Axis Bank Ltd.

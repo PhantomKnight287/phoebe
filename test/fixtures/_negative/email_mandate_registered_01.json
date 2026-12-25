@@ -1,0 +1,7 @@
+{
+  "source": "email",
+  "origin": "alerts@hdfcbank.bank.in",
+  "receivedAt": "2026-10-21T22:35:37+05:30",
+  "title": "View: Account update for your HDFC Bank A/c",
+  "ignored": "ignore.mandate_registered.v1"
+}

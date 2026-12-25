@@ -39,7 +39,28 @@ class MonthRange {
   int get hashCode => Object.hash(year, month);
 }
 
-String timeLabel(int utcMs) => DateFormat('h:mm a').format(istWall(utcMs)).toLowerCase();
+/// How the phone writes dates and times. Set by the app from the device's
+/// settings; the words stay English like the rest of the app.
+class ClockStyle {
+  const ClockStyle({this.use24Hour = false, this.monthFirst = false});
+
+  /// For a device region ("IN", "US"). Only a few put the month first.
+  ClockStyle.of({required this.use24Hour, String? region}) : monthFirst = const <String>{'US', 'PH', 'PR'}.contains(region);
+  final bool use24Hour;
+  final bool monthFirst;
+
+  static ClockStyle current = const ClockStyle();
+
+  @override
+  bool operator ==(Object other) =>
+      other is ClockStyle && other.use24Hour == use24Hour && other.monthFirst == monthFirst;
+  @override
+  int get hashCode => Object.hash(use24Hour, monthFirst);
+}
+
+/// "9:41 pm", or "21:41" on a 24-hour phone.
+String timeLabel(int utcMs) =>
+    DateFormat(ClockStyle.current.use24Hour ? 'HH:mm' : 'h:mm a').format(istWall(utcMs)).toLowerCase();
 
 /// "Today", "Yesterday", otherwise "Sat, 14 Dec".
 String dayLabel(int utcMs, int nowMs) {
@@ -47,17 +68,17 @@ String dayLabel(int utcMs, int nowMs) {
   final int day = istStartOfDay(utcMs);
   if (day == today) return 'Today';
   if (day == today - dayMs) return 'Yesterday';
-  return DateFormat('EEE, d MMM').format(istWall(utcMs));
+  return '${DateFormat('EEE').format(istWall(utcMs))}, ${dayMonthLabel(utcMs)}';
 }
 
-/// "Today, 9:41 pm" / "19 Dec, 2:34 pm".
+/// "Today, 9:41 pm" / "19 Dec, 14:34".
 String whenLabel(int utcMs, int nowMs) {
   final int today = istStartOfDay(nowMs);
   final int day = istStartOfDay(utcMs);
   final String t = timeLabel(utcMs);
   if (day == today) return 'Today, $t';
   if (day == today - dayMs) return 'Yesterday, $t';
-  return '${DateFormat('d MMM').format(istWall(utcMs))}, $t';
+  return '${dayMonthLabel(utcMs)}, $t';
 }
 
 /// Whole days from today (IST) to the next occurrence of day-of-month [day].
@@ -75,8 +96,12 @@ int daysUntilDayOfMonth(int nowMs, int day) {
   return target.difference(todayDate).inDays;
 }
 
-/// "21 Nov".
-String dayMonthLabel(int utcMs) => DateFormat('d MMM').format(istWall(utcMs));
+/// "21 Nov", or "Nov 21" where the month comes first.
+String dayMonthLabel(int utcMs) =>
+    DateFormat(ClockStyle.current.monthFirst ? 'MMM d' : 'd MMM').format(istWall(utcMs));
 
 /// "21 Nov 2026".
-String fullDateLabel(int utcMs) => DateFormat('d MMM yyyy').format(istWall(utcMs));
+String fullDateLabel(int utcMs) => DateFormat(ClockStyle.current.monthFirst ? 'MMM d, yyyy' : 'd MMM yyyy').format(istWall(utcMs));
+
+/// "Mon, 21 Nov 2026".
+String longDateLabel(int utcMs) => '${DateFormat('EEE').format(istWall(utcMs))}, ${fullDateLabel(utcMs)}';

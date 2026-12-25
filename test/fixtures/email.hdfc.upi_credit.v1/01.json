@@ -1,0 +1,16 @@
+{
+  "source": "email",
+  "origin": "alerts@hdfcbank.bank.in",
+  "receivedAt": "2026-10-10T17:01:34+05:30",
+  "title": "View: Account update for your HDFC Bank A/c",
+  "expect": {
+    "direction": "credit",
+    "amountPaise": 2000000,
+    "occurredAt": "2026-10-10T17:01:34+05:30",
+    "accountLast4": "1270",
+    "instrument": "bank",
+    "merchantRaw": "ANITA RANI SHARMA",
+    "vpa": "a12345678@okaxis",
+    "refNo": "628300000189"
+  }
+}

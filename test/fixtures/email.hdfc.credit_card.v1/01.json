@@ -1,0 +1,14 @@
+{
+  "source": "email",
+  "origin": "alerts@hdfcbank.bank.in",
+  "receivedAt": "2026-10-12T11:48:01+05:30",
+  "title": "A payment was made using your Credit Card",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 4748,
+    "occurredAt": "2026-10-12T11:46:00+05:30",
+    "accountLast4": "3453",
+    "instrument": "creditCard",
+    "merchantRaw": "AmazonSellerServices"
+  }
+}

@@ -23,7 +23,7 @@ import 'group_form_screen.dart';
 
 /// "1 Mar to 5 Mar 2027".
 String tripDates(Group g) =>
-    '${dayMonthLabel(g.startsAt!)} to ${dayMonthLabel(g.endsAt! - dayMs)} ${istWall(g.endsAt! - dayMs).year}';
+    '${dayMonthLabel(g.startsAt!)} to ${fullDateLabel(g.endsAt! - dayMs)}';
 
 /// The Groups side of Insights. Each group has its own total; they overlap,
 /// so none is ever shown as a share of anything (plan §7A.1).

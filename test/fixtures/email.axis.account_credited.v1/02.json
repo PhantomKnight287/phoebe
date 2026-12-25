@@ -1,0 +1,14 @@
+{
+  "source": "email",
+  "origin": "alerts@axis.bank.in",
+  "receivedAt": "2026-12-03T13:05:40+05:30",
+  "title": "Credit transaction alert for Axis Bank A/c",
+  "expect": {
+    "direction": "credit",
+    "amountPaise": 2456148,
+    "occurredAt": "2026-12-03T13:04:00+05:30",
+    "accountLast4": "5943",
+    "instrument": "bank",
+    "merchantRaw": "NEFT/CITIN26700000099/WISE"
+  }
+}
