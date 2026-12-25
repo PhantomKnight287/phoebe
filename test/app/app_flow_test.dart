@@ -99,7 +99,7 @@ void main() {
       await tester.tap(find.bySemanticsLabel(k));
       await tester.pump();
     }
-    expect(find.text('240'), findsOneWidget);
+    expect(find.bySemanticsLabel('Amount 240 rupees'), findsOneWidget);
     await tester.tap(find.text('Add expense'));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
     await tester.pump(const Duration(milliseconds: 500));
@@ -459,6 +459,25 @@ void main() {
     await open('Uncategorised');
     expect(on('Mystery'), findsOneWidget);
     expect(on('Landlord'), findsNothing);
+    await teardown(tester);
+  });
+
+  testWidgets('keypad: a refused key changes nothing, and holding delete clears it all', (WidgetTester tester) async {
+    await tester.runAsync(() => db.into(db.accounts).insert(AccountsCompanion.insert(name: 'One', type: AccountType.bank)));
+    await pumpApp(tester);
+    await settle(tester);
+    await tester.tap(find.bySemanticsLabel('Add transaction'));
+    await tester.pump(const Duration(milliseconds: 400));
+    await settle(tester);
+    for (final String k in <String>['1', '2', 'Decimal point', '5', '0', '7', 'Decimal point']) {
+      await tester.tap(find.bySemanticsLabel(k));
+      await tester.pump(const Duration(milliseconds: 30));
+    }
+    expect(find.bySemanticsLabel('Amount 12.50 rupees'), findsOneWidget);
+    await tester.longPress(find.bySemanticsLabel('Delete'));
+    await tester.pump();
+    expect(find.bySemanticsLabel('Amount 0 rupees'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
     await teardown(tester);
   });
 }

@@ -13,6 +13,7 @@ import '../../ui/widgets/amounts.dart';
 import '../../ui/widgets/charts.dart';
 import '../../ui/widgets/privacy.dart';
 import '../../ui/widgets/raised.dart';
+import '../../ui/widgets/rolling_amount.dart';
 import '../../ui/widgets/rows.dart';
 import '../common/month_pill.dart';
 import '../common/txn_format.dart';
@@ -86,7 +87,7 @@ class HomeScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 8),
           Text('Spent', style: PhoebeText.label(t)),
-          _held(ready, HeroAmount(spent)),
+          _held(ready, ready ? CountingHero(spent) : const HeroAmount(0)),
           _held(
             ready,
             Row(

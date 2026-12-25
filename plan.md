@@ -453,7 +453,7 @@ Define tokens in `ui/theme/tokens.dart` as a `ThemeExtension`. **No hex literals
 - Accounts (cards for bank, savings, credit card with due date) sit one tab away and as a compact strip further down Home; they are never hidden from the first scroll.
 
 ### 8.5 Motion
-150-250ms, `Curves.easeOutCubic`. Fades, short slides, and a pressed-in effect on raised keys (the lower edge collapses). No bounce or spring. Respect the system "remove animations" setting. Numbers may count up once on first load.
+150-250ms, `Curves.easeOutCubic`. Fades, short slides, and a pressed-in effect on raised keys (the lower edge collapses). No bounce or spring, **except on the Add screen** (user, 2026-12-25: "something to make this thing fun"): typed digits pop in and tumble out, keys squash and spring back, a refused key shakes the amount, the saved amount flies off, and Home's total rolls. Respect the system "remove animations" setting. Numbers may count up once on first load.
 
 ### 8.6 Charts
 - Home: 30 rounded daily bars (8px wide), muted violet-grey for past days, `accent` for today, no axis lines.

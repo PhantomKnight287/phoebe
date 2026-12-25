@@ -490,6 +490,10 @@ domain logic can be built against hand-written `ParsedTxn` objects).
 - Still unread: "Transaction Reversed!" (4, debit card refunds, 2024) and old
   PayZapp wallet messages (2023 to Jan 2026, small).
 
+- 2026-12-25 (user: make adding fun): `RollingAmount` (typed digits), springy
+  `_DigitKey`, hold ⌫ to clear, `_sendOff` on save, `CountingHero` on Home.
+  Everything stops when Android's animations are off; tests cover that.
+
 ## Repo map
 
 ```

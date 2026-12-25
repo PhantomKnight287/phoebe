@@ -15,6 +15,7 @@ import '../../ui/theme/typography.dart';
 import '../../ui/widgets/keys.dart';
 import '../../ui/widgets/picker.dart';
 import '../../ui/widgets/raised.dart';
+import '../../ui/widgets/rolling_amount.dart';
 import '../../ui/widgets/rows.dart';
 import '../../ui/widgets/sheet.dart';
 import '../accounts/account_form_screen.dart';
@@ -32,6 +33,9 @@ class AddTransactionScreen extends ConsumerStatefulWidget {
 }
 
 class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
+  /// How long the saved amount takes to fly off.
+  static const Duration _sendOff = Duration(milliseconds: 320);
+
   static const List<String> _types = <String>['Expense', 'Income', 'Transfer'];
 
   int _type = 0;
@@ -42,6 +46,12 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   int? _toAccountId;
   late int _occurredAt;
   bool _saving = false;
+
+  /// Goes up each time a key is refused; the amount shakes its head.
+  int _refused = 0;
+
+  /// Saved: the amount is on its way out.
+  bool _sent = false;
 
   bool get _editing => widget.existing != null;
 
@@ -71,21 +81,30 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   int get _paise => parseRupeesToPaise(_amount) ?? 0;
 
   void _key(String k) {
-    Haptics.light();
-    setState(() {
-      if (k == '⌫') {
-        if (_amount.isNotEmpty) _amount = _amount.substring(0, _amount.length - 1);
-        return;
-      }
-      if (k == '.') {
-        if (_amount.contains('.')) return;
-        _amount = _amount.isEmpty ? '0.' : '$_amount.';
-        return;
-      }
-      final String next = (_amount == '0') ? k : '$_amount$k';
+    if (_saving) return;
+    final String before = _amount;
+    String next = before;
+    if (k == '⌫') {
+      next = before.isEmpty ? '' : before.substring(0, before.length - 1);
+    } else if (k == '.') {
+      if (!before.contains('.')) next = before.isEmpty ? '0.' : '$before.';
+    } else {
+      final String longer = before == '0' ? k : '$before$k';
       // Keep it a valid amount: at most 9 whole digits and 2 decimals.
-      if (parseRupeesToPaise(next) != null) _amount = next;
+      if (parseRupeesToPaise(longer) != null) next = longer;
+    }
+    final bool refused = next == before && !(k == '0' && before == '0');
+    refused ? Haptics.heavy() : Haptics.light();
+    setState(() {
+      _amount = next;
+      if (refused) _refused++;
     });
+  }
+
+  void _clear() {
+    if (_saving || _amount.isEmpty) return;
+    Haptics.medium();
+    setState(() => _amount = '');
   }
 
   bool get _canSave {
@@ -130,7 +149,13 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
         ));
       }
       if (mounted) refreshTransactions(ProviderScope.containerOf(context, listen: false));
-      await Haptics.success();
+      if (!mounted) return;
+      final bool still = MediaQuery.disableAnimationsOf(context);
+      setState(() => _sent = true);
+      await Future.wait(<Future<void>>[
+        Haptics.success(),
+        if (!still) Future<void>.delayed(_sendOff),
+      ]);
       if (mounted) Navigator.of(context).pop();
     } catch (_) {
       Haptics.heavy();
@@ -271,21 +296,27 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                           Text('Amount', style: PhoebeText.label(t)),
                           Semantics(
                             label: 'Amount ${_amount.isEmpty ? '0' : _amount} rupees',
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.baseline,
-                              textBaseline: TextBaseline.alphabetic,
-                              children: <Widget>[
-                                Text('₹', style: PhoebeText.hero(t).copyWith(fontSize: 36, color: t.textSecondary)),
-                                Text(
-                                  _amount.isEmpty ? '0' : _amount,
-                                  style: PhoebeText.hero(t).copyWith(
-                                    fontSize: 64,
-                                    height: 1.1,
-                                    color: _amount.isEmpty ? t.textTertiary : t.textPrimary,
+                            excludeSemantics: true,
+                            // Money out leaves upwards, money in drops into the pocket.
+                            child: AnimatedSlide(
+                              duration: _sendOff,
+                              curve: Curves.easeInBack,
+                              offset: _sent ? Offset(0, _type == 1 ? 2.2 : -2.2) : Offset.zero,
+                              child: AnimatedScale(
+                                duration: _sendOff,
+                                curve: Curves.easeInCubic,
+                                scale: _sent ? 0.4 : 1,
+                                child: AnimatedOpacity(
+                                  duration: _sendOff,
+                                  curve: const Interval(0.5, 1),
+                                  opacity: _sent ? 0 : 1,
+                                  child: RollingAmount(
+                                    raw: _amount,
+                                    shakes: _refused,
+                                    style: const TextStyle(fontSize: 60, height: 1.1),
                                   ),
                                 ),
-                              ],
+                              ),
                             ),
                           ),
                           GestureDetector(
@@ -338,10 +369,11 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                 const SizedBox(height: 12),
                 Expanded(
                   flex: 6,
-                  child: _Keypad(onKey: _key),
+                  child: _Keypad(onKey: _key, onClear: _clear),
                 ),
                 const SizedBox(height: 10),
                 PrimaryKey(
+                  done: _sent,
                   label: _editing
                       ? 'Save changes'
                       : (_type == 0 ? 'Add expense' : (_type == 1 ? 'Add income' : 'Add transfer')),
@@ -372,8 +404,11 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
 }
 
 class _Keypad extends StatelessWidget {
-  const _Keypad({required this.onKey});
+  const _Keypad({required this.onKey, required this.onClear});
   final void Function(String) onKey;
+
+  /// Holding ⌫.
+  final VoidCallback onClear;
 
   static const List<List<String>> _rows = <List<String>>[
     <String>['1', '2', '3'],
@@ -393,7 +428,7 @@ class _Keypad extends StatelessWidget {
               children: <Widget>[
                 for (int c = 0; c < 3; c++) ...<Widget>[
                   if (c > 0) const SizedBox(width: 8),
-                  Expanded(child: _DigitKey(label: _rows[r][c], onKey: onKey)),
+                  Expanded(child: _DigitKey(label: _rows[r][c], onKey: onKey, onClear: onClear)),
                 ],
               ],
             ),
@@ -404,25 +439,55 @@ class _Keypad extends StatelessWidget {
   }
 }
 
-class _DigitKey extends StatelessWidget {
-  const _DigitKey({required this.label, required this.onKey});
+/// A key that squashes under the finger and springs back. The haptic comes
+/// with the digit, since a refused one feels different.
+class _DigitKey extends StatefulWidget {
+  const _DigitKey({required this.label, required this.onKey, required this.onClear});
   final String label;
   final void Function(String) onKey;
+  final VoidCallback onClear;
+
+  @override
+  State<_DigitKey> createState() => _DigitKeyState();
+}
+
+class _DigitKeyState extends State<_DigitKey> {
+  bool _down = false;
+  void _press(bool v) => setState(() => _down = v);
 
   @override
   Widget build(BuildContext context) {
     final PhoebeTokens t = context.tokens;
+    final bool delete = widget.label == '⌫';
+    final bool still = MediaQuery.disableAnimationsOf(context);
     return Semantics(
       button: true,
-      label: label == '⌫' ? 'Delete' : (label == '.' ? 'Decimal point' : label),
+      label: delete ? 'Delete' : (widget.label == '.' ? 'Decimal point' : widget.label),
+      onTap: () => widget.onKey(widget.label),
       excludeSemantics: true,
-      child: RaisedSurface(
-        radius: Dim.radiusKey,
-        onTap: () => onKey(label),
-        child: Center(
-          child: label == '⌫'
-              ? Icon(LucideIcons.delete, size: 24, color: t.textPrimary)
-              : Text(label, style: PhoebeText.title(t).copyWith(fontSize: 24, fontWeight: FontWeight.w500)),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (_) => _press(true),
+        onTapUp: (_) => _press(false),
+        onTapCancel: () => _press(false),
+        onTap: () => widget.onKey(widget.label),
+        onLongPress: delete ? widget.onClear : null,
+        child: AnimatedScale(
+          // In fast, out with a little spring.
+          scale: _down && !still ? 0.9 : 1,
+          duration: Duration(milliseconds: _down ? 50 : 220),
+          curve: _down ? Curves.easeOut : Curves.easeOutBack,
+          child: AnimatedContainer(
+            duration: Duration(milliseconds: _down ? 0 : 220),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: _down ? t.edgeLight : t.surface,
+              borderRadius: BorderRadius.circular(Dim.radiusKey),
+            ),
+            child: delete
+                ? Icon(LucideIcons.delete, size: 24, color: t.textPrimary)
+                : Text(widget.label, style: PhoebeText.title(t).copyWith(fontSize: 24, fontWeight: FontWeight.w500)),
+          ),
         ),
       ),
     );
