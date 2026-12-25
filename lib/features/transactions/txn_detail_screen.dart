@@ -22,6 +22,7 @@ import '../../ui/widgets/picker.dart';
 import '../../ui/widgets/privacy.dart';
 import '../../ui/widgets/raised.dart';
 import '../../ui/widgets/rows.dart';
+import '../categories/category_form_screen.dart';
 import '../common/category_picker.dart';
 import '../common/txn_format.dart';
 import '../privacy/reveal.dart';
@@ -438,8 +439,16 @@ class _AccountCard extends ConsumerWidget {
     final bool transfer = txn.kind == TxnKind.transfer;
     // A refund or cashback is neither spending nor income; its kind says so.
     final bool canSwitch = txn.kind != TxnKind.refund && txn.kind != TxnKind.cashback;
+    // The category can leave spending out (Investments). Say so: a switch
+    // that is on while the total ignores the payment is a lie.
+    final Category? leftOut = debit && !transfer && !(view.category?.countsAsSpend ?? true) ? view.category : null;
     Future<void> count(bool on) async {
       Haptics.selection();
+      if (leftOut != null) {
+        // Only the category can change this.
+        await Navigator.of(context).push(MaterialPageRoute<int>(builder: (_) => CategoryFormScreen(existing: leftOut)));
+        return;
+      }
       final TransfersRepository repo = ref.read(transfersRepositoryProvider);
       if (on && link != null) {
         await repo.unlink(txn.id);
@@ -491,7 +500,7 @@ class _AccountCard extends ConsumerWidget {
                 Semantics(
                   label: debit ? 'Counts as spending' : 'Counts as income',
                   child: Switch(
-                    value: !transfer,
+                    value: !transfer && leftOut == null,
                     padding: EdgeInsets.zero,
                     activeThumbColor: t.onAccentFill,
                     activeTrackColor: t.accentFill,
@@ -500,6 +509,14 @@ class _AccountCard extends ConsumerWidget {
                 ),
             ],
           ),
+          if (leftOut != null)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Padding(
+                padding: const EdgeInsets.only(left: 30, bottom: 12),
+                child: Text('${leftOut.name} is not counted as spending', style: PhoebeText.caption(t)),
+              ),
+            ),
         ],
       ),
     );

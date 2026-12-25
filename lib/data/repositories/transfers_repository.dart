@@ -69,7 +69,10 @@ class TransfersRepository {
         final Categorizer categorizer = await CategorizationRepository(_db).load();
 
         bool isShop(int? category, int confidence) =>
-            category != null && confidence >= 70 && (cats[category]?.countsAsSpend ?? true);
+            category != null &&
+            confidence >= 70 &&
+            (cats[category]?.countsAsSpend ?? true) &&
+            cats[category]?.seedKey != 'Transfers';
         bool known(Txn t) {
           if (t.categoryId != null) return isShop(t.categoryId, t.confidence);
           if (t.kind != TxnKind.income) return false;

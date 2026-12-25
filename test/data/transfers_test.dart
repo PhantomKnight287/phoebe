@@ -235,4 +235,17 @@ void main() {
     await transfers.apply();
     expect((await get(o)).kind, TxnKind.fee);
   });
+
+  test('an expense counts whatever its category says about transfers; a real transfer never does', () async {
+    await put(bank, TxnDirection.debit, 2000000, dec, m: 'SHREE RAJENDRA GAYK', category: await cat('Transfers'));
+    await put(bank, TxnDirection.debit, 500, dec, kind: TxnKind.transfer);
+    expect(await spent(dec, jan), 2000000);
+  });
+
+  test('being filed under Transfers does not stop two own accounts from being matched', () async {
+    await put(bank, TxnDirection.debit, 500, dec, m: 'ME', category: await cat('Transfers'));
+    await put(bank2, TxnDirection.credit, 500, dec);
+    await transfers.apply();
+    expect((await links()).single.type, TransferType.selfTransfer);
+  });
 }

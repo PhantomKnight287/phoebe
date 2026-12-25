@@ -50,7 +50,8 @@ void main() {
       expect(all.length, 21);
       Category named(String n) => all.firstWhere((Category c) => c.name == n);
       expect(named('Food & Dining').countsAsSpend, isTrue);
-      for (final String n in <String>['Investments', 'Transfers', 'Income']) {
+      expect(named('Transfers').countsAsSpend, isTrue, reason: 'an expense filed here went to someone');
+      for (final String n in <String>['Investments', 'Income']) {
         expect(named(n).countsAsSpend, isFalse, reason: n);
       }
     });

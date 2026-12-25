@@ -53,7 +53,7 @@ void main() {
     expect(c.map((Category x) => x.seedKey), <String?>['Groceries', null], reason: 'built-in ones are recognised by name');
     expect(await db.select(db.creditLines).get(), isEmpty);
     expect((await db.customSelect('PRAGMA foreign_key_check').get()), isEmpty);
-    expect((await db.customSelect('PRAGMA user_version').getSingle()).read<int>('user_version'), 3);
+    expect((await db.customSelect('PRAGMA user_version').getSingle()).read<int>('user_version'), db.schemaVersion);
   });
 
   test('an upgrade that was killed halfway finishes on the next start', () async {
@@ -68,5 +68,20 @@ void main() {
     addTearDown(db.close);
     expect(await db.select(db.transactions).get(), isEmpty);
     expect(await db.select(db.creditLines).get(), isEmpty);
+  });
+
+  test('v3 to v4: an expense filed under Transfers counts, investments still do not', () async {
+    final Directory tmp = Directory.systemTemp.createTempSync('phoebe_mig');
+    addTearDown(() => tmp.deleteSync(recursive: true));
+    final File f = File('${tmp.path}/db.sqlite');
+    final Database raw = sqlite3.open(f.path);
+    raw.execute(File('test/data/schemas/v3.sql').readAsStringSync());
+    raw.execute("INSERT INTO categories (id, name, icon, color_token, counts_as_spend, seed_key) VALUES "
+        "(1, 'Moved money', 'x', 'slate', 0, 'Transfers'), (2, 'Investments', 'x', 'teal', 0, 'Investments')");
+    raw.close();
+    final PhoebeDatabase db = PhoebeDatabase(NativeDatabase(f));
+    addTearDown(db.close);
+    expect((await db.select(db.categories).get()).map((Category c) => c.countsAsSpend), <bool>[true, false]);
+    expect((await db.customSelect('PRAGMA user_version').getSingle()).read<int>('user_version'), db.schemaVersion);
   });
 }

@@ -30,7 +30,9 @@ const List<SeedCategory> seedCategories = <SeedCategory>[
   SeedCategory('Education', 'graduation-cap', 'periwinkle'),
   SeedCategory('Fees & Charges', 'receipt', 'slate'),
   SeedCategory('Investments', 'trending-up', 'teal', countsAsSpend: false),
-  SeedCategory('Transfers', 'arrow-left-right', 'slate', countsAsSpend: false),
+  // Money moved between own accounts has the kind Transfer and no category.
+  // An expense filed here went to someone, so it counts.
+  SeedCategory('Transfers', 'arrow-left-right', 'slate'),
   SeedCategory('Income', 'banknote', 'green', countsAsSpend: false),
   SeedCategory('Other', 'circle-ellipsis', 'slate'),
 ];

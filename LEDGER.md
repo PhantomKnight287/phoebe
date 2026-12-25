@@ -448,6 +448,15 @@ domain logic can be built against hand-written `ParsedTxn` objects).
   (Settings > Allow screenshots, then `adb exec-out screencap -d <id>`) and
   agree a direction before restyling more screens.
 
+- 2026-12-25 (user: December 61.7k vs Axio's 80k+): the category "Transfers"
+  silently excluded 23,000 of expenses the switch showed as counted. Schema
+  v4 makes it count. The switch on the transaction page now shows what the
+  totals do; Investments stays out (Axio leaves it out too) and says so.
+  Totals now agree with Axio: Sep 4.33L vs 4.32L, Nov 78,956 vs 79.2K.
+- **Gap:** foreign-currency card spends ("Spent USD 23.6") have no rupee
+  amount, so SMS alone misses them. December's came only from the Axio
+  import. The next message's available limit would give the rupee amount.
+
 ## Repo map
 
 ```

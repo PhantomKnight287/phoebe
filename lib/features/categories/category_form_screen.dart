@@ -194,7 +194,7 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         Text('Counts as spending', style: PhoebeText.body(t)),
-                        Text('Off for money you move or invest, like Transfers.', style: PhoebeText.caption(t)),
+                        Text('Off for money you still have, like investments.', style: PhoebeText.caption(t)),
                       ],
                     ),
                   ),

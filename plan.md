@@ -154,7 +154,7 @@ All amounts are `int` paise. All timestamps are UTC epoch millis, displayed in I
 **categories**
 `id, name, icon (lucide name), color_token, parent_id, counts_as_spend bool, sort_order`
 
-Seed categories: Food & Dining, Groceries, Shopping, Transport, Fuel, Electricity, Gas (piped), Water, Mobile & Internet, Rent, Subscriptions, Health, Entertainment, Travel, Personal Care, Education, Fees & Charges, Investments (counts_as_spend = false), Transfers (false), Income (false), Other.
+Seed categories: Food & Dining, Groceries, Shopping, Transport, Fuel, Electricity, Gas (piped), Water, Mobile & Internet, Rent, Subscriptions, Health, Entertainment, Travel, Personal Care, Education, Fees & Charges, Investments (counts_as_spend = false), Transfers (counts since 2026-12-25: money between own accounts has *kind* transfer; an expense filed here went to someone), Income (false), Other.
 
 **budgets**: `id, scope (category|group), scope_id, month (YYYY-MM, nullable = every month), amount_paise`
 
