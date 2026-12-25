@@ -18,7 +18,7 @@ enum RuleMatchType { exact, prefix, contains, regex, vpa }
 
 enum RuleOrigin { seed, user }
 
-enum BudgetScope { category, group }
+enum BudgetScope { category, group, total }
 
 enum GroupKind { ongoing, event }
 

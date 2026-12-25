@@ -4,9 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/db/database.dart';
 import '../../data/repositories/transactions_repository.dart';
 import '../../domain/enums.dart';
-import '../../ui/widgets/charts.dart';
-import '../../domain/time.dart';
-import '../../domain/money.dart';
 import '../../providers.dart';
 import '../../ui/theme/tokens.dart';
 import '../../ui/widgets/fields.dart';
@@ -16,6 +13,7 @@ import '../../ui/widgets/privacy.dart';
 import '../../ui/widgets/raised.dart';
 import '../../ui/widgets/rows.dart';
 import '../common/month_pill.dart';
+import '../common/spend_months.dart';
 import '../privacy/reveal.dart';
 import '../common/txn_format.dart';
 import 'txn_detail_screen.dart';
@@ -54,8 +52,6 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
   @override
   Widget build(BuildContext context) {
     final AsyncValue<List<TxnView>> txns = ref.watch(monthTransactionsProvider);
-    final MonthRange month = ref.watch(selectedMonthProvider);
-    final List<(MonthRange, int)> months = ref.watch(monthlySpendProvider).value ?? const <(MonthRange, int)>[];
     final List<Account> accounts = ref.watch(activeAccountsProvider).value ?? const <Account>[];
     final List<Category> cats = ref.watch(categoriesProvider).value ?? const <Category>[];
     final String q = _search.text.trim().toLowerCase();
@@ -74,15 +70,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
               const MonthPill(),
             ],
           ),
-          if (months.isNotEmpty)
-            MonthBars(
-              bars: <MonthBar>[
-                for (final (MonthRange m, int paise) in months)
-                  MonthBar(label: m.label.substring(0, 3), value: paise, valueLabel: compactRupees(paise)),
-              ],
-              selected: months.indexWhere(((MonthRange, int) m) => m.$1 == month),
-              onSelected: (int i) => ref.read(selectedMonthProvider.notifier).select(months[i].$1),
-            ),
+          const SpendMonths(),
           Padding(
             padding: const EdgeInsets.fromLTRB(Dim.screenPad, 8, Dim.screenPad, 0),
             child: PhoebeTextField(

@@ -14,6 +14,7 @@ import 'data/repositories/raw_events_repository.dart';
 import 'data/repositories/accounts_repository.dart';
 import 'data/repositories/categories_repository.dart';
 import 'data/repositories/categorization_repository.dart';
+import 'data/repositories/budgets_repository.dart';
 import 'data/repositories/credit_lines_repository.dart';
 import 'data/repositories/settings_repository.dart';
 import 'data/repositories/transactions_repository.dart';
@@ -210,6 +211,12 @@ final StreamProvider<List<(MonthRange, int)>> monthlySpendProvider =
 final sourceMessagesProvider = StreamProvider.family<List<RawEvent>, int>(
   (Ref ref, int txnId) => ref.watch(rawEventsRepositoryProvider).watchForTxn(txnId),
 );
+
+final Provider<BudgetsRepository> budgetsRepositoryProvider =
+    Provider<BudgetsRepository>((Ref ref) => BudgetsRepository(ref.watch(databaseProvider)));
+
+final StreamProvider<MonthlyBudgets> budgetsProvider =
+    StreamProvider<MonthlyBudgets>((Ref ref) => ref.watch(budgetsRepositoryProvider).watch());
 
 /// Reloads every list and total built from transactions. They follow the
 /// database by themselves; screens call this after an edit as well, so a

@@ -2,7 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/db/database.dart';
+import '../../data/repositories/budgets_repository.dart';
 import '../../data/repositories/transactions_repository.dart';
+import '../../domain/budget/budget.dart';
 import '../../providers.dart';
 import '../../ui/haptics.dart';
 import '../../ui/icons.dart';
@@ -12,64 +14,82 @@ import '../../ui/widgets/amounts.dart';
 import '../../ui/widgets/charts.dart';
 import '../../ui/widgets/header.dart';
 import '../../ui/widgets/rows.dart';
+import '../common/budget_line.dart';
 import '../common/month_pill.dart';
+import '../common/spend_months.dart';
 import '../transactions/txn_list_page.dart';
 
-/// Tab 3. M1 shows the month's spend by category. Groups, budgets, trends
-/// and the Categories | Groups switch arrive with M7.
+/// Tab 3: spending by month and by category, against budgets. Groups arrive
+/// with M7A.
 class InsightsScreen extends ConsumerWidget {
   const InsightsScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final PhoebeTokens t = context.tokens;
-    final List<CategorySpend> spend =
-        ref.watch(spendByCategoryProvider).value ?? const <CategorySpend>[];
+    final List<CategorySpend>? spendOrNull = ref.watch(spendByCategoryProvider).value;
     final List<Category> cats = ref.watch(categoriesProvider).value ?? const <Category>[];
+    final MonthlyBudgets budgets = ref.watch(budgetsProvider).value ?? const MonthlyBudgets(null, <int, int>{});
+    // A budget with nothing spent yet is still worth seeing.
+    final Set<int?> has = <int?>{for (final CategorySpend c in spendOrNull ?? const <CategorySpend>[]) c.categoryId};
+    final List<CategorySpend> spend = <CategorySpend>[
+      ...?spendOrNull,
+      for (final Category c in cats)
+        if (budgets.of(c.id) != null && !has.contains(c.id)) CategorySpend(c.id, 0),
+    ];
     final int total = spend.fold<int>(0, (int s, CategorySpend c) => s + c.paise);
-
     Category? cat(int? id) => cats.where((Category c) => c.id == id).firstOrNull;
 
     return SafeArea(
       bottom: false,
-      child: Column(
+      child: ListView(
+        padding: const EdgeInsets.only(bottom: 24),
         children: <Widget>[
           const ScreenHeader(title: 'Insights', trailing: <Widget>[MonthPill()]),
-          Expanded(
-            child: spend.isEmpty
-                ? const Center(
-                    child: EmptyState(message: 'Spending by category appears here once you add expenses.'),
-                  )
-                : ListView(
-                    padding: const EdgeInsets.fromLTRB(Dim.screenPad, 12, Dim.screenPad, 24),
-                    children: <Widget>[
-                      Text('Spent', style: PhoebeText.label(t)),
-                      HeroAmount(total),
-                      const SizedBox(height: 16),
-                      for (final CategorySpend s in spend)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          child: _Row(
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) => CategoryScreen(
-                                  categoryId: s.categoryId,
-                                  name: cat(s.categoryId)?.name ?? 'Uncategorised',
-                                ),
-                              ),
+          const SpendMonths(),
+          if (spendOrNull != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Dim.screenPad, 12, Dim.screenPad, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text('Spent', style: PhoebeText.label(t)),
+                  HeroAmount(total),
+                  BudgetLine(categoryId: null, name: 'everything', spent: total),
+                  const SizedBox(height: 8),
+                  if (spend.isEmpty) const EmptyState(message: 'Nothing spent this month.'),
+                  for (final CategorySpend s in spend)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: _Row(
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => CategoryScreen(
+                              categoryId: s.categoryId,
+                              name: cat(s.categoryId)?.name ?? 'Uncategorised',
                             ),
-                            name: cat(s.categoryId)?.name ?? 'Uncategorised',
-                            icon: categoryIcon(cat(s.categoryId)?.icon),
-                            color: s.categoryId == null
-                                ? t.textTertiary
-                                : t.category(cat(s.categoryId)?.colorToken ?? 'slate'),
-                            paise: s.paise,
-                            fraction: total <= 0 || s.paise <= 0 ? 0 : (s.paise / total).clamp(0, 1).toDouble(),
                           ),
                         ),
-                    ],
-                  ),
-          ),
+                        name: cat(s.categoryId)?.name ?? 'Uncategorised',
+                        icon: categoryIcon(cat(s.categoryId)?.icon),
+                        color: s.categoryId == null
+                            ? t.textTertiary
+                            : t.category(cat(s.categoryId)?.colorToken ?? 'slate'),
+                        paise: s.paise,
+                        share: total <= 0 || s.paise <= 0 ? 0 : (s.paise / total).clamp(0, 1).toDouble(),
+                        budget: budgets.of(s.categoryId) == null
+                            ? null
+                            : BudgetStatus(
+                                budget: budgets.of(s.categoryId)!,
+                                spent: s.paise,
+                                month: ref.watch(selectedMonthProvider),
+                                now: ref.watch(clockProvider)(),
+                              ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
         ],
       ),
     );
@@ -82,14 +102,18 @@ class _Row extends StatelessWidget {
     required this.icon,
     required this.color,
     required this.paise,
-    required this.fraction,
+    required this.share,
+    required this.budget,
     required this.onTap,
   });
   final String name;
   final IconData icon;
   final Color color;
   final int paise;
-  final double fraction;
+
+  /// Of the month's spending; the bar shows it unless there is a budget.
+  final double share;
+  final BudgetStatus? budget;
   final VoidCallback onTap;
 
   @override
@@ -120,9 +144,15 @@ class _Row extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 6),
-              ProgressBar(fraction: fraction, color: color),
+              ProgressBar(
+                fraction: budget?.fraction ?? share,
+                color: budget?.over ?? false ? t.caution : color,
+              ),
               const SizedBox(height: 2),
-              Text('${(fraction * 100).round()}%', style: PhoebeText.caption(t)),
+              Text(
+                budget == null ? '${(share * 100).round()}% of spending' : budgetLabel(budget!),
+                style: PhoebeText.caption(t).copyWith(color: budget?.over ?? false ? t.caution : null),
+              ),
             ],
           ),
         ),

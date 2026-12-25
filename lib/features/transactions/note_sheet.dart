@@ -13,6 +13,7 @@ Future<String?> showNoteEditor(
   String title = 'Note',
   String hint = 'What was this for?',
   String saveLabel = 'Save note',
+  bool numeric = false,
 }) async {
   final TextEditingController c = TextEditingController(text: initial);
   final String? result = await showModalBottomSheet<String>(
@@ -31,6 +32,7 @@ Future<String?> showNoteEditor(
               controller: c,
               hint: hint,
               autofocus: true,
+              keyboardType: numeric ? const TextInputType.numberWithOptions(decimal: true) : null,
               maxLength: 140,
               textInputAction: TextInputAction.done,
               onSubmitted: (String v) => Navigator.of(ctx).pop(v),

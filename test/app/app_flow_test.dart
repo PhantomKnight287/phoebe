@@ -480,4 +480,47 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await teardown(tester);
   });
+
+  testWidgets('a budget set in Insights shows what is left there and on Home', (WidgetTester tester) async {
+    await tester.runAsync(() async {
+      final int a = await db.into(db.accounts).insert(AccountsCompanion.insert(name: 'One', type: AccountType.bank));
+      final Category food = (await db.select(db.categories).get()).first;
+      await TransactionsRepository(db).add(NewTransaction(
+          accountId: a, direction: TxnDirection.debit, amountPaise: 300000, occurredAt: DateTime.now().millisecondsSinceEpoch, kind: TxnKind.expense, categoryId: food.id));
+    });
+    await pumpApp(tester);
+    await settle(tester);
+    expect(find.text('Set a monthly budget').hitTestable(), findsNothing, reason: 'Home does not nag');
+    await tester.tap(find.text('Insights'));
+    await settle(tester);
+    Future<void> set(String amount) async {
+      for (int i = 0; i < 4; i++) {
+        await settle(tester);
+      }
+      await tester.enterText(find.byType(TextField).last, amount);
+      await tester.tap(find.text('Save budget'));
+      for (int i = 0; i < 5; i++) {
+        await settle(tester);
+      }
+    }
+
+    await tester.tap(find.text('Set a monthly budget'));
+    await set('10,000');
+    expect(find.descendant(of: find.byType(InsightsScreen), matching: find.text('₹7,000 left of ₹10,000')), findsOneWidget);
+    await tester.tap(find.text('Food & Dining').hitTestable().first);
+    for (int i = 0; i < 4; i++) {
+      await settle(tester);
+    }
+    await tester.tap(find.descendant(of: find.byType(CategoryScreen), matching: find.text('Set a monthly budget')));
+    await set('2500');
+    expect(find.descendant(of: find.byType(CategoryScreen), matching: find.text('₹500 over ₹2,500')), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    for (int i = 0; i < 4; i++) {
+      await settle(tester);
+    }
+    await tester.tap(find.text('Home'));
+    await settle(tester);
+    expect(find.text('₹7,000 left of ₹10,000').hitTestable(), findsOneWidget);
+    await teardown(tester);
+  });
 }

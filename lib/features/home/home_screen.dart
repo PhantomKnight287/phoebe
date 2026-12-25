@@ -15,6 +15,7 @@ import '../../ui/widgets/privacy.dart';
 import '../../ui/widgets/raised.dart';
 import '../../ui/widgets/rolling_amount.dart';
 import '../../ui/widgets/rows.dart';
+import '../common/budget_line.dart';
 import '../common/month_pill.dart';
 import '../common/txn_format.dart';
 import '../privacy/reveal.dart';
@@ -104,6 +105,7 @@ class HomeScreen extends ConsumerWidget {
               ],
             ),
           ),
+          if (ready) BudgetLine(categoryId: null, name: 'everything', spent: spent, prompt: false),
           const SizedBox(height: 4),
           DailyBars(values: daily, height: 40),
           const SizedBox(height: 4),

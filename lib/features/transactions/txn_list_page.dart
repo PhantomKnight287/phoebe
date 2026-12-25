@@ -14,6 +14,7 @@ import '../../ui/widgets/privacy.dart';
 import '../../ui/widgets/raised.dart';
 import '../../ui/widgets/rows.dart';
 import '../accounts/account_form_screen.dart';
+import '../common/budget_line.dart';
 import '../common/month_pill.dart';
 import '../common/txn_format.dart';
 import '../privacy/reveal.dart';
@@ -48,6 +49,9 @@ class CategoryScreen extends StatelessWidget {
         title: name,
         totalLabel: 'Spent',
         empty: 'Nothing here this month.',
+        under: categoryId == null
+            ? null
+            : (int total) => BudgetLine(categoryId: categoryId, name: name, spent: total),
         where: (TxnView v) => v.category?.id == categoryId && _kinds.contains(v.txn.kind),
         amount: (TxnView v) => v.spendPaise,
       );
@@ -91,6 +95,7 @@ class TxnListPage extends ConsumerWidget {
     this.totalLabel,
     this.subtitle,
     this.showAccount = true,
+    this.under,
     this.private = false,
     this.onEdit,
   });
@@ -101,6 +106,9 @@ class TxnListPage extends ConsumerWidget {
   /// Under the title, where it is never cut off (a card's number).
   final String? subtitle;
   final bool showAccount;
+
+  /// Placed under the total, which it is given.
+  final Widget Function(int total)? under;
   final bool private;
   final bool Function(TxnView) where;
   final int Function(TxnView) amount;
@@ -154,6 +162,7 @@ class TxnListPage extends ConsumerWidget {
             if (rows != null) ...<Widget>[
               if (totalLabel != null) Text(totalLabel!, style: PhoebeText.label(t)),
               HeroAmount(rows.fold<int>(0, (int s, TxnView v) => s + amount(v)), sensitive: private),
+              if (under != null) under!(rows.fold<int>(0, (int s, TxnView v) => s + amount(v))),
               if (rows.isEmpty)
                 EmptyState(message: empty)
               else

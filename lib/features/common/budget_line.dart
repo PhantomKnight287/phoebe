@@ -1,0 +1,108 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../domain/budget/budget.dart';
+import '../../domain/money.dart';
+import '../../providers.dart';
+import '../../ui/haptics.dart';
+import '../../ui/theme/tokens.dart';
+import '../../ui/theme/typography.dart';
+import '../../ui/widgets/charts.dart';
+import '../transactions/note_sheet.dart';
+
+String _whole(int paise) => formatRupees((paise / 100).round() * 100);
+
+/// "₹3,312 left of ₹10,000", or "₹500 over ₹10,000".
+String budgetLabel(BudgetStatus b) =>
+    b.over ? '${_whole(-b.left)} over ${_whole(b.budget)}' : '${_whole(b.left)} left of ${_whole(b.budget)}';
+
+/// Asks for a monthly budget: a new amount, 0 to remove it, null if
+/// dismissed or not an amount.
+Future<void> editBudget(BuildContext context, WidgetRef ref, {required int? categoryId, required String name, int? now}) async {
+  final String? typed = await showNoteEditor(
+    context,
+    now == null ? '' : '${now ~/ 100}',
+    title: 'Monthly budget for $name',
+    hint: 'Amount in rupees. Empty for no budget',
+    saveLabel: 'Save budget',
+    numeric: true,
+  );
+  if (typed == null) return;
+  final String digits = typed.replaceAll(RegExp(r'[₹,\s]'), '');
+  final int? paise = digits.isEmpty ? null : parseRupeesToPaise(digits);
+  if (digits.isNotEmpty && paise == null) {
+    Haptics.heavy();
+    return;
+  }
+  await ref.read(budgetsRepositoryProvider).set(categoryId, paise == 0 ? null : paise);
+  await Haptics.success();
+}
+
+/// A budget's bar and what is left; tap to change it. Without a budget it is
+/// a link to set one, or nothing when [prompt] is false.
+class BudgetLine extends ConsumerWidget {
+  const BudgetLine({
+    super.key,
+    required this.categoryId,
+    required this.name,
+    required this.spent,
+    this.color,
+    this.prompt = true,
+  });
+
+  /// Null for the whole month.
+  final int? categoryId;
+  final String name;
+  final int spent;
+  final Color? color;
+  final bool prompt;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final PhoebeTokens t = context.tokens;
+    final int? budget = categoryId == null
+        ? ref.watch(budgetsProvider).value?.total
+        : ref.watch(budgetsProvider).value?.of(categoryId);
+    if (budget == null && !prompt) return const SizedBox.shrink();
+    void edit() => editBudget(context, ref, categoryId: categoryId, name: name, now: budget);
+    final Widget child;
+    if (budget == null) {
+      child = Align(
+        alignment: Alignment.centerLeft,
+        child: Text('Set a monthly budget', style: PhoebeText.label(t).copyWith(color: t.accent, fontWeight: FontWeight.w600)),
+      );
+    } else {
+      final BudgetStatus b = BudgetStatus(
+        budget: budget,
+        spent: spent,
+        month: ref.watch(selectedMonthProvider),
+        now: ref.watch(clockProvider)(),
+      );
+      child = Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          ProgressBar(fraction: b.fraction, color: b.over ? t.caution : (color ?? t.accent)),
+          const SizedBox(height: 6),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(budgetLabel(b), style: PhoebeText.label(t).copyWith(color: b.over ? t.caution : t.textPrimary)),
+              ),
+              if (b.perDay != null) Text('${_whole(b.perDay!)} a day', style: PhoebeText.label(t)),
+            ],
+          ),
+        ],
+      );
+    }
+    return Semantics(
+      button: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (_) => Haptics.selection(),
+        onTap: edit,
+        child: ConstrainedBox(constraints: const BoxConstraints(minHeight: Dim.minTouch), child: child),
+      ),
+    );
+  }
+}
