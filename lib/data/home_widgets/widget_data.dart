@@ -5,9 +5,8 @@ import '../../domain/time.dart';
 import '../db/database.dart';
 import '../repositories/budgets_repository.dart';
 import '../repositories/categorization_repository.dart';
+import '../repositories/settings_repository.dart';
 import '../repositories/transactions_repository.dart';
-
-String _rupees(int paise) => formatRupees((paise / 100).round() * 100);
 
 /// Everything the home screen widgets draw, ready to print. Spending only:
 /// anyone holding the phone can see it, so never income or balances
@@ -17,6 +16,8 @@ Future<Map<String, Object?>> widgetData(
   required int now,
   required int Function(Category?) colour,
 }) async {
+  final bool showcase = await SettingsRepository(db).getBool(SettingsRepository.showcaseKey);
+  String rupees(int paise) => showcase ? maskedAmount : formatRupees((paise / 100).round() * 100);
   final TransactionsRepository txns = TransactionsRepository(db);
   final MonthRange month = MonthRange.containing(now);
   final int spent = (await txns.watchMonthlySpend(<MonthRange>[month]).first).single;
@@ -40,21 +41,21 @@ Future<Map<String, Object?>> widgetData(
 
   return <String, Object?>{
     'month': month.label,
-    'spent': _rupees(spent),
-    'week': _rupees(days.fold<int>(0, (int a, int d) => a + d)),
+    'spent': rupees(spent),
+    'week': rupees(days.fold<int>(0, (int a, int d) => a + d)),
     'days': days,
     'today': weekday,
     'recent': <Map<String, Object>>[
       for (final TxnView v in latest)
         <String, Object>{
           'name': v.name.isEmpty ? (v.category?.name ?? 'Payment') : v.name,
-          'amount': _rupees(v.txn.amountPaise),
+          'amount': rupees(v.txn.amountPaise),
           'colour': colour(v.category),
         },
     ],
     'budget': b == null
         ? null
-        : <String, Object>{'used': b.fraction, 'left': _rupees(b.left.abs()), 'over': b.over},
+        : <String, Object>{'used': b.fraction, 'left': rupees(b.left.abs()), 'over': b.over},
     'review': waiting,
   };
 }

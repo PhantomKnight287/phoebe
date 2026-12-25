@@ -23,6 +23,7 @@ import '../accounts/account_form_screen.dart';
 import '../common/account_logo.dart';
 import '../common/counts_in_picker.dart';
 import '../common/txn_format.dart';
+import '../../ui/showcase.dart';
 
 /// Dime-style keypad entry (plan §9, mock add.html). With [existing] it edits
 /// that transaction: amount, time, account, category and note (not direction).
@@ -43,6 +44,11 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
 
   int _type = 0;
   String _amount = '';
+
+  /// Showing the app to someone, and this is the stored amount, not one just
+  /// typed.
+  bool get _hideAmount =>
+      Showcase.on.value && _editing && _amount == _paiseToInput(widget.existing!.txn.amountPaise);
 
   /// Null: the month it is paid in.
   CountsIn? _countsIn;
@@ -239,12 +245,13 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       context,
       paid: MonthRange.containing(_occurredAt),
       now: _countsIn,
-      paise: _paise,
+      paise: _hideAmount ? 0 : _paise,
     );
     if (c != null && mounted) setState(() => _countsIn = c.value);
   }
 
   Future<void> _editNote() async {
+    if (_editing && showText(_note) != _note) return Haptics.heavy();
     final String? result = await showNoteEditor(context, _note, saveLabel: 'Done');
     if (result != null && mounted) setState(() => _note = result);
   }
@@ -314,7 +321,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                         children: <Widget>[
                           Text('Amount', style: PhoebeText.label(t)),
                           Semantics(
-                            label: 'Amount ${_amount.isEmpty ? '0' : _amount} rupees',
+                            label: _hideAmount ? 'Amount hidden' : 'Amount ${_amount.isEmpty ? '0' : _amount} rupees',
                             excludeSemantics: true,
                             // Money out leaves upwards, money in drops into the pocket.
                             child: AnimatedSlide(
@@ -329,11 +336,13 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                                   duration: _sendOff,
                                   curve: const Interval(0.5, 1),
                                   opacity: _sent ? 0 : 1,
-                                  child: RollingAmount(
-                                    raw: _amount,
-                                    shakes: _refused,
-                                    style: const TextStyle(fontSize: 60, height: 1.1),
-                                  ),
+                                  child: _hideAmount
+                                      ? Text(maskedAmount, style: PhoebeText.hero(t).copyWith(fontSize: 60, height: 1.1))
+                                      : RollingAmount(
+                                          raw: _amount,
+                                          shakes: _refused,
+                                          style: const TextStyle(fontSize: 60, height: 1.1),
+                                        ),
                                 ),
                               ),
                             ),
@@ -344,7 +353,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                             child: Padding(
                               padding: const EdgeInsets.symmetric(vertical: 6),
                               child: Text(
-                                _note.isEmpty ? 'Add a note' : _note,
+                                _note.isEmpty ? 'Add a note' : showText(_note),
                                 style: PhoebeText.body(t).copyWith(
                                   color: _note.isEmpty ? t.textTertiary : t.textSecondary,
                                 ),

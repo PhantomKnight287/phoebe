@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/db/database.dart';
 import '../../data/repositories/funds_repository.dart';
 import '../../data/repositories/transactions_repository.dart';
-import '../../domain/money.dart';
 import '../../domain/time.dart';
 import '../../providers.dart';
 import '../../ui/haptics.dart';
@@ -26,6 +25,7 @@ import '../settings/settings_screen.dart';
 import '../transactions/day_screen.dart';
 import '../transactions/txn_list_page.dart';
 import '../transactions/txn_detail_screen.dart';
+import '../../ui/showcase.dart';
 
 /// Tab 1 (plan §9.2, mock home.html): spent this month, 30-day bars,
 /// category bar and recent transactions. Accounts have their own tab.
@@ -114,7 +114,7 @@ class HomeScreen extends ConsumerWidget {
           DailyBars(
             values: daily,
             height: 40,
-            dayLabel: (int i) => '${dayLabel(today - (29 - i) * dayMs, now)}, ${formatRupees(daily[i])} spent',
+            dayLabel: (int i) => '${dayLabel(today - (29 - i) * dayMs, now)}, ${showRupees(daily[i])} spent',
             onDay: (int i) => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => DayScreen(day: today - (29 - i) * dayMs)),
             ),

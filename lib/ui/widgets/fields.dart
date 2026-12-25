@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/money.dart';
+import '../showcase.dart';
 import '../theme/tokens.dart';
 import '../theme/typography.dart';
 import 'money_input.dart';
@@ -70,7 +72,10 @@ class PhoebeTextField extends StatelessWidget {
           Text(label!, style: PhoebeText.label(t)),
           const SizedBox(height: 6),
         ],
-        TextField(
+        _MaskedInShowcase(
+          active: money,
+          controller: controller,
+          field: (ValueChanged<String> typed) => TextField(
           obscureText: obscure,
           autocorrect: !obscure,
           enableSuggestions: !obscure,
@@ -79,7 +84,10 @@ class PhoebeTextField extends StatelessWidget {
           autofocus: autofocus,
           keyboardType: keyboardType,
           maxLength: maxLength,
-          onChanged: onChanged,
+          onChanged: (String s) {
+            typed(s);
+            onChanged?.call(s);
+          },
           onSubmitted: onSubmitted,
           textInputAction: textInputAction,
           cursorColor: t.accent,
@@ -104,11 +112,52 @@ class PhoebeTextField extends StatelessWidget {
             focusedBorder: border.copyWith(borderSide: BorderSide(color: t.accent)),
           ),
         ),
+        ),
         if (help != null) ...<Widget>[
           const SizedBox(height: 6),
           Text(help!, style: PhoebeText.caption(t)),
         ],
       ],
+    );
+  }
+}
+
+/// In showcase mode an amount that was already in the field is drawn as dots
+/// and cannot be edited. The [controller] keeps it, so saving changes nothing.
+/// What the user types there themselves can be seen.
+class _MaskedInShowcase extends StatefulWidget {
+  const _MaskedInShowcase({required this.active, required this.controller, required this.field});
+  final bool active;
+  final TextEditingController controller;
+  final Widget Function(ValueChanged<String> typed) field;
+
+  @override
+  State<_MaskedInShowcase> createState() => _MaskedInShowcaseState();
+}
+
+class _MaskedInShowcaseState extends State<_MaskedInShowcase> {
+  bool _typed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final Widget field = widget.field((_) => _typed = true);
+    if (!widget.active || !Showcase.on.value) return field;
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: widget.controller,
+      builder: (BuildContext context, TextEditingValue v, _) {
+        if (v.text.isEmpty || _typed) return field;
+        final PhoebeTokens t = context.tokens;
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(
+            color: t.surfaceInset,
+            borderRadius: BorderRadius.circular(Dim.radiusInput),
+            border: Border.all(color: t.edge),
+          ),
+          child: Text(maskedAmount, style: PhoebeText.body(t)),
+        );
+      },
     );
   }
 }

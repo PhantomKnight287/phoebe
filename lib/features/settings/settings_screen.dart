@@ -20,6 +20,7 @@ import '../debug_inbox/debug_inbox_screen.dart';
 import '../email/email_screen.dart';
 import '../transactions/note_sheet.dart';
 import '../debug_kitchen_sink/kitchen_sink_screen.dart';
+import '../../ui/showcase.dart';
 
 /// Settings. Privacy, SMS capture (M2) and developer tools; IMAP, rules,
 /// backup and the rest arrive with their milestones.
@@ -90,6 +91,8 @@ class SettingsScreen extends ConsumerWidget {
                 ],
               ),
             ),
+            const SizedBox(height: 10),
+            const _ShowcaseSwitch(),
             const SizedBox(height: 24),
             Text('Organise', style: PhoebeText.label(t).copyWith(fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
@@ -138,6 +141,48 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Hides every amount, for showing the app to someone.
+class _ShowcaseSwitch extends ConsumerWidget {
+  const _ShowcaseSwitch();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final PhoebeTokens t = context.tokens;
+    return RaisedCard(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text('Showcase mode', style: PhoebeText.body(t)),
+                Text(
+                  'Hides every amount, so you can show the app to someone. Names and charts stay.',
+                  style: PhoebeText.caption(t),
+                ),
+              ],
+            ),
+          ),
+          Switch(
+              value: Showcase.on.value,
+              activeThumbColor: t.onAccentFill,
+              activeTrackColor: t.accentFill,
+              onChanged: (bool v) async {
+                Haptics.selection();
+                // Hidden at once; the rest can take its time.
+                Showcase.on.value = v;
+                await ref.read(settingsRepositoryProvider).setBool(SettingsRepository.showcaseKey, v);
+                await updateHomeWidgets(ref.read(databaseProvider));
+                if (context.mounted) await syncCategoryNotes(ref);
+              },
+            ),
+        ],
       ),
     );
   }
@@ -476,6 +521,7 @@ class _EraseCardState extends ConsumerState<_EraseCard> {
       await ref.read(logoStoreProvider)?.clear();
       await ref.read(photoStoreProvider)?.clear();
       ref.invalidate(logoProvider);
+      Showcase.on.value = false; // Its setting went too.
       ref.invalidate(mailboxesProvider);
       ref.invalidate(lastRunProvider);
       ref.invalidate(smsPermissionProvider);

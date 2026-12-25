@@ -9,6 +9,7 @@ import '../../ui/icons.dart';
 import '../../ui/theme/tokens.dart';
 import '../../ui/widgets/rows.dart';
 import 'vendor_logo.dart';
+import '../../ui/showcase.dart';
 
 export '../../data/account_label.dart';
 
@@ -24,7 +25,7 @@ String kindLabel(TxnKind k) => switch (k) {
 /// Merchant, else the note, else the category, else the kind.
 String txnTitle(TxnView v) {
   if (v.name.isNotEmpty) return v.name;
-  if (v.txn.note.trim().isNotEmpty) return v.txn.note.trim();
+  if (v.txn.note.trim().isNotEmpty) return showText(v.txn.note.trim());
   return v.category?.name ?? kindLabel(v.txn.kind);
 }
 

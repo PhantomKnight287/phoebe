@@ -25,6 +25,7 @@ import 'platform/mail_password.dart';
 import 'platform/note_poster.dart';
 import 'platform/raw_inbox_sqlite.dart';
 import 'providers.dart';
+import 'ui/showcase.dart';
 import 'ui/theme/theme.dart';
 import 'ui/widgets/device_clock.dart';
 import 'ui/widgets/privacy.dart';
@@ -44,6 +45,7 @@ Future<void> main() async {
     SettingsRepository.allowScreenshotsKey,
   );
   await AppWindow.setAllowScreenshots(allowShots);
+  Showcase.on.value = await SettingsRepository(db).getBool(SettingsRepository.showcaseKey);
   final String filesDir = await AppPaths.filesDir();
   try {
     await Workmanager().initialize(callbackDispatcher);
@@ -176,7 +178,7 @@ class _PhoebeAppState extends ConsumerState<PhoebeApp> with WidgetsBindingObserv
         themeMode: ThemeMode.dark,
         darkTheme: buildPhoebeTheme(),
         builder: (BuildContext context, Widget? child) =>
-            DeviceClock(child: IdleMasker(controller: _privacy, child: child!)),
+            DeviceClock(child: ShowcaseScope(child: IdleMasker(controller: _privacy, child: child!))),
         home: const AppShell(),
       ),
     );

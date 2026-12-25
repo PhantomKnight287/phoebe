@@ -11,6 +11,9 @@ class SettingsRepository {
 
   static const String allowScreenshotsKey = 'allow_screenshots';
 
+  /// Amounts hidden everywhere, to show the app to someone.
+  static const String showcaseKey = 'showcase';
+
   Future<String?> get(String key) async {
     final SyncStateData? row = await (_db.select(_db.syncState)
           ..where((SyncState s) => s.key.equals(key)))

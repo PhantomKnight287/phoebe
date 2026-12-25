@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../haptics.dart';
+import '../showcase.dart';
 import '../theme/tokens.dart';
 import '../icons.dart';
 import 'raised.dart';
@@ -49,16 +50,19 @@ class EyeButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final PhoebeTokens t = context.tokens;
     final PrivacyController p = PrivacyScope.of(context);
-    final bool on = p.revealed;
+    // Nothing to unlock while showing the app to someone.
+    final bool showcase = Showcase.on.value;
+    final bool on = p.revealed && !showcase;
     return Semantics(
       button: true,
-      label: on ? 'Hide amounts' : 'Show amounts',
+      enabled: !showcase,
+      label: showcase ? 'Amounts are hidden in showcase mode' : (on ? 'Hide amounts' : 'Show amounts'),
       child: RaisedSurface(
         radius: 24,
         width: Dim.minTouch,
         height: Dim.minTouch,
         haptic: HapticKind.selection,
-        onTap: on ? p.mask : onRequestReveal,
+        onTap: showcase ? null : (on ? p.mask : onRequestReveal),
         child: Center(
           child: Icon(
             on ? LucideIcons.eye : LucideIcons.eyeOff,

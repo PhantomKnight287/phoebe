@@ -15,6 +15,7 @@ import '../../ui/theme/typography.dart';
 import '../../ui/widgets/keys.dart';
 import '../../ui/widgets/raised.dart';
 import '../../ui/widgets/sheet.dart';
+import '../../ui/showcase.dart';
 
 /// Plan §5.3: captured messages no parser handled, so the user can find
 /// unknown formats and send samples. Reached from Settings.
@@ -213,7 +214,7 @@ class _EventCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          Text(event.body, maxLines: 3, overflow: TextOverflow.ellipsis, style: PhoebeText.body(t)),
+          Text(showText(event.body), maxLines: 3, overflow: TextOverflow.ellipsis, style: PhoebeText.body(t)),
           const SizedBox(height: 6),
           Text(
             _statusNote(event),
@@ -252,7 +253,7 @@ Future<void> _showEvent(BuildContext context, RawEvent e, int now) {
               const SizedBox(height: 12),
               ConstrainedBox(
                 constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.4),
-                child: SingleChildScrollView(child: SelectableText(e.body, style: PhoebeText.body(t))),
+                child: SingleChildScrollView(child: SelectableText(showText(e.body), style: PhoebeText.body(t))),
               ),
               const SizedBox(height: 12),
               Text(

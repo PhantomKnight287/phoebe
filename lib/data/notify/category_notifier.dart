@@ -104,8 +104,9 @@ class CategoryNotifier {
         : <NoteAction>[
             for (final Category c in await _repo.topCategories(limit: 3)) NoteAction(c.id, c.name),
           ];
+    final bool showcase = await _settings.getBool(SettingsRepository.showcaseKey);
     final List<CategoryNote> want = <CategoryNote>[
-      for (final ReviewItem i in asking.take(maxNotes)) _note(i, actions),
+      for (final ReviewItem i in asking.take(maxNotes)) _note(i, actions, showcase: showcase),
     ];
     final Set<int> keep = <int>{for (final CategoryNote n in want) n.id};
     for (final int id in active.difference(keep)) {
@@ -126,14 +127,14 @@ class CategoryNotifier {
   }
 
   /// Only debits get here, so the amount may be shown (plan §8.11).
-  static CategoryNote _note(ReviewItem i, List<NoteAction> actions) {
+  static CategoryNote _note(ReviewItem i, List<NoteAction> actions, {required bool showcase}) {
     final Txn t = i.newest.txn;
     final Account a = i.newest.account;
     final String who = i.newest.name.isEmpty ? 'Unknown merchant' : i.newest.name;
     return CategoryNote(
       id: noteId(t.id),
       txnId: t.id,
-      title: '${formatRupees(t.amountPaise)} · $who',
+      title: '${showcase ? maskedAmount : formatRupees(t.amountPaise)} · $who',
       body: '${accountLabel(a)} · Tap for other categories',
       actions: actions,
     );

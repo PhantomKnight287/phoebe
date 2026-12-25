@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/money.dart';
 import '../theme/tokens.dart';
 import '../theme/typography.dart';
+import '../showcase.dart';
 import 'privacy.dart';
 
 /// An amount in rupees. When [sensitive] and the app is masked it shows
@@ -35,11 +36,11 @@ class AmountText extends StatelessWidget {
   Widget build(BuildContext context) {
     final PhoebeTokens t = context.tokens;
     final bool revealed = PrivacyScope.of(context).revealed;
-    final bool hide = sensitive && !revealed;
+    final bool hide = Showcase.on.value || (sensitive && !revealed);
     final TextStyle base = (style ?? PhoebeText.amount(t));
     final String text = hide
         ? (credit ? '+$maskedAmount' : maskedAmount)
-        : '${credit ? '+' : ''}${formatRupees(whole ? (paise / 100).round() * 100 : paise, forcePaise: forcePaise)}';
+        : '${credit ? '+' : ''}${showRupees(whole ? (paise / 100).round() * 100 : paise, forcePaise: forcePaise)}';
     return Text(
       text,
       style: base.copyWith(

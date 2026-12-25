@@ -10,7 +10,6 @@ import '../../data/repositories/transactions_repository.dart';
 import '../../data/repositories/transfers_repository.dart';
 import '../../domain/categorize/normalize.dart';
 import '../../domain/enums.dart';
-import '../../domain/money.dart';
 import '../../domain/parsing/extract.dart';
 import '../../domain/spend/counts_in.dart';
 import '../../domain/time.dart';
@@ -36,6 +35,7 @@ import '../groups/groups.dart';
 import '../privacy/reveal.dart';
 import 'add_transaction_screen.dart';
 import 'note_sheet.dart';
+import '../../ui/showcase.dart';
 
 /// Opens a transaction (plan §9.4), a full page after Axio's.
 Future<void> showTxnDetail(BuildContext context, int txnId) async {
@@ -153,7 +153,7 @@ class _TxnDetailScreenState extends ConsumerState<TxnDetailScreen> {
                     const SizedBox(height: 10),
                     if (v.txn.direction == TxnDirection.debit) _FundCard(v),
                   ],
-                  _NoteCard(note: v.txn.note.trim(), onTap: () => _editNote(context, ref, v)),
+                  _NoteCard(note: showText(v.txn.note.trim()), onTap: () => _editNote(context, ref, v)),
                   const SizedBox(height: 10),
                   _InfoCard(view: v, messages: messages, shownPaise: shown),
                 ],
@@ -247,6 +247,8 @@ class _TxnDetailScreenState extends ConsumerState<TxnDetailScreen> {
   }
 
   Future<void> _editNote(BuildContext context, WidgetRef ref, TxnView v) async {
+    // The editor shows the note as it is, numbers too.
+    if (showText(v.txn.note) != v.txn.note) return Haptics.heavy();
     final String? note = await showNoteEditor(context, v.txn.note);
     if (note == null) return;
     await ref.read(transactionsRepositoryProvider).setNote(v.txn.id, note);
@@ -267,7 +269,7 @@ class _TxnDetailScreenState extends ConsumerState<TxnDetailScreen> {
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
         title: Text(v.txn.kind == TxnKind.transfer ? 'Delete this transfer?' : 'Delete this transaction?'),
-        content: Text('${txnTitle(v)} · ${formatRupees(v.txn.amountPaise)}. This cannot be undone.'),
+        content: Text('${txnTitle(v)} · ${showRupees(v.txn.amountPaise)}. This cannot be undone.'),
         actions: <Widget>[
           TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
           TextButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Delete')),
@@ -508,7 +510,7 @@ class _Hero extends StatelessWidget {
               style: PhoebeText.display(t).copyWith(fontSize: 40, height: 48 / 40, letterSpacing: -1),
             ),
           ),
-          if (refunded > 0) Text('${formatRupees(refunded)} refunded', style: PhoebeText.label(t)),
+          if (refunded > 0) Text('${showRupees(refunded)} refunded', style: PhoebeText.label(t)),
           if (!transfer) ...<Widget>[
             const SizedBox(height: 12),
             RaisedPill(
@@ -838,6 +840,7 @@ class _InfoCard extends StatelessWidget {
       final List<String> f = (jsonDecode(body) as List<dynamic>).cast<String>();
       body = '${f[2]}\n₹${f[3]} ${f[4]} · ${f[5]}\n${f[8]}'.trim();
     }
+    if (Showcase.on.value) return showText(body);
     return revealed ? body : maskAmounts(body, keepPaise: shownPaise);
   }
 }

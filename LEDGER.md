@@ -600,6 +600,14 @@ domain logic can be built against hand-written `ParsedTxn` objects).
   as a photo. Never search by itself or with a payee's name.
 - `_Shop.anywhere`: a name nobody else has counts inside a longer one.
 
+- 2026-12-25 **Showcase mode** (user request, to show the app for a design
+  review): `Showcase.on` in `lib/ui/showcase.dart`, a switch in Settings. Screens
+  must write amounts with `AmountText`, `showRupees` or `showCompact`, and other
+  people's text with `showText`; a lint test enforces the first. Data and
+  stored notes keep `formatRupees`. A money field with a stored amount shows
+  dots and is not editable, so saving never overwrites it. Widgets and
+  notifications follow the setting. Names, last 4 digits and chart shapes stay.
+
 ## Repo map
 
 ```

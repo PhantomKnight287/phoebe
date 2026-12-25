@@ -7,7 +7,6 @@ import '../../data/repositories/credit_lines_repository.dart';
 import '../../data/repositories/funds_repository.dart';
 import '../../data/repositories/transactions_repository.dart';
 import '../../data/repositories/transfers_repository.dart';
-import '../../domain/money.dart';
 import '../../domain/time.dart';
 import '../../providers.dart';
 import '../../ui/haptics.dart';
@@ -20,6 +19,7 @@ import '../../ui/widgets/rows.dart';
 import '../common/category_picker.dart';
 import '../common/txn_format.dart';
 import '../transactions/txn_detail_screen.dart';
+import '../../ui/showcase.dart';
 
 /// Review queue (plan §9.7, mock review.html): one card per merchant that
 /// needs a category and one per possible card bill, each answered with one
@@ -166,7 +166,7 @@ class _FundCard extends ConsumerWidget {
                   children: <Widget>[
                     Text('Pay from ${ask.fund.name}?', style: PhoebeText.headline(t)),
                     Text(
-                      '${formatRupees(v.txn.amountPaise)} to ${txnTitle(v)} on ${dayMonthLabel(v.txn.occurredAt)}'
+                      '${showRupees(v.txn.amountPaise)} to ${txnTitle(v)} on ${dayMonthLabel(v.txn.occurredAt)}'
                       '${ask.balance < v.spendPaise ? '. The fund has less than that, so it pays what it can.' : ''}',
                       style: PhoebeText.caption(t),
                     ),
@@ -309,7 +309,7 @@ class _BillCard extends ConsumerWidget {
                     children: <Widget>[
                       Text('Card bill payment?', style: PhoebeText.headline(t)),
                       Text(
-                        '${formatRupees(d.txn.amountPaise)} from ${accountLabel(d.account)} on '
+                        '${showRupees(d.txn.amountPaise)} from ${accountLabel(d.account)} on '
                         '${dayMonthLabel(d.txn.occurredAt)} to ${txnTitle(d)} looks like a payment to $to.',
                         style: PhoebeText.caption(t),
                       ),

@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../domain/money.dart';
 import '../../domain/spend/counts_in.dart';
 import '../../domain/time.dart';
 import '../../ui/icons.dart';
 import '../../ui/widgets/picker.dart';
+import '../../ui/showcase.dart';
 
 String monthYear(MonthRange m) => '${m.label} ${m.year}';
 
@@ -90,4 +90,4 @@ Future<CountsInChoice?> pickCountsIn(
 }
 
 /// "₹1,000 a month", to the nearest rupee.
-String perMonth(int paise, int months) => '${formatRupees((paise / months / 100).round() * 100)} a month';
+String perMonth(int paise, int months) => '${showRupees((paise / months / 100).round() * 100)} a month';
