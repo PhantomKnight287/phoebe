@@ -50,7 +50,7 @@ class _TxnDetailScreenState extends ConsumerState<TxnDetailScreen> {
   Widget build(BuildContext context) {
     final PhoebeTokens t = context.tokens;
     final AsyncValue<TxnView?> async = ref.watch(_txnProvider(widget.txnId));
-    final TxnView? v = async.asData?.value;
+    final TxnView? v = async.value;
     if (v == null) {
       // Deleted: leave once. Still loading: an empty page for a moment.
       if (async.hasValue && !_closing) {
@@ -61,8 +61,8 @@ class _TxnDetailScreenState extends ConsumerState<TxnDetailScreen> {
       }
       return Scaffold(backgroundColor: t.bg);
     }
-    final LinkedSide? link = ref.watch(_linkProvider(widget.txnId)).asData?.value;
-    final List<RawEvent> messages = ref.watch(sourceMessagesProvider(widget.txnId)).asData?.value ?? const <RawEvent>[];
+    final LinkedSide? link = ref.watch(_linkProvider(widget.txnId)).value;
+    final List<RawEvent> messages = ref.watch(sourceMessagesProvider(widget.txnId)).value ?? const <RawEvent>[];
     final bool transfer = v.txn.kind == TxnKind.transfer;
     final int? shown = isPrivateAmount(v) ? null : v.txn.amountPaise;
     // Something here is private: the income itself, or a balance in an SMS.
@@ -252,7 +252,7 @@ class _AlwaysToggle extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final PhoebeTokens t = context.tokens;
     final Txn txn = view.txn;
-    final bool on = ref.watch(_ruleProvider(txn.id)).asData?.value == txn.categoryId;
+    final bool on = ref.watch(_ruleProvider(txn.id)).value == txn.categoryId;
     Future<void> set(bool v) async {
       Haptics.selection();
       final repo = ref.read(categorizationRepositoryProvider);

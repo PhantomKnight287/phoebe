@@ -209,9 +209,9 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   Widget build(BuildContext context) {
     final PhoebeTokens t = context.tokens;
     final List<Account> accounts =
-        ref.watch(activeAccountsProvider).asData?.value ?? const <Account>[];
+        ref.watch(activeAccountsProvider).value ?? const <Account>[];
     final bool accountsLoaded = ref.watch(activeAccountsProvider).hasValue;
-    final List<Category> cats = ref.watch(categoriesProvider).asData?.value ?? const <Category>[];
+    final List<Category> cats = ref.watch(categoriesProvider).value ?? const <Category>[];
 
     // Default to the first account so a one-account user never has to pick.
     if (_accountId == null && accounts.isNotEmpty) {

@@ -57,7 +57,7 @@ class _DebugInboxScreenState extends ConsumerState<DebugInboxScreen> {
   Widget build(BuildContext context) {
     final PhoebeTokens t = context.tokens;
     final int now = ref.watch(clockProvider)();
-    final List<String> origins = ref.watch(_originsProvider).asData?.value ?? const <String>[];
+    final List<String> origins = ref.watch(_originsProvider).value ?? const <String>[];
     final AsyncValue<List<RawEvent>> events = ref.watch(_eventsProvider((_tab, _origin)));
 
     return Scaffold(
@@ -95,7 +95,7 @@ class _DebugInboxScreenState extends ConsumerState<DebugInboxScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(Dim.screenPad, 10, Dim.screenPad, 0),
               child: Text(
-                _note ?? _runLine(ref.watch(lastRunProvider).asData?.value, now),
+                _note ?? _runLine(ref.watch(lastRunProvider).value, now),
                 style: PhoebeText.caption(t),
               ),
             ),

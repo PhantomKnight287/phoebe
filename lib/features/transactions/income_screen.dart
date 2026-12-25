@@ -28,9 +28,8 @@ class IncomeScreen extends ConsumerWidget {
     final int now = ref.watch(clockProvider)();
     final List<TxnView>? rows = ref
         .watch(monthTransactionsProvider)
-        .asData
-        ?.value
-        .where((TxnView v) => v.txn.kind == TxnKind.income && v.txn.direction == TxnDirection.credit)
+        .value
+        ?.where((TxnView v) => v.txn.kind == TxnKind.income && v.txn.direction == TxnDirection.credit)
         .toList();
     final List<DayGroup> days = groupDays(rows ?? const <TxnView>[], now);
     return Scaffold(

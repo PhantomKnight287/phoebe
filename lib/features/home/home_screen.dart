@@ -37,18 +37,22 @@ class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final PhoebeTokens t = context.tokens;
     final int now = ref.watch(clockProvider)();
-    final List<CategorySpend> spend =
-        ref.watch(spendByCategoryProvider).asData?.value ?? const <CategorySpend>[];
-    final List<Category> cats = ref.watch(categoriesProvider).asData?.value ?? const <Category>[];
+    // Null until the first answer: a blank moment, never a false "₹0".
+    final List<CategorySpend>? spendOrNull = ref.watch(spendByCategoryProvider).value;
+    final List<CategorySpend> spend = spendOrNull ?? const <CategorySpend>[];
+    final List<Category> cats = ref.watch(categoriesProvider).value ?? const <Category>[];
     final int spent = spend.fold<int>(0, (int s, CategorySpend c) => s + c.paise);
-    final int income = ref.watch(monthIncomeProvider).asData?.value ?? 0;
-    final List<int> daily = ref.watch(last30DaysProvider).asData?.value ?? List<int>.filled(30, 0);
-    final List<TxnView> recent = ref.watch(recentTransactionsProvider).asData?.value ?? const <TxnView>[];
+    final int? incomeOrNull = ref.watch(monthIncomeProvider).value;
+    final int income = incomeOrNull ?? 0;
+    final bool ready = spendOrNull != null && incomeOrNull != null;
+    final List<int> daily = ref.watch(last30DaysProvider).value ?? List<int>.filled(30, 0);
+    final List<TxnView>? recentOrNull = ref.watch(recentTransactionsProvider).value;
+    final List<TxnView> recent = recentOrNull ?? const <TxnView>[];
     final List<AccountEntry> accounts =
-        groupEntries(ref.watch(accountSummariesProvider).asData?.value ?? const <AccountSummary>[]);
-    final int waiting = ref.watch(needsCategoryProvider).asData?.value.length ?? 0;
-    final int others = (ref.watch(billQuestionsProvider).asData?.value.length ?? 0) +
-        (ref.watch(shareSuggestionsProvider).asData?.value.length ?? 0);
+        groupEntries(ref.watch(accountSummariesProvider).value ?? const <AccountSummary>[]);
+    final int waiting = ref.watch(needsCategoryProvider).value?.length ?? 0;
+    final int others = (ref.watch(billQuestionsProvider).value?.length ?? 0) +
+        (ref.watch(shareSuggestionsProvider).value?.length ?? 0);
     final int today = istStartOfDay(now);
 
     String? nameOf(int? id) => cats.where((Category c) => c.id == id).firstOrNull?.name;
@@ -87,8 +91,10 @@ class HomeScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 12),
           Center(child: Text('Spent this month', style: PhoebeText.label(t))),
-          Center(child: HeroAmount(spent)),
+          Center(child: _held(ready, HeroAmount(spent))),
           const SizedBox(height: 4),
+          _held(
+            ready,
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: <Widget>[
@@ -103,6 +109,7 @@ class HomeScreen extends ConsumerWidget {
               const SizedBox(width: 14),
               StatChip(label: 'Net', paise: income - spent, sensitive: true),
             ],
+          ),
           ),
           const SizedBox(height: 16),
           Padding(
@@ -157,7 +164,9 @@ class HomeScreen extends ConsumerWidget {
                   trailing: recent.isEmpty ? null : 'See all',
                   onTrailingTap: () => onOpenTab(1),
                 ),
-                if (recent.isEmpty)
+                if (recentOrNull == null)
+                  const SizedBox.shrink()
+                else if (recent.isEmpty)
                   const RaisedCard(
                     child: Padding(
                       padding: EdgeInsets.symmetric(vertical: 8),
@@ -201,6 +210,15 @@ class HomeScreen extends ConsumerWidget {
       ),
     );
   }
+
+  /// Holds a figure's place without showing it until it is known.
+  static Widget _held(bool ready, Widget child) => Visibility(
+        visible: ready,
+        maintainSize: true,
+        maintainAnimation: true,
+        maintainState: true,
+        child: child,
+      );
 
   Widget _stripCard(PhoebeTokens t, AccountEntry e, int i, int now) {
     if (e.isCard) return CreditEntryCard(e, now: now, width: 290, onOpen: (_) => onOpenTab(3));

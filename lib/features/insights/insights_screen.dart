@@ -23,8 +23,8 @@ class InsightsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final PhoebeTokens t = context.tokens;
     final List<CategorySpend> spend =
-        ref.watch(spendByCategoryProvider).asData?.value ?? const <CategorySpend>[];
-    final List<Category> cats = ref.watch(categoriesProvider).asData?.value ?? const <Category>[];
+        ref.watch(spendByCategoryProvider).value ?? const <CategorySpend>[];
+    final List<Category> cats = ref.watch(categoriesProvider).value ?? const <Category>[];
     final int total = spend.fold<int>(0, (int s, CategorySpend c) => s + c.paise);
 
     Category? cat(int? id) => cats.where((Category c) => c.id == id).firstOrNull;

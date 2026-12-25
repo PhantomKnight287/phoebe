@@ -55,9 +55,9 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
   Widget build(BuildContext context) {
     final AsyncValue<List<TxnView>> txns = ref.watch(monthTransactionsProvider);
     final MonthRange month = ref.watch(selectedMonthProvider);
-    final List<(MonthRange, int)> months = ref.watch(monthlySpendProvider).asData?.value ?? const <(MonthRange, int)>[];
-    final List<Account> accounts = ref.watch(activeAccountsProvider).asData?.value ?? const <Account>[];
-    final List<Category> cats = ref.watch(categoriesProvider).asData?.value ?? const <Category>[];
+    final List<(MonthRange, int)> months = ref.watch(monthlySpendProvider).value ?? const <(MonthRange, int)>[];
+    final List<Account> accounts = ref.watch(activeAccountsProvider).value ?? const <Account>[];
+    final List<Category> cats = ref.watch(categoriesProvider).value ?? const <Category>[];
     final String q = _search.text.trim().toLowerCase();
 
     final Account? acc = accounts.where((Account a) => a.id == _accountId).firstOrNull;
@@ -154,6 +154,8 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(Dim.screenPad, 12, Dim.screenPad, 24),
             child: txns.when(
+              // Keep the old list until the new month is ready.
+              skipLoadingOnReload: true,
               loading: () => const SizedBox.shrink(),
               error: (Object e, StackTrace s) => const EmptyState(message: 'Could not load transactions.'),
               data: (List<TxnView> all) {

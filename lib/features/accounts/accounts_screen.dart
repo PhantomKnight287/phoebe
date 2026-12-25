@@ -76,6 +76,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                     child: EmptyState(message: 'Funds, for money you set aside, are coming soon.'),
                   )
                 : summaries.when(
+                    skipLoadingOnReload: true,
                     loading: () => const SizedBox.shrink(),
                     error: (Object e, StackTrace s) =>
                         const Center(child: EmptyState(message: 'Could not load accounts.')),

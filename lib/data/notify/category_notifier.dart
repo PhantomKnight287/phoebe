@@ -4,6 +4,7 @@ import '../../domain/time.dart';
 import '../account_label.dart';
 import '../db/database.dart';
 import '../repositories/categorization_repository.dart';
+import '../repositories/settings_repository.dart';
 
 /// A category offered on a notification button.
 class NoteAction {
@@ -12,7 +13,7 @@ class NoteAction {
   final String label;
 }
 
-/// One sticky "what was this?" notification, or the summary ([txnId] null).
+/// One "what was this?" notification.
 class CategoryNote {
   const CategoryNote({
     required this.id,
@@ -52,18 +53,22 @@ class NoNotes implements NotePoster {
 }
 
 /// Keeps the shade in step with what still needs a category (plan §7.4).
-/// [sync] is the whole protocol: it can run at any time, any number of
-/// times, from any isolate. One that was swiped away without an answer is
-/// simply missing, so the next sync posts it again.
+/// [sync] can run at any time, any number of times, from any isolate. Each
+/// transaction is announced once: swiped away means no, for good, and the
+/// Review row on Home still has it.
 class CategoryNotifier {
-  CategoryNotifier(this._repo, this._poster, {int Function()? now})
+  CategoryNotifier(this._repo, this._poster, this._settings, {int Function()? now})
       : _now = now ?? (() => DateTime.now().millisecondsSinceEpoch);
 
   final CategorizationRepository _repo;
   final NotePoster _poster;
+  final SettingsRepository _settings;
   final int Function() _now;
 
-  static const int summaryId = 1;
+  /// `sync_state` keys: on unless 'false'; ids already announced.
+  static const String enabledKey = 'category_reminders';
+  static const String announcedKey = 'category_announced';
+
   static const int maxNotes = 3;
   static const int freshMs = 2 * dayMs;
 
@@ -71,18 +76,29 @@ class CategoryNotifier {
   static int noteId(int txnId) => _firstNoteId + txnId;
   static const int _firstNoteId = 100;
 
-  /// Android adds its own header (id 0) when it groups our notifications.
-  static bool _ours(int id) => id == summaryId || id >= _firstNoteId;
+  /// Android adds its own header (id 0) when it groups our notifications;
+  /// id 1 was a summary in older versions and is cleared if still up.
+  static bool _ours(int id) => id != 0;
 
   Future<void> sync() async {
     if (!await _poster.enabled()) return;
     final Set<int> active = (await _poster.active()).where(_ours).toSet();
+    if (!await _settings.getBool(enabledKey, fallback: true)) {
+      for (final int id in active) {
+        await _poster.cancel(id);
+      }
+      return;
+    }
+    final Set<int> announced =
+        (await _settings.get(announcedKey) ?? '').split(',').map(int.tryParse).nonNulls.toSet();
     final int oldest = _now() - freshMs;
     // Only recent spending asks, so an import never floods the shade. One
-    // that is already up stays until it is answered.
+    // that is still up stays; one that was swiped away does not return.
     final List<ReviewItem> asking = <ReviewItem>[
       for (final ReviewItem i in groupForReview(await _repo.watchNeedsCategory().first))
-        if (i.newest.txn.occurredAt >= oldest || active.contains(noteId(i.newest.txn.id))) i,
+        if (active.contains(noteId(i.newest.txn.id)) ||
+            (i.newest.txn.occurredAt >= oldest && !announced.contains(i.newest.txn.id)))
+          i,
     ];
     final List<NoteAction> actions = asking.isEmpty
         ? const <NoteAction>[]
@@ -91,16 +107,17 @@ class CategoryNotifier {
           ];
     final List<CategoryNote> want = <CategoryNote>[
       for (final ReviewItem i in asking.take(maxNotes)) _note(i, actions),
-      if (asking.length > maxNotes)
-        CategoryNote(
-          id: summaryId,
-          title: '${asking.fold<int>(0, (int s, ReviewItem i) => s + i.count)} transactions need a category',
-          body: 'Tap to sort them.',
-        ),
     ];
     final Set<int> keep = <int>{for (final CategoryNote n in want) n.id};
     for (final int id in active.difference(keep)) {
       await _poster.cancel(id);
+    }
+    // Those past the first few are left to Home's Review row: posting them
+    // later, one per answer, would feel endless.
+    final Set<int> now = <int>{...announced, for (final ReviewItem i in asking) i.newest.txn.id};
+    if (now.length != announced.length) {
+      final List<int> recent = now.toList()..sort();
+      await _settings.set(announcedKey, recent.reversed.take(500).join(','));
     }
     bool silent = active.isNotEmpty;
     for (final CategoryNote n in want) {

@@ -106,12 +106,17 @@ final FutureProvider<bool> notesEnabledProvider = FutureProvider<bool>(
   (Ref ref) => ref.watch(notePosterProvider).enabled(),
 );
 
-/// Brings the sticky category notifications up to date (plan §7.4).
+final FutureProvider<bool> categoryRemindersProvider = FutureProvider<bool>(
+  (Ref ref) => ref.watch(settingsRepositoryProvider).getBool(CategoryNotifier.enabledKey, fallback: true),
+);
+
+/// Brings the category notifications up to date (plan §7.4).
 Future<void> syncCategoryNotes(WidgetRef ref) async {
   try {
     await CategoryNotifier(
       ref.read(categorizationRepositoryProvider),
       ref.read(notePosterProvider),
+      ref.read(settingsRepositoryProvider),
       now: ref.read(clockProvider),
     ).sync();
   } catch (e) {
@@ -284,6 +289,12 @@ Future<void> processInboxNow(WidgetRef ref) async {
     // here only notice their own connection's writes.
     final PhoebeDatabase db = ref.read(databaseProvider);
     db.markTablesUpdated(db.allTables);
+    try {
+      final int missed = await ref.read(smsHistoryImporterProvider).catchUp();
+      if (missed > 0) debugPrint('Phoebe: caught up on $missed SMS');
+    } catch (e) {
+      debugPrint('Phoebe: SMS catch-up failed: $e');
+    }
     final Stopwatch sw = Stopwatch()..start();
     final bool ran = await ref.read(inboxProcessorProvider).run(ref.read(rawInboxProvider));
     debugPrint('Phoebe: process_inbox ${ran ? 'ran in ${sw.elapsedMilliseconds} ms' : 'skipped (another run holds the lock)'}');

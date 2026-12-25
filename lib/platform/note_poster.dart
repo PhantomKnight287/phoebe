@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -10,9 +9,6 @@ import '../background/tasks.dart';
 import '../data/notify/category_notifier.dart';
 
 const String _channelId = 'needs_category';
-
-/// `FLAG_NO_CLEAR`: "Clear all" leaves the notification up (plan §7.4).
-const int _flagNoClear = 0x20;
 
 /// What a tapped notification is about.
 class NoteTap {
@@ -102,11 +98,8 @@ class LocalNotePoster implements NotePoster {
             _channelId,
             'Needs a category',
             channelDescription: 'Spending Phoebe could not sort on its own',
-            ongoing: true,
-            autoCancel: false,
             onlyAlertOnce: true,
             silent: silent,
-            additionalFlags: Int32List.fromList(<int>[_flagNoClear]),
             actions: <AndroidNotificationAction>[
               for (final NoteAction a in note.actions) AndroidNotificationAction('${a.categoryId}', a.label),
             ],

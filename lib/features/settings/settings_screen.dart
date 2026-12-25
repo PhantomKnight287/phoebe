@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/notify/category_notifier.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../platform/app_paths.dart';
 import '../../providers.dart';
@@ -24,7 +25,7 @@ class SettingsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final PhoebeTokens t = context.tokens;
-    final bool allow = ref.watch(allowScreenshotsProvider).asData?.value ?? false;
+    final bool allow = ref.watch(allowScreenshotsProvider).value ?? false;
 
     return Scaffold(
       backgroundColor: t.bg,
@@ -101,6 +102,8 @@ class SettingsScreen extends ConsumerWidget {
             const _SmsCaptureCard(),
             const _NotesPermissionRow(),
             const SizedBox(height: 10),
+            const _RemindersSwitch(),
+            const SizedBox(height: 10),
             const _OwnVpasRow(),
             const SizedBox(height: 10),
             const _AxioImportCard(),
@@ -169,7 +172,7 @@ class _OwnVpasRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final Set<String> own = ref.watch(ownVpasProvider).asData?.value ?? const <String>{};
+    final Set<String> own = ref.watch(ownVpasProvider).value ?? const <String>{};
     return _NavRow(
       label: 'Your UPI IDs',
       caption: own.isEmpty ? 'Payments to your own IDs will count as transfers, not spending.' : own.join(', '),
@@ -191,13 +194,52 @@ class _OwnVpasRow extends ConsumerWidget {
   }
 }
 
+/// "What was this?" notifications, on or off.
+class _RemindersSwitch extends ConsumerWidget {
+  const _RemindersSwitch();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final PhoebeTokens t = context.tokens;
+    final bool on = ref.watch(categoryRemindersProvider).value ?? true;
+    return RaisedCard(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text('Ask about unknown payments', style: PhoebeText.body(t)),
+                Text('One notification each. Swipe it away and it stays away.', style: PhoebeText.caption(t)),
+              ],
+            ),
+          ),
+          Switch(
+            value: on,
+            activeThumbColor: t.onAccentFill,
+            activeTrackColor: t.accentFill,
+            onChanged: (bool v) async {
+              Haptics.selection();
+              await ref.read(settingsRepositoryProvider).setBool(CategoryNotifier.enabledKey, v);
+              ref.invalidate(categoryRemindersProvider);
+              await syncCategoryNotes(ref);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Shown only while notifications are off (plan §7.4).
 class _NotesPermissionRow extends ConsumerWidget {
   const _NotesPermissionRow();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (ref.watch(notesEnabledProvider).asData?.value ?? true) return const SizedBox.shrink();
+    if (ref.watch(notesEnabledProvider).value ?? true) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: 10),
       child: _NavRow(
@@ -260,7 +302,7 @@ class _SmsCaptureCardState extends ConsumerState<_SmsCaptureCard> {
 
   @override
   Widget build(BuildContext context) {
-    final bool granted = ref.watch(smsPermissionProvider).asData?.value ?? false;
+    final bool granted = ref.watch(smsPermissionProvider).value ?? false;
     final String? status = _status;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

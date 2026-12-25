@@ -19,7 +19,7 @@ class CategoriesScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final PhoebeTokens t = context.tokens;
-    final List<Category> cats = ref.watch(categoriesProvider).asData?.value ?? const <Category>[];
+    final List<Category> cats = ref.watch(categoriesProvider).value ?? const <Category>[];
     void open(Category? c) => Navigator.of(context).push(
           MaterialPageRoute<int>(builder: (_) => CategoryFormScreen(existing: c)),
         );

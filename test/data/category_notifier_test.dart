@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:phoebe/data/db/database.dart';
 import 'package:phoebe/data/notify/category_notifier.dart';
 import 'package:phoebe/data/repositories/categorization_repository.dart';
+import 'package:phoebe/data/repositories/settings_repository.dart';
 import 'package:phoebe/domain/enums.dart';
 
 class FakePoster implements NotePoster {
@@ -42,7 +43,7 @@ void main() {
     db = PhoebeDatabase(NativeDatabase.memory());
     poster = FakePoster();
     repo = CategorizationRepository(db, now: () => now);
-    notifier = CategoryNotifier(repo, poster, now: () => now);
+    notifier = CategoryNotifier(repo, poster, SettingsRepository(db), now: () => now);
     acc = await db.into(db.accounts).insert(AccountsCompanion.insert(name: 'HDFC', type: AccountType.bank, last4: const Value<String?>('1270')));
   });
   tearDown(() => db.close());
@@ -89,33 +90,33 @@ void main() {
     expect(poster.shown, isEmpty);
   });
 
-  test('swiped away without an answer, it comes back', () async {
+  test('swiped away, it never comes back; a new payment still asks', () async {
     await txn('XYZ');
     await notifier.sync();
     poster.shown.clear();
     await notifier.sync();
-    expect(poster.shown, hasLength(1));
+    expect(poster.shown, isEmpty);
+    await txn('OTHER');
+    await notifier.sync();
+    expect(poster.shown.values.single.title, contains('Other'));
   });
 
-  test('at most three, newest first, then a summary of all of them', () async {
-    for (int i = 0; i < 5; i++) {
-      await txn('SHOP $i', ago: i * hour);
-    }
+  test('switched off, everything goes and nothing new is posted', () async {
+    await txn('XYZ');
     await notifier.sync();
-    final CategoryNote summary = poster.shown[CategoryNotifier.summaryId]!;
-    expect(summary.title, '5 transactions need a category');
-    expect(summary.txnId, isNull);
-    final List<String> titles = <String>[for (final CategoryNote n in poster.shown.values) if (n.txnId != null) n.title];
-    expect(titles, <String>['₹240 · Shop 0', '₹240 · Shop 1', '₹240 · Shop 2']);
+    await SettingsRepository(db).setBool(CategoryNotifier.enabledKey, false);
+    await txn('OTHER');
+    await notifier.sync();
+    expect(poster.shown, isEmpty);
   });
 
-  test('the summary goes when three or fewer are left', () async {
-    final List<int> ids = <int>[for (int i = 0; i < 4; i++) await txn('SHOP $i')];
+  test('at most three, newest first, and answering one does not bring up the next', () async {
+    final List<int> ids = <int>[for (int i = 0; i < 5; i++) await txn('SHOP $i', ago: i * hour)];
     await notifier.sync();
+    expect(<String>[for (final CategoryNote n in poster.shown.values) n.title], <String>['₹240 · Shop 0', '₹240 · Shop 1', '₹240 · Shop 2']);
     await repo.choose(ids.first, await cat('Rent'));
     await notifier.sync();
-    expect(poster.shown, hasLength(3));
-    expect(poster.shown.containsKey(CategoryNotifier.summaryId), isFalse);
+    expect(poster.shown.values.map((CategoryNote n) => n.title), <String>['₹240 · Shop 1', '₹240 · Shop 2']);
   });
 
   test('one merchant is one question', () async {

@@ -21,6 +21,18 @@ class SmsHistoryImporter {
   final InboxProcessor processor;
   final RawInboxSource inbox;
 
+  /// Queues bank SMS that arrived since the last look, without processing.
+  /// Android delivers nothing to an app that was force-stopped, so opening
+  /// the app has to ask. Does nothing before the first import, which is the
+  /// user's to start, or without permission.
+  Future<int> catchUp() async {
+    final int? after = int.tryParse(await settings.get(cursorKey) ?? '');
+    if (after == null || !await bridge.hasPermission()) return 0;
+    final SmsImportResult r = await bridge.importHistory(afterId: after);
+    if (r.maxId > after) await settings.set(cursorKey, '${r.maxId}');
+    return r.imported;
+  }
+
   /// Returns how many messages were queued.
   Future<int> run() async {
     final int after = int.tryParse(await settings.get(cursorKey) ?? '') ?? 0;

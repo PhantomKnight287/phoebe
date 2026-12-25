@@ -8,6 +8,7 @@ import 'package:phoebe/data/db/database.dart';
 import 'package:phoebe/data/repositories/transactions_repository.dart';
 import 'package:phoebe/domain/enums.dart';
 import 'package:phoebe/domain/time.dart';
+import 'package:phoebe/features/settings/settings_screen.dart';
 import 'package:phoebe/features/transactions/activity_screen.dart';
 import 'package:phoebe/features/transactions/income_screen.dart';
 import 'package:phoebe/main.dart';
@@ -355,5 +356,64 @@ void main() {
     expect(screen, findsNothing);
     expect(find.text('Spent this month'), findsOneWidget);
     await teardown(tester);
+  });
+
+  group('nothing flickers', () {
+    Future<void> seedTwoMonths(WidgetTester tester) => tester.runAsync(() async {
+          final int a = await db.into(db.accounts).insert(AccountsCompanion.insert(name: 'One', type: AccountType.bank));
+          final MonthRange m = MonthRange.containing(DateTime.now().millisecondsSinceEpoch);
+          final TransactionsRepository r = TransactionsRepository(db);
+          for (final (MonthRange x, int p) in <(MonthRange, int)>[(m, 11100), (m.previous, 22200)]) {
+            await r.add(NewTransaction(accountId: a, direction: TxnDirection.debit, amountPaise: p, occurredAt: x.start + dayMs ~/ 2, kind: TxnKind.expense, merchant: 'SHOP$p'));
+          }
+        });
+
+    testWidgets('switching month keeps the old figures until the new ones are there', (WidgetTester tester) async {
+      await seedTwoMonths(tester);
+      await pumpApp(tester);
+      await settle(tester);
+      final ProviderContainer c = ProviderScope.containerOf(tester.element(find.byType(ActivityScreen, skipOffstage: false)));
+      final MonthRange now = c.read(selectedMonthProvider);
+      expect(find.text('₹111'), findsWidgets);
+      c.read(selectedMonthProvider.notifier).select(now.previous);
+      await tester.pump(); // the very next frame, before the database answers
+      expect(find.text('₹0'), findsNothing, reason: 'a flash of nothing');
+      expect(find.text('₹111'), findsWidgets);
+      await settle(tester);
+      expect(find.text('₹222'), findsWidgets);
+
+      await tester.tap(find.text('Activity'));
+      await settle(tester);
+      expect(find.text('Shop22200'), findsOneWidget);
+      c.read(selectedMonthProvider.notifier).select(now);
+      await tester.pump();
+      expect(find.text('Shop22200'), findsOneWidget, reason: 'the list must not collapse');
+      await settle(tester);
+      expect(find.text('Shop11100'), findsOneWidget);
+      await teardown(tester);
+    });
+
+    testWidgets('opening the app never claims there is nothing before it has looked', (WidgetTester tester) async {
+      await seedTwoMonths(tester);
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(ProviderScope(overrides: [databaseProvider.overrideWithValue(db)], child: const PhoebeApp()));
+      expect(find.text('₹0').hitTestable(), findsNothing, reason: 'holds its place, unseen');
+      expect(find.text('Tap + to add your first transaction.'), findsNothing);
+      await settle(tester);
+      expect(find.text('₹111'), findsWidgets);
+      await teardown(tester);
+    });
+
+    testWidgets('a page opens within a quarter of a second', (WidgetTester tester) async {
+      await pumpApp(tester);
+      await settle(tester);
+      await tester.tap(find.bySemanticsLabel('Settings'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(ModalRoute.of(tester.element(find.byType(SettingsScreen)))!.animation!.isCompleted, isTrue);
+      await teardown(tester);
+    });
   });
 }

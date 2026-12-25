@@ -55,12 +55,12 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   @override
   Widget build(BuildContext context) {
     final PhoebeTokens t = context.tokens;
-    final List<TxnView>? waiting = ref.watch(needsCategoryProvider).asData?.value;
+    final List<TxnView>? waiting = ref.watch(needsCategoryProvider).value;
     final List<ReviewItem> items = groupForReview(waiting ?? const <TxnView>[]);
-    final List<BillAsk> bills = ref.watch(billQuestionsProvider).asData?.value ?? const <BillAsk>[];
+    final List<BillAsk> bills = ref.watch(billQuestionsProvider).value ?? const <BillAsk>[];
     final List<ShareSuggestion> shares =
-        ref.watch(shareSuggestionsProvider).asData?.value ?? const <ShareSuggestion>[];
-    final List<Category> top = ref.watch(_topProvider).asData?.value ?? const <Category>[];
+        ref.watch(shareSuggestionsProvider).value ?? const <ShareSuggestion>[];
+    final List<Category> top = ref.watch(_topProvider).value ?? const <Category>[];
     return Scaffold(
       backgroundColor: t.bg,
       body: SafeArea(

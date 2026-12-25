@@ -5,6 +5,7 @@ import '../data/db/open.dart';
 import '../data/inbox/inbox_processor.dart';
 import '../data/notify/category_notifier.dart';
 import '../data/repositories/categorization_repository.dart';
+import '../data/repositories/settings_repository.dart';
 import '../domain/parsing/parsers/all.dart';
 import '../domain/parsing/registry.dart';
 import '../platform/note_poster.dart';
@@ -58,7 +59,7 @@ Future<bool> runChooseCategory(String filesDir, {required int txnId, required in
 Future<void> _syncNotes(PhoebeDatabase db, String filesDir) async {
   final LocalNotePoster poster = LocalNotePoster(filesDir);
   await poster.init();
-  await CategoryNotifier(CategorizationRepository(db), poster).sync();
+  await CategoryNotifier(CategorizationRepository(db), poster, SettingsRepository(db)).sync();
 }
 
 /// The `process_inbox` task body for a background isolate. Opens its own

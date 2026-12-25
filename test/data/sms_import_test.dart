@@ -68,4 +68,27 @@ void main() {
     expect(bridge.cursors, <int>[0, 2]);
     expect(await db.select(db.rawEvents).get(), hasLength(3));
   });
+
+  group('catchUp on opening the app', () {
+    late MemInbox inbox;
+    late SettingsRepository settings;
+    SmsHistoryImporter make(FakeBridge b) => SmsHistoryImporter(
+        bridge: b, settings: settings, processor: InboxProcessor(db, ParserRegistry(const <TxnParser>[]), now: () => 1), inbox: inbox);
+    setUp(() {
+      inbox = MemInbox();
+      settings = SettingsRepository(db);
+    });
+
+    test('fetches what arrived while the app was force-stopped, once', () async {
+      await settings.set(SmsHistoryImporter.cursorKey, '2');
+      final SmsHistoryImporter i = make(FakeBridge(inbox, <int, String>{1: 'a', 2: 'b', 3: 'missed', 4: 'missed too'}));
+      expect(await i.catchUp(), 2);
+      expect(inbox.rows.map((InboxRow r) => r.body), <String>['missed', 'missed too']);
+      expect(await i.catchUp(), 0);
+    });
+    test('leaves the first import to the user', () async {
+      expect(await make(FakeBridge(inbox, <int, String>{1: 'a'})).catchUp(), 0);
+      expect(inbox.rows, isEmpty);
+    });
+  });
 }
