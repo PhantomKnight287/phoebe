@@ -35,6 +35,7 @@ import 'hdfc/pixel_card_spent_upi.dart';
 import 'hdfc/pixel_card_used.dart';
 import 'hdfc/pixel_play_upi.dart';
 import 'hdfc/upi_credit.dart';
+import 'hdfc/upi_lite_topup.dart';
 import 'hdfc/upi_mandate_sent.dart';
 import 'hdfc/upi_sent.dart';
 
@@ -47,6 +48,7 @@ final List<TxnParser> allParsers = <TxnParser>[
   HdfcDebitCardSpentAvl(),
   HdfcDebitCardAlert(),
   HdfcAtmWithdrawal(),
+  HdfcUpiLiteTopup(),
   HdfcEmandateSuccess(),
   HdfcNetbankingDebit(),
   HdfcUpiCredit(),

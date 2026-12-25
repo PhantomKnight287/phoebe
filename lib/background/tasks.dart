@@ -2,6 +2,8 @@ import 'package:workmanager/workmanager.dart';
 
 import '../data/db/database.dart';
 import '../data/db/open.dart';
+import '../data/fx/fx_rates.dart';
+import '../data/fx/reprice.dart';
 import '../data/inbox/inbox_processor.dart';
 import '../data/notify/category_notifier.dart';
 import '../data/repositories/categorization_repository.dart';
@@ -69,6 +71,7 @@ Future<bool> runProcessInbox(String filesDir) async {
   try {
     await InboxProcessor(db, ParserRegistry(allParsers))
         .run(SqliteRawInbox('$filesDir/${SqliteRawInbox.fileName}'));
+    await repriceEstimates(db, fetchMarketRate);
     await _syncNotes(db, filesDir);
     return true;
   } finally {

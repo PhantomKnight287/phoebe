@@ -184,6 +184,37 @@ void main() {
       expect(counter.searches, 2, reason: 'one per pass: the first, and the retry at the end');
     });
 
+    group('UPI Lite top-up, which names no account', () {
+      const String lite = 'UPI LITE Top-up amounting to Rs.4995.50 has been successful. Ref No 887496451800 - HDFC Bank';
+      Future<void> bank(String name, String last4, String inst) => db.into(db.accounts).insert(AccountsCompanion.insert(
+          name: name, type: AccountType.bank, last4: Value<String?>(last4), institution: Value<String>(inst)));
+      InboxProcessor real() => InboxProcessor(db, ParserRegistry(allParsers), now: () => fromIst(2026, 12, 1));
+
+      test("counts once, on the bank's only account, because spending from Lite sends no message", () async {
+        await bank('HDFC', '1270', 'HDFC Bank');
+        await bank('Axis', '5943', 'Axis Bank');
+        inbox.add(lite, origin: 'VM-HDFCBK-S', at: fromIst(2026, 7, 6));
+        await real().run(inbox);
+        final Txn t = (await txns()).single;
+        expect((t.amountPaise, t.kind), (499550, TxnKind.expense));
+        expect((await db.select(db.accounts).get()).firstWhere((Account a) => a.id == t.accountId).last4, '1270');
+      });
+      test('with a UPI Lite wallet it only moves money there', () async {
+        await bank('HDFC', '1270', 'HDFC Bank');
+        await db.into(db.accounts).insert(AccountsCompanion.insert(name: 'UPI Lite', type: AccountType.wallet));
+        inbox.add(lite, origin: 'VM-HDFCBK-S', at: fromIst(2026, 7, 6));
+        await real().run(inbox);
+        expect((await txns()).map((Txn t) => t.kind), <TxnKind>[TxnKind.transfer, TxnKind.transfer]);
+      });
+      test('two accounts at that bank: it does not guess', () async {
+        await bank('HDFC', '1270', 'HDFC Bank');
+        await bank('HDFC 2', '1111', 'HDFC Bank');
+        inbox.add(lite, origin: 'VM-HDFCBK-S', at: fromIst(2026, 7, 6));
+        await real().run(inbox);
+        expect((await events()).single.status, RawStatus.failed);
+      });
+    });
+
     test('in one import, a product-only message before the card is known is still placed', () async {
       final InboxProcessor p = InboxProcessor(db, ParserRegistry(allParsers), now: () => fromIst(2026, 12, 1));
       final int at = fromIst(2026, 8, 20, 10, 38);

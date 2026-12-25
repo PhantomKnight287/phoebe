@@ -477,6 +477,19 @@ domain logic can be built against hand-written `ParsedTxn` objects).
 - `tool/check.sh` = analyze + tests, failures only. The session scratchpad
   gets wiped, so keep tools in the repo.
 
+- 2026-12-25 **Exchange rates** (user request, so the no-network rule has one
+  exception): `lib/data/fx`, api.frankfurter.dev, ECB, no key. The drop in the
+  card's limit still comes first, since it is what was charged (2,178.75
+  against 2,183.00 at the market rate). Market rates replace *estimates*,
+  after processing, outside any transaction, and only when one exists.
+- **UPI Lite**: payments from it send no SMS, so the **top-up is the
+  spending** (`HdfcUpiLiteTopup`). It was not counted at all before. With a
+  wallet account named "UPI Lite" a top-up becomes a transfer into it. ATM
+  withdrawals work the same way with a cash account: none, and the withdrawal
+  is the spending; one, and it is a transfer to cash.
+- Still unread: "Transaction Reversed!" (4, debit card refunds, 2024) and old
+  PayZapp wallet messages (2023 to Jan 2026, small).
+
 ## Repo map
 
 ```

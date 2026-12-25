@@ -582,6 +582,16 @@ class InboxProcessor {
             : 'more than one card is named "$product"',
       );
     }
+    if (last4 == null && t.instrument == InstrumentHint.bank && t.institution != null) {
+      // "UPI LITE Top-up ... - HDFC Bank": the user's one account there.
+      final List<Account> there = await (_db.select(_db.accounts)
+            ..where((Accounts a) =>
+                a.isArchived.equals(false) &
+                a.type.equals(AccountType.bank.name) &
+                a.institution.equals(t.institution!)))
+          .get();
+      if (there.length == 1) return (there.single, null);
+    }
     if (last4 == null) return (null, 'Message names no account (no last 4 digits)');
     final Set<int> linked = (await (_db.selectOnly(_db.accountCards)
               ..addColumns(<Expression<Object>>[_db.accountCards.accountId])

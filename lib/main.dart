@@ -7,6 +7,7 @@ import 'background/tasks.dart';
 
 import 'data/db/database.dart';
 import 'data/db/open.dart';
+import 'data/fx/fx_rates.dart';
 import 'data/repositories/transactions_repository.dart';
 import 'data/repositories/settings_repository.dart';
 import 'features/privacy/reveal.dart';
@@ -52,6 +53,7 @@ Future<void> main() async {
   runApp(
     ProviderScope(
       overrides: [
+        marketRateProvider.overrideWithValue(fetchMarketRate),
         notePosterProvider.overrideWithValue(poster),
         requestNotesPermissionProvider.overrideWithValue(poster.requestPermission),
         databaseProvider.overrideWithValue(db),

@@ -16,7 +16,7 @@ The app must keep what the old tracker did well. It recognises Indian merchants 
 
 **Non-negotiables**
 
-- **No server, no backend, no cloud functions.** Everything runs on the device. The only network traffic is IMAP to the user's own mailbox.
+- **No server, no backend, no cloud functions.** Everything runs on the device. The only network traffic is IMAP to the user's own mailbox, and exchange rates for foreign payments (`lib/data/fx`, 2026-12-25).
 - **Never published.** It's sideloaded with the user's own signing key, so use any permission needed (READ_SMS, RECEIVE_SMS, notification listener, POST_NOTIFICATIONS). No Play policy concerns.
 - **Data is encrypted at rest** (SQLCipher). Secrets (IMAP app password, statement PDF passwords, DB key) live in the Android Keystore via `flutter_secure_storage`.
 - **Money is stored as integer paise** (`int`). Never `double`.
@@ -610,7 +610,7 @@ Statement import and reconciler, encrypted backup/restore, CSV export, daily mai
 
 - Work milestone by milestone. At the end of each, summarise what was built, what was tested and what you need from the user (samples, decisions).
 - Ask before adding any dependency not listed in §1.
-- Don't add network calls beyond IMAP. Don't add analytics, crash reporting or any SDK that phones home.
+- Don't add network calls beyond IMAP and `lib/data/fx`. Don't add analytics, crash reporting or any SDK that phones home.
 - Don't relax the §8 design rules to save time. If a Material default introduces its own elevation, surface tint or ripple colour, override it in the theme so depth comes only from the §8.1 raised-surface recipe.
 - Keep `domain/` free of Flutter imports.
 - When a real-world message doesn't parse, never "fix" it by loosening a regex until it matches everything. Write a specific parser version and a fixture.

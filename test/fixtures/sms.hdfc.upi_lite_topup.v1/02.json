@@ -1,0 +1,14 @@
+{
+  "source": "sms",
+  "origin": "VM-HDFCBK-S",
+  "receivedAt": "2025-01-13T10:00:00+05:30",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 100000,
+    "accountLast4": "1270",
+    "instrument": "bank",
+    "institution": "HDFC Bank",
+    "merchantRaw": "UPI Lite top-up",
+    "refNo": "800619980100"
+  }
+}

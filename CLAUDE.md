@@ -11,5 +11,5 @@ Quick commands: `flutter analyze`, `flutter test`,
 
 Non-negotiables: money is integer paise; colours only from `PhoebeTokens`;
 haptics through `Haptics`; sensitive amounts masked by default; no network
-beyond IMAP; ask before adding dependencies not listed in plan §1 or in
+beyond IMAP and exchange rates (`lib/data/fx`: a currency and a date, nothing else); ask before adding dependencies not listed in plan §1 or in
 `LEDGER.md`; never invent bank message formats.

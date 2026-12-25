@@ -280,6 +280,10 @@ MatchResult matchTransfers({
     } else {
       final String m = _plain(d.merchant);
       final List<int> w = <int>[
+        // Cash taken out is not spent yet, if the user keeps a cash account.
+        if (m.startsWith('atm '))
+          for (final MatchAccount a in accounts)
+            if (a.type == AccountType.cash) a.id,
         for (final (int id, String name) in wallets)
           if (name.isNotEmpty && (m == name || m.startsWith('$name '))) id,
       ];

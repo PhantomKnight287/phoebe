@@ -142,6 +142,13 @@ void main() {
       final MatchTxn d = debit(bank, 500, 0, 'PAYTM WALLET');
       expect(run(<MatchTxn>[d]).topUps, <(int, int)>[(d.id, wallet)]);
     });
+    test('an ATM withdrawal goes to the cash account, if there is one', () {
+      final MatchTxn d = debit(bank, 400000, 0, 'ATM DASUYA');
+      expect(run(<MatchTxn>[d]).topUps, isEmpty, reason: 'no cash account: the withdrawal is the spending');
+      final MatchResult r = matchTransfers(
+          txns: <MatchTxn>[d], accounts: <MatchAccount>[...accounts, const MatchAccount(id: 9, type: AccountType.cash, name: 'Cash')], links: const <MatchLink>[]);
+      expect(r.topUps, <(int, int)>[(d.id, 9)]);
+    });
     test('not when the user has no such wallet', () => expect(run(<MatchTxn>[debit(bank, 500, 0, 'AMAZON PAY')]).topUps, isEmpty));
   });
 

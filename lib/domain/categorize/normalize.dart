@@ -48,7 +48,7 @@ String? vpaHandle(String? vpa) {
 /// Text a bank prints when it names the channel, not who was paid. A rule
 /// learned from one of these would sweep up unrelated payments.
 final RegExp _notAMerchant = RegExp(
-    r'^(?:na$|imps|neft|rtgs|upi|rev upi|payzapp|atm|setu|payment received|money transfer via|neft cr|initial funding|cash withdrawal|atm withdrawal)\b');
+    r'^(?:na$|imps|neft|rtgs|upi(?! lite)|rev upi|payzapp|atm|setu|payment received|money transfer via|neft cr|initial funding|cash withdrawal|atm withdrawal)\b');
 
 /// The name as people would write it: "PYU*MYNTRA" -> "Myntra". Mixed case is
 /// left alone, since someone chose it; UPI ids only lose the bank's mask star.

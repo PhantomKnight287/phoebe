@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'data/db/database.dart';
+import 'data/fx/fx_rates.dart';
+import 'data/fx/reprice.dart';
 import 'data/inbox/inbox_processor.dart';
 import 'data/inbox/raw_inbox_source.dart';
 import 'data/inbox/sms_import.dart';
@@ -250,6 +252,9 @@ final Provider<RawInboxSource> rawInboxProvider = Provider<RawInboxSource>(
   (Ref ref) => const EmptyRawInbox(),
 );
 
+/// Overridden in `main`; tests stay offline.
+final Provider<MarketRate> marketRateProvider = Provider<MarketRate>((Ref ref) => (_, _) async => null);
+
 final Provider<ParserRegistry> parserRegistryProvider = Provider<ParserRegistry>(
   (Ref ref) => ParserRegistry(allParsers),
 );
@@ -302,6 +307,7 @@ Future<void> processInboxNow(WidgetRef ref) async {
     final Stopwatch sw = Stopwatch()..start();
     final bool ran = await ref.read(inboxProcessorProvider).run(ref.read(rawInboxProvider));
     debugPrint('Phoebe: process_inbox ${ran ? 'ran in ${sw.elapsedMilliseconds} ms' : 'skipped (another run holds the lock)'}');
+    await repriceEstimates(db, ref.read(marketRateProvider));
     if (!ran) {
       // The holder may be a run that was killed; its lock goes stale, so
       // try once more after that instead of waiting for the next resume.
