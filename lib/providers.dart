@@ -22,6 +22,7 @@ import 'data/repositories/raw_events_repository.dart';
 import 'data/repositories/accounts_repository.dart';
 import 'data/repositories/categories_repository.dart';
 import 'data/repositories/categorization_repository.dart';
+import 'data/repositories/bank_logos_repository.dart';
 import 'data/repositories/budgets_repository.dart';
 import 'data/repositories/credit_lines_repository.dart';
 import 'data/repositories/settings_repository.dart';
@@ -57,6 +58,13 @@ final Provider<PhotoStore?> photoStoreProvider = Provider<PhotoStore?>((Ref ref)
 
 /// Looks for logos that are not built in, when asked to. Null hides it.
 final Provider<LogoSearch?> logoSearchProvider = Provider<LogoSearch?>((Ref ref) => null);
+
+final Provider<BankLogosRepository> bankLogosRepositoryProvider =
+    Provider<BankLogosRepository>((Ref ref) => BankLogosRepository(ref.watch(databaseProvider)));
+
+/// Images chosen for banks and wallets, by `BankLogosRepository.keyOf`.
+final StreamProvider<Map<String, String>> bankLogosProvider =
+    StreamProvider<Map<String, String>>((Ref ref) => ref.watch(bankLogosRepositoryProvider).watch());
 
 /// A brand's logo file; null until it is on the phone.
 final logoProvider = FutureProvider.family<File?, Brand>(

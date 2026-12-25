@@ -20,15 +20,35 @@ import '../../ui/widgets/fields.dart';
 import '../../ui/widgets/keys.dart';
 import '../../ui/widgets/rows.dart';
 import '../../ui/widgets/sheet.dart';
-import '../common/txn_format.dart';
+import 'txn_format.dart';
 
-/// Lets the user choose the picture for [v]'s vendor, for all its payments.
-/// Returns what went wrong, to show, or null.
-Future<String?> chooseVendorImage(BuildContext context, WidgetRef ref, TxnView v) async {
-  final PhotoStore? photos = ref.read(photoStoreProvider);
-  final VendorImage before = VendorImage.parse(v.logo);
+/// A picture the user chose, or what went wrong. Neither: they backed out.
+class ImageChoice {
+  const ImageChoice(this.image, {this.name}) : problem = null;
+  const ImageChoice.failed(this.problem)
+      : image = null,
+        name = null;
+  static const ImageChoice none = ImageChoice(null);
+  final VendorImage? image;
+
+  /// What a logo found by search is called.
+  final String? name;
+  final String? problem;
+}
+
+/// Asks for a picture: a photo, one found by name, none, and with [shops]
+/// also a built-in logo or automatic. A new picture is already saved as a
+/// file: whoever asks keeps it, or deletes it. [words] starts the search.
+Future<ImageChoice> chooseImage(
+  BuildContext context,
+  WidgetRef ref, {
+  required String title,
+  required VendorImage now,
+  bool shops = true,
+  String words = '',
+}) async {
   // Taken now: the page may be gone by the time a picture is chosen.
-  final repo = ref.read(categorizationRepositoryProvider);
+  final PhotoStore? photos = ref.read(photoStoreProvider);
   final picker = ref.read(imageFilePickerProvider);
   final LogoSearch? search = photos == null ? null : ref.read(logoSearchProvider);
   final Object? picked = await showModalBottomSheet<Object>(
@@ -36,33 +56,42 @@ Future<String?> chooseVendorImage(BuildContext context, WidgetRef ref, TxnView v
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
-    builder: (BuildContext ctx) => _Sheet(title: 'Image for ${txnTitle(v)}', now: before, photos: photos != null, search: search),
+    builder: (BuildContext ctx) =>
+        _Sheet(title: title, now: now, photos: photos != null, search: search, shops: shops, words: words),
   );
-  if (picked == null) return null;
-  VendorImage image;
-  if (picked is VendorImage) {
-    image = picked;
-  } else if (picked is FoundLogo) {
+  if (picked == null) return ImageChoice.none;
+  if (picked is VendorImage) return ImageChoice(picked);
+  if (picked is FoundLogo) {
     // Kept like a photo, so it is there offline and Apple is not asked again.
     try {
       final List<int>? bytes = await search!.download(picked.url);
       if (bytes == null) throw const LogoSearchFailed();
-      image = PhotoImage(await photos!.save(await squarePng(Uint8List.fromList(bytes))));
+      final String file = await photos!.save(await squarePng(Uint8List.fromList(bytes)));
+      return ImageChoice(PhotoImage(file), name: picked.name);
     } catch (_) {
       Haptics.heavy();
-      return 'Could not download that logo. Check your connection.';
-    }
-  } else {
-    try {
-      final Uint8List? bytes = await picker.pickImage();
-      if (bytes == null) return null;
-      image = PhotoImage(await photos!.save(await squarePng(bytes)));
-    } catch (_) {
-      Haptics.heavy();
-      return 'That file is not a picture Phoebe can read.';
+      return const ImageChoice.failed('Could not download that logo. Check your connection.');
     }
   }
-  final bool kept = await repo.setLogo(v.txn.id, image.stored);
+  try {
+    final Uint8List? bytes = await picker.pickImage();
+    if (bytes == null) return ImageChoice.none;
+    return ImageChoice(PhotoImage(await photos!.save(await squarePng(bytes))));
+  } catch (_) {
+    Haptics.heavy();
+    return const ImageChoice.failed('That file is not a picture Phoebe can read.');
+  }
+}
+
+/// Lets the user choose the picture for [v]'s vendor, for all its payments.
+/// Returns what went wrong, to show, or null.
+Future<String?> chooseVendorImage(BuildContext context, WidgetRef ref, TxnView v) async {
+  final PhotoStore? photos = ref.read(photoStoreProvider);
+  final repo = ref.read(categorizationRepositoryProvider);
+  final VendorImage before = VendorImage.parse(v.logo);
+  final ImageChoice c = await chooseImage(context, ref, title: 'Image for ${txnTitle(v)}', now: before);
+  if (c.image == null) return c.problem;
+  final bool kept = await repo.setLogo(v.txn.id, c.image!.stored);
   if (kept && before is PhotoImage) await photos?.delete(before.file);
   await Haptics.success();
   return null;
@@ -94,10 +123,12 @@ Future<Uint8List> squarePng(Uint8List bytes, {int side = 256}) async {
 }
 
 class _Sheet extends StatefulWidget {
-  const _Sheet({required this.title, required this.now, required this.photos, this.search});
+  const _Sheet({required this.title, required this.now, required this.photos, required this.shops, required this.words, this.search});
   final String title;
   final VendorImage now;
   final bool photos;
+  final bool shops;
+  final String words;
   final LogoSearch? search;
 
   @override
@@ -105,7 +136,7 @@ class _Sheet extends StatefulWidget {
 }
 
 class _SheetState extends State<_Sheet> {
-  final TextEditingController _search = TextEditingController();
+  late final TextEditingController _search = TextEditingController(text: widget.words);
 
   /// What Apple's search gave for the words now typed; null before asking.
   List<FoundLogo>? _found;
@@ -164,13 +195,16 @@ class _SheetState extends State<_Sheet> {
     final String q = _search.text.trim().toLowerCase();
     final VendorImage now = widget.now;
     void done(Object what) => Navigator.of(context).pop(what);
-    final List<Brand> shops = pickerShops.where((Brand b) => b.name.toLowerCase().contains(q)).toList();
+    final List<Brand> shops = !widget.shops
+        ? const <Brand>[]
+        : pickerShops.where((Brand b) => b.name.toLowerCase().contains(q)).toList();
     final List<Widget> own = q.isNotEmpty
         ? const <Widget>[]
         : <Widget>[
             if (widget.photos)
               BrandTile(label: 'Photo', icon: LucideIcons.image, selected: now is PhotoImage, onTap: () => done('photo')),
-            BrandTile(
+            if (widget.shops)
+              BrandTile(
               label: 'Automatic',
               icon: LucideIcons.wandSparkles,
               selected: now is AutomaticImage,

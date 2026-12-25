@@ -608,6 +608,12 @@ domain logic can be built against hand-written `ParsedTxn` objects).
   dots and is not editable, so saving never overwrites it. Widgets and
   notifications follow the setting. Names, last 4 digits and chart shapes stay.
 
+- 2026-12-25 **Logos for any bank or wallet** (user request): "Other" in the
+  account form has "Find its logo", the same sheet and search as vendors
+  (`features/common/image_sheet.dart`). Kept by the institution's name in
+  `sync_state` (`BankLogosRepository`), so all its accounts share it; draw
+  accounts with `AccountLogo`. Unsaved picks are deleted when the form closes.
+
 ## Repo map
 
 ```

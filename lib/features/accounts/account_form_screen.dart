@@ -4,8 +4,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/account_label.dart';
 import '../../data/db/database.dart';
+import '../../data/logos/photo_store.dart';
 import '../../domain/brands.dart';
 import '../../domain/enums.dart';
+import '../../domain/vendor_image.dart';
 import '../../domain/money.dart';
 import '../../data/repositories/accounts_repository.dart';
 import '../../data/repositories/credit_lines_repository.dart';
@@ -51,6 +53,10 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
   final TextEditingController _limit = TextEditingController();
   String _institution = '';
 
+  /// A logo chosen for that bank or wallet, stored with the account.
+  String? _logo;
+  PhotoStore? _photos;
+
   /// The other of bank and wallet provider, kept while its type is not chosen.
   String _otherInstitution = '';
   CardNetwork? _network;
@@ -77,6 +83,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
   @override
   void initState() {
     super.initState();
+    _photos = ref.read(photoStoreProvider); // `dispose` cannot ask any more.
     final Account? a = widget.existing;
     _type = a?.type ?? AccountType.bank;
     if (a != null) {
@@ -97,12 +104,28 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
 
   @override
   void dispose() {
+    _dropLogo(); // Left without saving.
     for (final TextEditingController c in <TextEditingController>[
       _name, _lineName, _last4, _cards, _opening, _limit,
     ]) {
       c.dispose();
     }
     super.dispose();
+  }
+
+  /// Forgets a logo that was chosen but not saved, and its file.
+  void _dropLogo() {
+    if (VendorImage.parse(_logo ?? '') case PhotoImage(file: final String name)) _photos?.delete(name).ignore();
+    _logo = null;
+  }
+
+  Future<void> _saveLogo(String institution) async {
+    final String? logo = _logo;
+    if (logo == null) return;
+    if (institution.isEmpty || bankBrand(institution) != null) return _dropLogo();
+    _logo = null; // It is the bank's now.
+    final String? before = await ref.read(bankLogosRepositoryProvider).set(institution, logo);
+    if (VendorImage.parse(before ?? '') case PhotoImage(file: final String name)) await _photos?.delete(name);
   }
 
   Future<void> _loadLine(int cardId) async {
@@ -261,6 +284,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
       }
     }
     await repo.setLinkedCards(id, cards);
+    await _saveLogo(inst);
     // A new or changed account may resolve messages that failed before.
     ref.read(inboxProcessorProvider).retryFailed().ignore();
     await Haptics.success();
@@ -380,6 +404,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     setState(() {
       // A bank is not a wallet; a card and an account can be of one bank.
       if ((to == AccountType.wallet) != (_type == AccountType.wallet)) {
+        _dropLogo();
         final String left = _institution;
         _institution = _otherInstitution;
         _otherInstitution = left;
@@ -399,6 +424,11 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
           wallets: _type == AccountType.wallet,
           value: _institution,
           onChanged: (String s) => setState(() => _institution = s),
+          logo: _logo,
+          onLogo: (String s) => setState(() {
+            _dropLogo();
+            _logo = s;
+          }),
         ),
       PhoebeTextField(
         controller: _name,
