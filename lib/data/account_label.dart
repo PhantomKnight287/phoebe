@@ -18,6 +18,20 @@ String _ownName(Account a) {
   return less.isEmpty ? a.name : less;
 }
 
+/// What the user called the account; empty when Phoebe made the name up.
+String nicknameOf(Account a) => _isGeneric(_ownName(a), _bank(a.institution)) ? '' : a.name;
+
+/// The name stored when the user gives none, as for accounts Phoebe adds:
+/// "HDFC Bank Card 3453". Empty without a bank.
+String madeUpName(AccountType type, String institution, String last4) {
+  if (institution.isEmpty || last4.isEmpty) return institution;
+  return switch (type) {
+    AccountType.creditCard => '$institution Card $last4',
+    AccountType.bank => '$institution A/c $last4',
+    _ => '$institution $last4',
+  };
+}
+
 /// Which bank and what it is: "HDFC Credit Card". The names Phoebe makes up
 /// ("HDFC Bank Card 3453") are long and hide the part that matters; a name
 /// the user chose is kept, less a repeated number.

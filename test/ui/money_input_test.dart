@@ -47,6 +47,7 @@ void main() {
       theme: buildPhoebeTheme(),
       home: Scaffold(body: PhoebeTextField.money(controller: c, label: 'Credit limit', help: 'The most.')),
     ));
+    expect(find.text('₹'), findsOneWidget, reason: 'also while empty');
     await tester.enterText(find.byType(TextField), '300000');
     expect(c.text, '3,00,000');
     expect(find.text('The most.'), findsOneWidget);

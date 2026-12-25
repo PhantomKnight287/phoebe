@@ -5,10 +5,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phoebe/data/db/database.dart';
 import 'package:phoebe/data/repositories/accounts_repository.dart';
+import 'package:phoebe/domain/brands.dart';
 import 'package:phoebe/domain/enums.dart';
 import 'package:phoebe/features/accounts/account_form_screen.dart';
 import 'package:phoebe/providers.dart';
 import 'package:phoebe/ui/theme/theme.dart';
+import 'package:phoebe/ui/widgets/fields.dart';
 
 void main() {
   late PhoebeDatabase db;
@@ -21,7 +23,7 @@ void main() {
     }
   }
 
-  Future<void> pumpForm(WidgetTester tester, Account a) async {
+  Future<void> pumpForm(WidgetTester tester, Account? a) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
@@ -113,7 +115,7 @@ void main() {
 
     await pumpForm(tester, a);
     await tapText('Shares a limit with…');
-    await tester.tap(find.text('Axis 3101'));
+    await tester.tap(find.text('Axis ••3101'));
     await settle(tester);
     expect(find.text('Shared credit limit'), findsOneWidget);
     expect(find.text('1,00,000'), findsOneWidget, reason: 'taken from the other card');
@@ -131,6 +133,135 @@ void main() {
     await tapText('Stop sharing');
     expect(find.text('Shares a limit with…'), findsOneWidget);
     await tester.runAsync(() async => expect(await db.select(db.creditLines).get(), isEmpty));
+    await teardown(tester);
+  });
+
+  Finder list() => find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first;
+  Future<void> tapOn(WidgetTester tester, String s) async {
+    await tester.scrollUntilVisible(find.text(s), 150, scrollable: list());
+    await tester.ensureVisible(find.text(s));
+    await tester.pump();
+    await tester.tap(find.text(s));
+    await settle(tester);
+  }
+
+  Future<void> type(WidgetTester tester, String label, String text) async {
+    final Finder f = find.descendant(
+        of: find.byWidgetPredicate((Widget w) => w is PhoebeTextField && w.label == label), matching: find.byType(TextField));
+    await tester.scrollUntilVisible(f, 150, scrollable: list());
+    await tester.enterText(f, text);
+    await tester.pump();
+  }
+
+  const List<String> cardHelp = <String>[
+    'What you call it. Shown everywhere in Phoebe.',
+    'Matches bank messages to this card.',
+    'The most the bank lets you owe.',
+    'Unbilled spends count too.',
+    'The day each month your statement is made.',
+    'The day each month the payment is due.',
+  ];
+
+  testWidgets('each type asks only for its own fields, and a card explains every one', (WidgetTester tester) async {
+    await pumpForm(tester, null);
+    // Tall enough to build the whole list.
+    tester.view.physicalSize = const Size(1080, 6000);
+    await tester.pump();
+    bool has(String s) => find.text(s).evaluate().isNotEmpty;
+    expect((has('HDFC'), has('Debit card last 4 (optional)'), has('Credit limit')), (true, true, false));
+    await tapOn(tester, 'Card');
+    for (final String h in cardHelp) {
+      expect(find.text(h), findsOneWidget);
+    }
+    expect((has('HDFC'), has('RuPay'), has('Debit card last 4 (optional)')), (true, true, false));
+    await tapOn(tester, 'Wallet');
+    expect((has('Paytm'), has('HDFC'), has('Credit limit')), (true, false, false));
+    await tapOn(tester, 'Cash');
+    expect((has('Paytm'), has('Last 4 digits (optional)'), has('Balance today')), (false, false, true));
+    await teardown(tester);
+  });
+
+  testWidgets('a card with no nickname: bank, network and days are chosen by tapping', (WidgetTester tester) async {
+    await pumpForm(tester, null);
+    await tapOn(tester, 'Card');
+    await tapOn(tester, 'HDFC');
+    await type(tester, 'Last 4 digits (optional)', '3453');
+    await tapOn(tester, 'RuPay');
+    await type(tester, 'Credit limit', '300000');
+    await tapOn(tester, 'Bill made on');
+    await tester.tap(find.text('12'));
+    await settle(tester);
+    expect(find.text('12th'), findsOneWidget);
+    await tapOn(tester, 'Add account');
+    await tester.runAsync(() async {
+      final Account a = await db.select(db.accounts).getSingle();
+      expect((a.name, a.institution, a.last4, a.network, a.creditLimitPaise, a.statementDay, a.dueDay),
+          ('HDFC Bank Card 3453', 'HDFC Bank', '3453', CardNetwork.rupay, 30000000, 12, null));
+    });
+    await teardown(tester);
+  });
+
+  testWidgets('any other bank can be typed, and something must name the account', (WidgetTester tester) async {
+    await pumpForm(tester, null);
+    await tapOn(tester, 'Add account');
+    expect(find.text('Choose a bank or give the account a name'), findsOneWidget);
+    await tapOn(tester, 'Other');
+    await type(tester, 'Bank name', 'Bank of Baroda');
+    await tapOn(tester, 'Add account');
+    await tester.runAsync(() async {
+      final Account a = await db.select(db.accounts).getSingle();
+      expect((a.name, a.institution), ('Bank of Baroda', 'Bank of Baroda'));
+    });
+    await teardown(tester);
+  });
+
+  testWidgets('a new card can join a shared limit and name it', (WidgetTester tester) async {
+    final AccountsRepository repo = AccountsRepository(db);
+    late int old;
+    await tester.runAsync(() async => old = await repo.add(AccountsCompanion.insert(
+        name: 'Regalia',
+        type: AccountType.creditCard,
+        institution: const Value<String>('HDFC Bank'),
+        last4: const Value<String?>('2809'),
+        creditLimitPaise: const Value<int?>(30000000),
+        dueDay: const Value<int?>(2))));
+    await pumpForm(tester, null);
+    await tapOn(tester, 'Card');
+    await tapOn(tester, 'HDFC');
+    await type(tester, 'Nickname', 'Pixel');
+    await tapOn(tester, 'Shares a limit with…');
+    await tester.tap(find.text('Regalia ••2809'));
+    await settle(tester);
+    expect(find.text('3,00,000'), findsOneWidget, reason: 'the limit they share');
+    expect(find.text('2nd'), findsOneWidget);
+    await type(tester, 'Name of the shared limit', 'My HDFC cards');
+    await tapOn(tester, 'Add account');
+    await tester.runAsync(() async {
+      final CreditLine l = await db.select(db.creditLines).getSingle();
+      expect((l.name, l.limitPaise, l.dueDay), ('My HDFC cards', 30000000, 2));
+      final List<Account> all = await db.select(db.accounts).get();
+      expect(all.map((Account a) => (a.name, a.creditLineId)), <Object>[('Regalia', l.id), ('Pixel', l.id)]);
+      expect((await repo.byId(old))!.creditLineId, l.id);
+    });
+    await teardown(tester);
+  });
+
+  testWidgets('editing keeps what is not touched, and a made-up name is not offered as a nickname',
+      (WidgetTester tester) async {
+    final AccountsRepository repo = AccountsRepository(db);
+    late Account a;
+    await tester.runAsync(() async => a = (await repo.byId(await repo.add(AccountsCompanion.insert(
+        name: 'HDFC Bank Card 3453',
+        type: AccountType.creditCard,
+        institution: const Value<String>('HDFC Bank'),
+        last4: const Value<String?>('3453'),
+        network: const Value<CardNetwork?>(CardNetwork.visa),
+        openingBalancePaise: const Value<int>(1245050),
+        statementDay: const Value<int?>(31)))))!);
+    await pumpForm(tester, a);
+    expect(find.text('HDFC Bank Card 3453'), findsNothing);
+    await tapOn(tester, 'Save changes');
+    await tester.runAsync(() async => expect(await repo.byId(a.id), a));
     await teardown(tester);
   });
 }

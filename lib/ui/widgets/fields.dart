@@ -16,7 +16,6 @@ class PhoebeTextField extends StatelessWidget {
     this.onChanged,
     this.maxLength,
     this.autofocus = false,
-    this.prefixText,
     this.textInputAction,
     this.onSubmitted,
     this.obscure = false,
@@ -35,7 +34,6 @@ class PhoebeTextField extends StatelessWidget {
     this.textInputAction,
     this.onSubmitted,
   })  : money = true,
-        prefixText = '₹ ',
         keyboardType = const TextInputType.numberWithOptions(decimal: true),
         maxLength = null,
         obscure = false;
@@ -47,7 +45,6 @@ class PhoebeTextField extends StatelessWidget {
   final ValueChanged<String>? onChanged;
   final int? maxLength;
   final bool autofocus;
-  final String? prefixText;
   final TextInputAction? textInputAction;
   final ValueChanged<String>? onSubmitted;
 
@@ -90,8 +87,14 @@ class PhoebeTextField extends StatelessWidget {
           decoration: InputDecoration(
             hintText: hint,
             hintStyle: PhoebeText.body(t).copyWith(color: t.textTertiary),
-            prefixText: prefixText,
-            prefixStyle: PhoebeText.body(t).copyWith(color: t.textSecondary),
+            // Not `prefixText`, which hides while the field is empty.
+            prefixIcon: money
+                ? Padding(
+                    padding: const EdgeInsets.only(left: 16, right: 6),
+                    child: Text('₹', style: PhoebeText.body(t).copyWith(color: t.textSecondary)),
+                  )
+                : null,
+            prefixIconConstraints: const BoxConstraints(),
             counterText: '',
             filled: true,
             fillColor: t.surfaceInset,

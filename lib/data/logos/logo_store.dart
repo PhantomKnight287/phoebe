@@ -13,7 +13,12 @@ class LogoStore {
   final LogoFetch fetch;
 
   static const int maxBytes = 200 * 1024;
-  static const List<int> _png = <int>[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+
+  /// How a PNG and a JPEG begin.
+  static const List<List<int>> _images = <List<int>>[
+    <int>[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A],
+    <int>[0xFF, 0xD8, 0xFF],
+  ];
 
   /// Answers of this run. A failure stays here too, so a phone without a
   /// network is not asked for the same logo on every screen.
@@ -41,13 +46,10 @@ class LogoStore {
     }
   }
 
-  static bool _isLogo(List<int> bytes) {
-    if (bytes.length <= _png.length || bytes.length > maxBytes) return false;
-    for (int i = 0; i < _png.length; i++) {
-      if (bytes[i] != _png[i]) return false;
-    }
-    return true;
-  }
+  static bool _isLogo(List<int> bytes) =>
+      bytes.length <= maxBytes &&
+      _images.any((List<int> head) =>
+          bytes.length > head.length && <int>[for (int i = 0; i < head.length; i++) i].every((int i) => bytes[i] == head[i]));
 
   /// Deletes every logo: which ones are here says where the user shops.
   Future<void> clear() async {

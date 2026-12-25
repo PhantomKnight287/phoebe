@@ -50,6 +50,11 @@ void main() {
     expect(await LogoStore(dir, fetch: (Uri u) async => png).get(hdfc), isNotNull);
   });
 
+  test('a JPEG is a logo too: some shops only have one', () async {
+    final List<int> jpeg = <int>[0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3, 4, 5, 6];
+    expect((await LogoStore(dir, fetch: (Uri u) async => jpeg).get(hdfc))!.readAsBytesSync(), jpeg);
+  });
+
   test('an error page, nothing at all, or something huge is never kept', () async {
     for (final List<int> bad in <List<int>>[
       '<html>'.codeUnits,
