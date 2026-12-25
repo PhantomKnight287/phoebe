@@ -1,7 +1,9 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/tokens.dart';
 import '../theme/typography.dart';
+import 'money_input.dart';
 
 /// Single-line text input in the app's inset style.
 class PhoebeTextField extends StatelessWidget {
@@ -18,7 +20,25 @@ class PhoebeTextField extends StatelessWidget {
     this.textInputAction,
     this.onSubmitted,
     this.obscure = false,
-  });
+    this.help,
+  }) : money = false;
+
+  /// Rupees: commas appear as they are typed.
+  const PhoebeTextField.money({
+    super.key,
+    required this.controller,
+    this.hint = '0',
+    this.label,
+    this.help,
+    this.autofocus = false,
+    this.onChanged,
+    this.textInputAction,
+    this.onSubmitted,
+  })  : money = true,
+        prefixText = '₹ ',
+        keyboardType = const TextInputType.numberWithOptions(decimal: true),
+        maxLength = null,
+        obscure = false;
 
   final TextEditingController controller;
   final String? hint;
@@ -33,6 +53,10 @@ class PhoebeTextField extends StatelessWidget {
 
   /// A password: hidden, and kept away from the keyboard's memory.
   final bool obscure;
+  final bool money;
+
+  /// What the field means, in one line under it.
+  final String? help;
 
   @override
   Widget build(BuildContext context) {
@@ -54,6 +78,7 @@ class PhoebeTextField extends StatelessWidget {
           autocorrect: !obscure,
           enableSuggestions: !obscure,
           controller: controller,
+          inputFormatters: money ? <TextInputFormatter>[MoneyInputFormatter()] : null,
           autofocus: autofocus,
           keyboardType: keyboardType,
           maxLength: maxLength,
@@ -76,6 +101,10 @@ class PhoebeTextField extends StatelessWidget {
             focusedBorder: border.copyWith(borderSide: BorderSide(color: t.accent)),
           ),
         ),
+        if (help != null) ...<Widget>[
+          const SizedBox(height: 6),
+          Text(help!, style: PhoebeText.caption(t)),
+        ],
       ],
     );
   }

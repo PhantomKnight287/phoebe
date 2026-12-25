@@ -2,26 +2,10 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/money.dart';
 import '../theme/tokens.dart';
 import '../theme/typography.dart';
 import 'amounts.dart';
-
-/// Typed digits with Indian commas: "123456.5" -> "1,23,456.5". A bare or
-/// trailing decimal point is kept, since the user is still typing.
-String groupTyped(String raw) {
-  if (raw.isEmpty) return '0';
-  final int dot = raw.indexOf('.');
-  final String whole = dot < 0 ? raw : raw.substring(0, dot);
-  final StringBuffer out = StringBuffer();
-  for (int i = 0; i < whole.length; i++) {
-    if (i > 0 && _commaBefore(whole.length - i)) out.write(',');
-    out.write(whole[i]);
-  }
-  return '$out${dot < 0 ? '' : raw.substring(dot)}';
-}
-
-/// Whether a comma stands before the last [n] whole digits.
-bool _commaBefore(int n) => n >= 3 && (n - 3).isEven;
 
 /// The amount being typed. Each digit pops in and settles, deleted ones
 /// tumble out, the rest glide aside, and a refused key ([shakes] goes up)
@@ -102,7 +86,7 @@ class _RollingAmountState extends State<RollingAmount> with SingleTickerProvider
     final int whole = dot < 0 ? want.length : dot;
     final Set<int> need = <int>{
       for (int n = 3; n < whole; n++)
-        if (_commaBefore(n)) n,
+        if (commaBefore(n)) n,
     };
     for (final int n in _commas.keys.toList()) {
       if (!need.contains(n)) _retire(<_Slot>[_commas.remove(n)!]);

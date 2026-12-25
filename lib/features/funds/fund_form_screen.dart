@@ -30,7 +30,7 @@ class FundFormScreen extends ConsumerStatefulWidget {
 class _FundFormScreenState extends ConsumerState<FundFormScreen> {
   late final TextEditingController _name = TextEditingController(text: widget.existing?.name ?? '');
   late final TextEditingController _target = TextEditingController(
-      text: widget.existing?.targetPaise == null ? '' : '${widget.existing!.targetPaise! ~/ 100}');
+      text: paiseToInput(widget.existing?.targetPaise ?? 0));
   late String _icon = widget.existing?.icon ?? 'plane';
   late String _color = widget.existing?.colorToken ?? 'teal';
   late int? _by = widget.existing?.targetDate;
@@ -46,7 +46,7 @@ class _FundFormScreenState extends ConsumerState<FundFormScreen> {
   }
 
   Future<void> _save() async {
-    final String typed = _target.text.replaceAll(RegExp(r'[₹,\s]'), '');
+    final String typed = _target.text.trim();
     final int? target = typed.isEmpty ? null : parseRupeesToPaise(typed);
     if (typed.isNotEmpty && (target == null || target == 0)) {
       Haptics.heavy();
@@ -146,13 +146,7 @@ class _FundFormScreenState extends ConsumerState<FundFormScreen> {
             const SizedBox(height: 16),
             PhoebeTextField(controller: _name, label: 'Name', hint: 'e.g. Emergency', maxLength: 30),
             const SizedBox(height: 14),
-            PhoebeTextField(
-              controller: _target,
-              label: 'Target (optional)',
-              hint: '0',
-              prefixText: '₹ ',
-              keyboardType: TextInputType.number,
-            ),
+            PhoebeTextField.money(controller: _target, label: 'Target (optional)'),
             const SizedBox(height: 10),
             Wrap(
               spacing: 8,

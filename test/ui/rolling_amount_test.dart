@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phoebe/ui/theme/theme.dart';
+import 'package:phoebe/domain/money.dart';
 import 'package:phoebe/ui/widgets/rolling_amount.dart';
 
 void main() {

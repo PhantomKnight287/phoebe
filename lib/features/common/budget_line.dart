@@ -22,15 +22,14 @@ String budgetLabel(BudgetStatus b) =>
 Future<int?> askAmount(BuildContext context, {required String title, required String save, String hint = 'Amount in rupees', int? now}) async {
   final String? typed = await showNoteEditor(
     context,
-    now == null || now == 0 ? '' : '${now ~/ 100}',
+    paiseToInput(now ?? 0),
     title: title,
     hint: hint,
     saveLabel: save,
     numeric: true,
   );
   if (typed == null) return null;
-  final String digits = typed.replaceAll(RegExp(r'[₹,\s]'), '');
-  final int? paise = digits.isEmpty ? 0 : parseRupeesToPaise(digits);
+  final int? paise = typed.trim().isEmpty ? 0 : parseRupeesToPaise(typed);
   if (paise == null) Haptics.heavy();
   return paise;
 }

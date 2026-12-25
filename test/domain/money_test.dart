@@ -30,8 +30,18 @@ void parseTests() {
       expect(parseRupeesToPaise('0.05'), 5);
       expect(parseRupeesToPaise('12.'), 1200);
     });
+    test('commas and a rupee sign, as pasted', () {
+      expect(parseRupeesToPaise('1,23,456.50'), 12345650);
+      expect(parseRupeesToPaise('₹ 300,000'), 30000000);
+    });
+    test('paiseToInput is what a field starts with', () {
+      expect(paiseToInput(12345650), '1,23,456.50');
+      expect(paiseToInput(30000000), '3,00,000');
+      expect(paiseToInput(5), '0.05');
+      expect(paiseToInput(0), '');
+    });
     test('rejects junk', () {
-      for (final String s in <String>['', '.', 'abc', '1.234', '-5', '1,000', '1234567890']) {
+      for (final String s in <String>['', '.', 'abc', '1.234', '1.2.3', ',', '-5', '1234567890']) {
         expect(parseRupeesToPaise(s), isNull, reason: s);
       }
     });

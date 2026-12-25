@@ -39,11 +39,35 @@ String compactRupees(int paise) {
 /// Text shown in place of a masked amount (see plan §8.11).
 const String maskedAmount = '₹•••••';
 
-/// Parses what a person types on the keypad ("240", "240.5", "0.05") into
+/// Typed digits with Indian commas: "123456.5" -> "1,23,456.5". A bare or
+/// trailing decimal point is kept, since the user is still typing.
+String groupTyped(String raw) {
+  if (raw.isEmpty) return '0';
+  final int dot = raw.indexOf('.');
+  final String whole = dot < 0 ? raw : raw.substring(0, dot);
+  final StringBuffer out = StringBuffer();
+  for (int i = 0; i < whole.length; i++) {
+    if (i > 0 && commaBefore(whole.length - i)) out.write(',');
+    out.write(whole[i]);
+  }
+  return '$out${dot < 0 ? '' : raw.substring(dot)}';
+}
+
+/// Whether a comma stands before the last [n] whole digits.
+bool commaBefore(int n) => n >= 3 && (n - 3).isEven;
+
+/// [paise] as a money field starts with it: "1,23,456.50"; empty for zero.
+String paiseToInput(int paise) {
+  if (paise == 0) return '';
+  final int p = paise % 100;
+  return groupTyped(p == 0 ? '${paise ~/ 100}' : '${paise ~/ 100}.${p.toString().padLeft(2, '0')}');
+}
+
+/// Parses what a person types or pastes ("240", "240.5", "₹ 1,23,456") into
 /// integer paise. Returns null for empty, malformed, or more than two decimals.
 /// Never goes through `double`.
 int? parseRupeesToPaise(String input) {
-  final String s = input.trim();
+  final String s = input.replaceAll(RegExp(r'[₹,\s]'), '');
   final RegExpMatch? m = RegExp(r'^(\d{1,9})(?:\.(\d{0,2}))?$').firstMatch(s);
   if (m == null) return null;
   final int rupees = int.parse(m.group(1)!);

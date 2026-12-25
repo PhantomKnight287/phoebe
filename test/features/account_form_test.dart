@@ -116,8 +116,8 @@ void main() {
     await tester.tap(find.text('Axis 3101'));
     await settle(tester);
     expect(find.text('Shared credit limit'), findsOneWidget);
-    expect(find.text('100000'), findsOneWidget, reason: 'taken from the other card');
-    await tester.enterText(find.widgetWithText(TextField, '100000'), '150000');
+    expect(find.text('1,00,000'), findsOneWidget, reason: 'taken from the other card');
+    await tester.enterText(find.widgetWithText(TextField, '1,00,000'), '150000');
     await tapText('Save changes');
     await tester.runAsync(() async {
       final CreditLine l = await db.select(db.creditLines).getSingle();

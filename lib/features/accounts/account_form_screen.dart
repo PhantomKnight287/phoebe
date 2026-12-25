@@ -64,8 +64,8 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
       _name.text = a.name;
       _institution.text = a.institution;
       _last4.text = a.last4 ?? '';
-      _opening.text = _rupees(a.openingBalancePaise);
-      _limit.text = a.creditLimitPaise == null ? '' : _rupees(a.creditLimitPaise!);
+      _opening.text = paiseToInput(a.openingBalancePaise);
+      _limit.text = a.creditLimitPaise == null ? '' : paiseToInput(a.creditLimitPaise!);
       _statementDay.text = a.statementDay?.toString() ?? '';
       _dueDay.text = a.dueDay?.toString() ?? '';
       ref.read(accountsRepositoryProvider).linkedCards(a.id).then((List<String> c) {
@@ -92,7 +92,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     setState(() {
       _line = l;
       final int? limit = l == null ? a.creditLimitPaise : l.limitPaise;
-      _limit.text = limit == null ? '' : _rupees(limit);
+      _limit.text = limit == null ? '' : paiseToInput(limit);
       _statementDay.text = (l == null ? a.statementDay : l.statementDay)?.toString() ?? '';
       _dueDay.text = (l == null ? a.dueDay : l.dueDay)?.toString() ?? '';
     });
@@ -126,12 +126,6 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     await ref.read(creditLinesRepositoryProvider).leave(widget.existing!.id);
     await _loadLine(widget.existing!.id);
     await Haptics.success();
-  }
-
-  static String _rupees(int paise) {
-    if (paise == 0) return '';
-    final int p = paise % 100;
-    return p == 0 ? '${paise ~/ 100}' : '${paise ~/ 100}.${p.toString().padLeft(2, '0')}';
   }
 
   int? _day(TextEditingController c) {
@@ -326,21 +320,15 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
               ),
             ],
             const SizedBox(height: 14),
-            PhoebeTextField(
+            PhoebeTextField.money(
               controller: _opening,
               label: _isCard ? 'Amount already owed today' : 'Balance today',
-              hint: '0',
-              prefixText: '₹ ',
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
             ),
             if (_isCard) ...<Widget>[
               const SizedBox(height: 14),
-              PhoebeTextField(
+              PhoebeTextField.money(
                 controller: _limit,
                 label: _line == null ? 'Credit limit' : 'Shared credit limit',
-                hint: '0',
-                prefixText: '₹ ',
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
               ),
               const SizedBox(height: 14),
               Row(

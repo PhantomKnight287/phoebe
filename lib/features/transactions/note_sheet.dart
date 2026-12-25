@@ -28,15 +28,23 @@ Future<String?> showNoteEditor(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            PhoebeTextField(
-              controller: c,
-              hint: hint,
-              autofocus: true,
-              keyboardType: numeric ? const TextInputType.numberWithOptions(decimal: true) : null,
-              maxLength: 140,
-              textInputAction: TextInputAction.done,
-              onSubmitted: (String v) => Navigator.of(ctx).pop(v),
-            ),
+            if (numeric)
+              PhoebeTextField.money(
+                controller: c,
+                hint: hint,
+                autofocus: true,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (String v) => Navigator.of(ctx).pop(v),
+              )
+            else
+              PhoebeTextField(
+                controller: c,
+                hint: hint,
+                autofocus: true,
+                maxLength: 140,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (String v) => Navigator.of(ctx).pop(v),
+              ),
             const SizedBox(height: 12),
             PrimaryKey(label: saveLabel, onTap: () => Navigator.of(ctx).pop(c.text)),
           ],
