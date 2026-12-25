@@ -180,12 +180,13 @@ class _EmailRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final EmailStatus s = ref.watch(emailStatusProvider).value ?? const EmailStatus();
+    final List<EmailStatus> boxes = ref.watch(mailboxesProvider).value ?? const <EmailStatus>[];
+    final String? problem = boxes.map((EmailStatus b) => b.problem).nonNulls.firstOrNull;
     return _NavRow(
       label: 'Bank emails',
-      caption: !s.connected
+      caption: boxes.isEmpty
           ? 'For payments your bank no longer sends an SMS for.'
-          : (s.problem ?? 'Reading ${s.address}'),
+          : (problem ?? 'Reading ${boxes.length == 1 ? boxes.single.address : '${boxes.length} mailboxes'}'),
       onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const EmailScreen())),
     );
   }
@@ -469,10 +470,10 @@ class _EraseCardState extends ConsumerState<_EraseCard> {
     }
     setState(() => _busy = true);
     try {
-      // The mailbox password lives outside the database.
-      await ref.read(mailPasswordProvider).clear();
+      // The mailbox passwords live outside the database.
+      await ref.read(mailPasswordProvider).clearAll();
       await eraseAllData(ref.read(databaseProvider), ref.read(rawInboxProvider));
-      ref.invalidate(emailStatusProvider);
+      ref.invalidate(mailboxesProvider);
       ref.invalidate(lastRunProvider);
       ref.invalidate(smsPermissionProvider);
       await Haptics.success();

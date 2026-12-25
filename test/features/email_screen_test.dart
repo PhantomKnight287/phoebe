@@ -52,6 +52,37 @@ void main() {
     expect(find.text('me@gmail.com'), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
 
+    // Older emails, a choice of how far.
+    mail.box[2] = AlertMail(uid: 2, from: 'alerts@hdfcbank.bank.in', subject: 's', sentAt: 1798180000000 - 300 * 86400000,
+        text: fixture('email.hdfc.upi_account.v1').replaceAll('730881913500', '111111111111'));
+    await tester.tap(find.text('Read older emails'));
+    await settle();
+    await tester.tap(find.text('1 year'));
+    await settle();
+    expect(find.text('Read 1 alert.'), findsOneWidget);
+    expect(find.textContaining('Goes back to 25 Dec 2025'), findsOneWidget);
+    await tester.tap(find.text('Read older emails'));
+    await settle();
+    expect(find.text('6 months'), findsNothing, reason: 'already read');
+    await tester.tap(find.text('Everything'));
+    await settle();
+    expect(find.textContaining('Goes back to the first alert'), findsOneWidget);
+    expect(find.text('Read older emails'), findsNothing);
+
+    // A second mailbox.
+    await tester.tap(find.text('Add another mailbox'));
+    await settle();
+    await tester.enterText(find.byType(TextField).at(0), 'two@gmail.com');
+    await tester.enterText(find.byType(TextField).at(1), 'pass');
+    await tester.tap(find.text('Connect'));
+    await settle();
+    expect(find.text('me@gmail.com'), findsOneWidget);
+    expect(find.text('two@gmail.com'), findsOneWidget);
+    await tester.tap(find.text('Disconnect').last);
+    await settle();
+    expect(find.text('two@gmail.com'), findsNothing);
+    expect(password.all.keys, <String>['me@gmail.com']);
+
     await tester.tap(find.text('Disconnect'));
     await settle();
     expect(find.text('Connect'), findsOneWidget);

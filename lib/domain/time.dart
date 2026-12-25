@@ -77,3 +77,6 @@ int daysUntilDayOfMonth(int nowMs, int day) {
 
 /// "21 Nov".
 String dayMonthLabel(int utcMs) => DateFormat('d MMM').format(istWall(utcMs));
+
+/// "21 Nov 2026".
+String fullDateLabel(int utcMs) => DateFormat('d MMM yyyy').format(istWall(utcMs));

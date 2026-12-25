@@ -259,27 +259,31 @@ final Provider<EmailSync> emailSyncProvider = Provider<EmailSync>(
   ),
 );
 
-final FutureProvider<EmailStatus> emailStatusProvider = FutureProvider<EmailStatus>(
-  (Ref ref) async => EmailStatus.fromJson(await ref.watch(settingsRepositoryProvider).get(EmailSync.statusKey)),
-);
+/// The connected mailboxes.
+final FutureProvider<List<EmailStatus>> mailboxesProvider =
+    FutureProvider<List<EmailStatus>>((Ref ref) => ref.watch(emailSyncProvider).boxes());
 
 bool _readingMail = false;
 
 /// Reads new bank emails if a mailbox is connected. On opening the app, not
-/// more often than every five minutes ([force] is the user asking).
-Future<int> readMailNow(WidgetRef ref, {bool force = false}) async {
-  if (_readingMail) return 0;
-  final EmailStatus s = EmailStatus.fromJson(await ref.read(settingsRepositoryProvider).get(EmailSync.statusKey));
-  if (!s.connected || !ref.context.mounted) return 0;
-  if (!force && s.lastOk != null && ref.read(clockProvider)() - s.lastOk! < 5 * 60 * 1000) return 0;
+/// more often than every five minutes ([force] is the user asking). Null when
+/// a read is already going on.
+Future<int?> readMailNow(WidgetRef ref, {bool force = false, void Function(int done, int of)? onProgress}) async {
+  if (_readingMail) return null;
+  final List<EmailStatus> boxes = await ref.read(emailSyncProvider).boxes();
+  if (boxes.isEmpty || !ref.context.mounted || _readingMail) return boxes.isEmpty ? 0 : null;
+  final int recent = ref.read(clockProvider)() - 5 * 60 * 1000;
+  if (!force && boxes.every((EmailStatus b) => b.needsUser || (b.olderSince == null && (b.lastOk ?? 0) > recent))) {
+    return 0;
+  }
   _readingMail = true;
   try {
-    final int n = await ref.read(emailSyncProvider).run();
+    final int n = await ref.read(emailSyncProvider).run(onProgress: onProgress);
     debugPrint('Phoebe: read $n bank emails');
     return n;
   } finally {
     _readingMail = false;
-    if (ref.context.mounted) ref.invalidate(emailStatusProvider);
+    if (ref.context.mounted) ref.invalidate(mailboxesProvider);
   }
 }
 

@@ -123,7 +123,7 @@ class _PhoebeAppState extends ConsumerState<PhoebeApp> with WidgetsBindingObserv
   /// Reads new messages, then brings the home screen widgets up to date.
   Future<void> _refresh() async {
     await processInboxNow(ref);
-    if (mounted && await readMailNow(ref) > 0 && mounted) await processInboxNow(ref);
+    if (mounted && (await readMailNow(ref) ?? 0) > 0 && mounted) await processInboxNow(ref);
     if (mounted) await updateHomeWidgets(ref.read(databaseProvider));
   }
 

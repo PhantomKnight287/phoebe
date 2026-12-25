@@ -37,14 +37,26 @@ class MailLogin {
   final bool secure;
 }
 
+/// Which alerts to look for. Times are compared by day, as IMAP does.
+class MailQuery {
+  const MailQuery({this.afterUid = 0, this.belowUid, this.since, this.before});
+  final int afterUid;
+  final int? belowUid;
+
+  /// From this time on; 0 or null is from the beginning.
+  final int? since;
+
+  /// Up to, not including, this day.
+  final int? before;
+}
+
 /// A mailbox opened to look, never to touch.
 abstract interface class MailSource {
   /// Which generation of ids the mailbox is on; a new one restarts the sync.
   Future<int> open(MailLogin login);
 
-  /// Ids of alerts above [afterUid], oldest first; from [since] on when
-  /// there is no earlier id.
-  Future<List<int>> find({required int afterUid, required int since});
+  /// Ids of matching alerts, lowest first.
+  Future<List<int>> find(MailQuery q);
 
   /// The signed alerts among [uids].
   Future<List<AlertMail>> read(List<int> uids);
@@ -105,15 +117,27 @@ class ImapMailSource implements MailSource {
     'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
   ];
 
+  static String _day(int at) {
+    final DateTime d = DateTime.fromMillisecondsSinceEpoch(at, isUtc: true);
+    return '${d.day}-${_months[d.month - 1]}-${d.year}';
+  }
+
   @override
-  Future<List<int>> find({required int afterUid, required int since}) => _guard(() async {
-        final DateTime d = DateTime.fromMillisecondsSinceEpoch(since, isUtc: true);
-        final String range = afterUid > 0 ? 'UID ${afterUid + 1}:*' : 'SINCE ${d.day}-${_months[d.month - 1]}-${d.year}';
-        final SearchImapResult r = await _client.uidSearchMessages(
-          searchCriteria: '$range OR FROM "${alertSenders[0]}" FROM "${alertSenders[1]}"',
-        );
+  Future<List<int>> find(MailQuery q) => _guard(() async {
+        final int? below = q.belowUid;
+        if (below != null && below <= q.afterUid + 1) return <int>[];
+        final String criteria = <String>[
+          if (q.afterUid > 0 || below != null) 'UID ${q.afterUid + 1}:${below == null ? '*' : below - 1}',
+          if ((q.since ?? 0) > 0) 'SINCE ${_day(q.since!)}',
+          if (q.before != null) 'BEFORE ${_day(q.before!)}',
+          'OR FROM "${alertSenders[0]}" FROM "${alertSenders[1]}"',
+        ].join(' ');
+        final SearchImapResult r = await _client.uidSearchMessages(searchCriteria: criteria);
         // "n:*" always includes the newest message, even an old one.
-        return (r.matchingSequence?.toList() ?? <int>[]).where((int u) => u > afterUid).toList()..sort();
+        return (r.matchingSequence?.toList() ?? <int>[])
+            .where((int u) => u > q.afterUid && (below == null || u < below))
+            .toList()
+          ..sort();
       });
 
   @override

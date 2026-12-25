@@ -16,20 +16,30 @@ import 'package:phoebe/domain/parsing/registry.dart';
 import 'package:phoebe/domain/time.dart';
 
 class MemPassword implements MailPassword {
-  String? value;
+  /// The one password older versions kept, not yet tied to an address.
+  String? old;
+  final Map<String, String> all = <String, String>{};
+  String? get value => all.values.firstOrNull;
   @override
-  Future<String?> read() async => value;
+  Future<String?> read(String address) async => all[address];
   @override
-  Future<void> write(String p) async => value = p;
+  Future<void> write(String address, String p) async => all[address] = p;
   @override
-  Future<void> clear() async => value = null;
+  Future<void> clear(String address) async => all.remove(address);
+  @override
+  Future<void> clearAll() async => all.clear();
+  @override
+  Future<void> adopt(String address) async {
+    if (old != null) all[address] = old!;
+    old = null;
+  }
 }
 
 class FakeMail implements MailSource {
   int generation = 7;
   MailProblem? problem;
   final Map<int, AlertMail> box = <int, AlertMail>{};
-  final List<(int, int)> asked = <(int, int)>[];
+  final List<MailQuery> asked = <MailQuery>[];
   MailLogin? login;
   int closed = 0;
   @override
@@ -39,14 +49,46 @@ class FakeMail implements MailSource {
     return generation;
   }
   @override
-  Future<List<int>> find({required int afterUid, required int since}) async {
-    asked.add((afterUid, since));
-    return box.keys.where((int u) => u > afterUid).toList()..sort();
+  Future<List<int>> find(MailQuery q) async {
+    asked.add(q);
+    return <int>[
+      for (final MapEntry<int, AlertMail> e in box.entries)
+        if (e.key > q.afterUid &&
+            (q.belowUid == null || e.key < q.belowUid!) &&
+            (q.since == null || e.value.sentAt >= q.since!) &&
+            (q.before == null || e.value.sentAt < q.before!))
+          e.key,
+    ]..sort();
   }
   @override
-  Future<List<AlertMail>> read(List<int> uids) async => <AlertMail>[for (final int u in uids) ?box[u]];
+  Future<List<AlertMail>> read(List<int> uids) async {
+    if (breakAt != null && uids.contains(breakAt)) throw const MailProblem('No connection to the mail server');
+    fetched.addAll(uids);
+    return <AlertMail>[for (final int u in uids) ?box[u]];
+  }
+  int? breakAt;
+  final List<int> fetched = <int>[];
   @override
   Future<void> close() async => closed++;
+}
+
+/// Sends each address to its own fake mailbox.
+class _Router implements MailSource {
+  _Router(this.byAddress, this.logins);
+  final Map<String, FakeMail> byAddress;
+  final List<MailLogin> logins;
+  late FakeMail _to;
+  @override
+  Future<int> open(MailLogin l) {
+    logins.add(l);
+    return (_to = byAddress[l.address]!).open(l);
+  }
+  @override
+  Future<List<int>> find(MailQuery q) => _to.find(q);
+  @override
+  Future<List<AlertMail>> read(List<int> uids) => _to.read(uids);
+  @override
+  Future<void> close() => _to.close();
 }
 
 String fixture(String id) => File('test/fixtures/$id/01.txt').readAsStringSync();
@@ -69,16 +111,19 @@ void main() {
   tearDown(() => db.close());
 
   AlertMail bus(int uid) => AlertMail(uid: uid, from: 'alerts@hdfcbank.bank.in', subject: 's', sentAt: fromIst(2026, 12, 22, 20, 21), text: fixture('email.hdfc.upi_account.v1'));
+  AlertMail old(int uid, int at) => AlertMail(uid: uid, from: 'alerts@hdfcbank.bank.in', subject: 's', sentAt: at,
+      text: fixture('email.hdfc.upi_account.v1').replaceAll('730881913500', '${800000000000 + uid}'));
+  Future<EmailStatus> only() async => (await sync.boxes()).single;
   Future<List<Txn>> txns() => db.select(db.transactions).get();
 
   test('connecting tries the login first and keeps nothing if it fails', () async {
     mail.problem = const MailProblem('refused', wrongPassword: true);
     await expectLater(sync.connect(address: 'me@gmail.com', password: 'x'), throwsA(isA<MailProblem>()));
-    expect((password.value, (await sync.status()).connected), (null, false));
+    expect((password.value, (await sync.boxes()).length), (null, 0));
     mail.problem = null;
     await sync.connect(address: ' me@gmail.com ', password: 'abcd efgh ijkl mnop');
     expect((password.value, mail.login!.host, mail.login!.address), ('abcdefghijklmnop', 'imap.gmail.com', 'me@gmail.com'));
-    expect((await sync.status()).connected, isTrue);
+    expect(await sync.boxes(), hasLength(1));
   });
 
   test('the password is never in the database', () async {
@@ -91,10 +136,10 @@ void main() {
     mail.box[5] = bus(5);
     expect(await sync.run(), 1);
     expect((await txns()).single.amountPaise, 2000);
-    expect(mail.asked.single, (0, now - 90 * dayMs));
+    expect((mail.asked.single.afterUid, mail.asked.single.since), (0, now - 90 * dayMs));
     expect(await sync.run(), 0);
-    expect(mail.asked.last.$1, 5);
-    expect((await sync.status()).read, 1);
+    expect(mail.asked.last.afterUid, 5);
+    expect((await only()).read, 1);
     expect(mail.closed, 3);
   });
 
@@ -121,7 +166,7 @@ void main() {
       ..box.clear()
       ..box[1] = bus(1);
     await sync.run();
-    expect(mail.asked.last.$1, 0);
+    expect(mail.asked.last.afterUid, 0);
     expect(await txns(), hasLength(1));
   });
 
@@ -129,10 +174,10 @@ void main() {
     await sync.connect(address: 'me@gmail.com', password: 'x');
     mail.problem = const MailProblem('No connection to the mail server');
     await sync.run();
-    expect((await sync.status()).problem, contains('No connection'));
+    expect((await only()).problem, contains('No connection'));
     mail.problem = null;
     await sync.run();
-    expect((await sync.status()).problem, isNull);
+    expect((await only()).problem, isNull);
     mail.problem = const MailProblem('refused', wrongPassword: true);
     await sync.run();
     final int before = mail.closed;
@@ -140,16 +185,111 @@ void main() {
     expect(mail.closed, before, reason: 'Google locks accounts that keep trying a bad password');
     mail.problem = null;
     await sync.connect(address: 'me@gmail.com', password: 'y');
-    expect((await sync.status()).needsUser, isFalse);
+    expect((await only()).needsUser, isFalse);
   });
 
   test('disconnecting forgets the password and keeps the payments', () async {
     await sync.connect(address: 'me@gmail.com', password: 'x');
     mail.box[5] = bus(5);
     await sync.run();
-    await sync.disconnect();
-    expect((password.value, (await sync.status()).connected, (await txns()).length), (null, false, 1));
+    await sync.disconnect('me@gmail.com');
+    expect((password.value, (await sync.boxes()).length, (await txns()).length), (null, 0, 1));
     expect(await sync.run(), 0);
+  });
+
+  test('two mailboxes: each has its own place, and one in trouble does not stop the other', () async {
+    final FakeMail second = FakeMail()..box[90] = bus(90);
+    mail.box[5] = old(5, now - dayMs);
+    final List<MailLogin> logins = <MailLogin>[];
+    sync = EmailSync(settings: SettingsRepository(db), password: password, processor: processor, now: () => now,
+        source: () => _Router(<String, FakeMail>{'a@gmail.com': mail, 'b@gmail.com': second}, logins));
+    await sync.connect(address: 'A@gmail.com', password: 'one');
+    await sync.connect(address: 'b@gmail.com', password: 'two');
+    expect(await sync.run(), 2);
+    expect(<String>{for (final MailLogin l in logins) '${l.address} ${l.password}'}, <String>{'a@gmail.com one', 'b@gmail.com two'});
+    mail.problem = const MailProblem('refused', wrongPassword: true);
+    second.box[91] = old(91, now - 2 * dayMs);
+    expect(await sync.run(), 1);
+    final List<EmailStatus> s = await sync.boxes();
+    expect(s.map((EmailStatus b) => (b.address, b.needsUser, b.read)), <(String, bool, int)>[('a@gmail.com', true, 1), ('b@gmail.com', false, 2)]);
+    await sync.disconnect('a@gmail.com');
+    expect((await only()).address, 'b@gmail.com');
+    expect(password.all.keys, <String>['b@gmail.com']);
+  });
+
+  test('the same alert in two mailboxes is one payment', () async {
+    final FakeMail second = FakeMail()..box[90] = bus(90);
+    mail.box[5] = bus(5);
+    sync = EmailSync(settings: SettingsRepository(db), password: password, processor: processor, now: () => now,
+        source: () => _Router(<String, FakeMail>{'a@gmail.com': mail, 'b@gmail.com': second}, <MailLogin>[]));
+    await sync.connect(address: 'a@gmail.com', password: 'one');
+    await sync.connect(address: 'b@gmail.com', password: 'two');
+    await sync.run();
+    expect(await txns(), hasLength(1));
+  });
+
+  test('a mailbox connected before there could be several carries on where it was', () async {
+    final SettingsRepository settings = SettingsRepository(db);
+    await settings.set('email_status', '{"address":"Me@gmail.com","host":"imap.gmail.com","lastOk":$now,"problem":null,"needsUser":false,"read":308}');
+    await settings.set('email_cursor', '7:40');
+    password.old = 'kept';
+    mail
+      ..box[40] = old(40, now - 3 * dayMs)
+      ..box[41] = old(41, now - dayMs);
+    expect(((await only()).address, (await only()).read), ('me@gmail.com', 308));
+    expect(password.all, <String, String>{'me@gmail.com': 'kept'});
+    await sync.run();
+    expect(mail.fetched, <int>[41]);
+    await sync.disconnect('me@gmail.com');
+    expect(await sync.boxes(), isEmpty);
+  });
+
+  test('older emails: only the part not read yet, newest first, once', () async {
+    await sync.connect(address: 'me@gmail.com', password: 'x');
+    mail
+      ..box[1] = old(1, now - 300 * dayMs)
+      ..box[2] = old(2, now - 150 * dayMs)
+      ..box[3] = old(3, now - 100 * dayMs)
+      ..box[9] = old(9, now - dayMs);
+    await sync.run();
+    expect(mail.fetched, <int>[9]);
+    await sync.askOlder('me@gmail.com', now - 182 * dayMs);
+    expect(await sync.run(), 2);
+    expect(mail.fetched, <int>[9, 3, 2]);
+    expect(((await only()).covered, (await only()).olderSince), (now - 182 * dayMs, null));
+    await sync.run();
+    expect(mail.fetched, <int>[9, 3, 2]);
+    await sync.askOlder('me@gmail.com', 0);
+    await sync.run();
+    expect(mail.fetched, <int>[9, 3, 2, 1]);
+    expect(await txns(), hasLength(4));
+  });
+
+  test('reading older emails that is cut off goes on from there, whoever runs next', () async {
+    await sync.connect(address: 'me@gmail.com', password: 'x');
+    await sync.run();
+    for (int u = 1; u <= 60; u++) {
+      mail.box[u] = old(u, now - 200 * dayMs + u);
+    }
+    await sync.askOlder('me@gmail.com', 0);
+    mail.breakAt = 20;
+    final List<(int, int)> seen = <(int, int)>[];
+    await sync.run(onProgress: (int done, int of) => seen.add((done, of)));
+    expect(seen, <(int, int)>[(0, 60), (25, 60)]);
+    expect((await only()).olderSince, 0);
+    mail.breakAt = null;
+    await sync.run();
+    expect(mail.fetched, <int>[for (int u = 60; u >= 1; u--) u]);
+    expect((await only()).olderSince, isNull);
+  });
+
+  test('a run still going does not bring back a mailbox that was disconnected', () async {
+    await sync.connect(address: 'me@gmail.com', password: 'x');
+    mail.box[5] = bus(5);
+    await sync.run(onProgress: (int done, int of) {
+      if (done == 0) sync.disconnect('me@gmail.com');
+    });
+    expect(await sync.boxes(), isEmpty);
   });
 
   test('the real client against a real socket: looks, never touches, and drops unsigned mail', () async {
@@ -187,7 +327,9 @@ void main() {
 
     final ImapMailSource m = ImapMailSource();
     expect(await m.open(login('good')), 99);
-    expect(await m.find(afterUid: 11, since: now), <int>[12]);
+    expect(await m.find(const MailQuery(afterUid: 11)), <int>[12]);
+    await m.find(MailQuery(since: fromIst(2026, 3, 1, 12), before: fromIst(2026, 9, 5, 12), belowUid: 11));
+    await m.find(const MailQuery(since: 0));
     final List<AlertMail> got = await m.read(<int>[11, 12]);
     await m.close();
     expect(got.map((AlertMail a) => (a.uid, a.from, a.text, a.sentAt)), <(int, String, String, int)>[
@@ -196,6 +338,9 @@ void main() {
     final String all = said.join('\n');
     expect(all, contains('EXAMINE "[Gmail]/All Mail"'));
     expect(all, contains('BODY.PEEK[]'));
+    final List<String> asked = said.where((String l) => l.contains('SEARCH')).map((String l) => l.split('SEARCH ').last).toList();
+    const String from = 'OR FROM "alerts@hdfcbank.bank.in" FROM "alerts@axis.bank.in"';
+    expect(asked, <String>['UID 12:* $from', 'UID 1:10 SINCE 1-Mar-2026 BEFORE 5-Sep-2026 $from', from]);
     for (final String touch in <String>['SELECT', 'STORE', 'EXPUNGE', 'MOVE', 'COPY', 'APPEND']) {
       expect(all, isNot(contains(' $touch ')), reason: touch);
     }

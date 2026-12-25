@@ -12,9 +12,10 @@ import '../../ui/theme/tokens.dart';
 import '../../ui/theme/typography.dart';
 import '../../ui/widgets/fields.dart';
 import '../../ui/widgets/keys.dart';
+import '../../ui/widgets/picker.dart';
 import '../../ui/widgets/raised.dart';
 
-/// Connects a mailbox so bank alert emails are read (plan §5.4).
+/// Connects mailboxes so bank alert emails are read (plan §5.4).
 class EmailScreen extends ConsumerStatefulWidget {
   const EmailScreen({super.key});
 
@@ -29,6 +30,10 @@ class _EmailScreenState extends ConsumerState<EmailScreen> {
   bool _busy = false;
   String? _error;
   String? _done;
+  String? _progress;
+
+  /// The form is open although a mailbox is connected.
+  bool _adding = false;
 
   @override
   void dispose() {
@@ -48,8 +53,11 @@ class _EmailScreenState extends ConsumerState<EmailScreen> {
     });
     try {
       await ref.read(emailSyncProvider).connect(address: _address.text, password: _password.text, host: _host.text);
+      _address.clear();
       _password.clear();
-      ref.invalidate(emailStatusProvider);
+      _host.clear();
+      ref.invalidate(mailboxesProvider);
+      if (mounted) setState(() => _adding = false);
       await _read();
     } on MailProblem catch (e) {
       Haptics.heavy();
@@ -64,31 +72,120 @@ class _EmailScreenState extends ConsumerState<EmailScreen> {
       _busy = true;
       _done = null;
     });
-    final int n = await readMailNow(ref, force: true);
+    final int? n = await readMailNow(
+      ref,
+      force: true,
+      onProgress: (int done, int of) {
+        if (mounted) setState(() => _progress = 'Reading ${done + 1} of $of…');
+      },
+    );
     if (!mounted) return;
     refreshTransactions(ProviderScope.containerOf(context, listen: false));
-    final EmailStatus s = await ref.read(emailStatusProvider.future);
+    final List<EmailStatus> boxes = await ref.read(mailboxesProvider.future);
     if (!mounted) return;
+    final bool trouble = boxes.any((EmailStatus b) => b.problem != null);
     setState(() {
       _busy = false;
-      _done = s.problem != null ? null : (n == 0 ? 'Nothing new.' : 'Read $n ${n == 1 ? 'alert' : 'alerts'}.');
+      _progress = null;
+      _done = switch (n) {
+        null => 'Already reading. This carries on by itself.',
+        0 when trouble => null,
+        0 => 'Nothing new.',
+        _ => 'Read $n ${n == 1 ? 'alert' : 'alerts'}.',
+      };
     });
-    if (s.problem == null) await Haptics.success();
+    if (!trouble) await Haptics.success();
   }
 
-  Future<void> _disconnect() async {
+  Future<void> _readOlder(EmailStatus b) async {
+    final int now = ref.read(clockProvider)();
+    final int? since = await showPicker<int>(
+      context,
+      title: 'How far back?',
+      options: <PickerOption<int>>[
+        for (final (String label, int from) in <(String, int)>[
+          ('6 months', now - 182 * dayMs),
+          ('1 year', now - 365 * dayMs),
+        ])
+          if (from < b.covered! - dayMs)
+            PickerOption<int>(value: from, label: label, subtitle: 'From ${fullDateLabel(from)}'),
+        const PickerOption<int>(value: 0, label: 'Everything', subtitle: 'Can take several minutes'),
+      ],
+    );
+    if (since == null || !mounted) return;
+    await ref.read(emailSyncProvider).askOlder(b.address, since);
+    if (mounted) await _read();
+  }
+
+  Future<void> _disconnect(EmailStatus b) async {
     Haptics.heavy();
-    await ref.read(emailSyncProvider).disconnect();
-    ref.invalidate(emailStatusProvider);
+    await ref.read(emailSyncProvider).disconnect(b.address);
+    ref.invalidate(mailboxesProvider);
     if (mounted) setState(() => _done = null);
+  }
+
+  /// The form, for a new mailbox or for [again] with a new password.
+  void _openForm([EmailStatus? again]) => setState(() {
+        _address.text = again?.address ?? '';
+        _host.text = again == null || again.host == mailHostFor(again.address) ? '' : again.host;
+        _password.clear();
+        _error = _done = null;
+        _adding = true;
+      });
+
+  String _how(EmailStatus b) {
+    final String read = b.lastOk == null
+        ? 'Not read yet'
+        : 'Last read ${whenLabel(b.lastOk!, ref.watch(clockProvider)())} · ${b.read} alerts so far';
+    final String? back = b.olderSince != null
+        ? 'Still reading older emails'
+        : switch (b.covered) {
+            null => null,
+            0 => 'Goes back to the first alert',
+            final int c => 'Goes back to ${fullDateLabel(c)}',
+          };
+    return back == null ? read : '$read\n$back';
+  }
+
+  Widget _mailbox(PhoebeTokens t, EmailStatus b) {
+    final TextStyle small = PhoebeText.label(t);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: RaisedCard(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(b.address, style: PhoebeText.headline(t)),
+            const SizedBox(height: 2),
+            Text(_how(b), style: small),
+            if (b.problem != null) ...<Widget>[
+              const SizedBox(height: 8),
+              Text(b.problem!, style: small.copyWith(color: t.caution)),
+            ],
+            const SizedBox(height: 14),
+            if (b.needsUser) ...<Widget>[
+              GhostKey(label: 'Enter password again', height: 48, onTap: _busy ? null : () => _openForm(b)),
+              const SizedBox(height: 8),
+            ] else if (b.covered != null && b.covered != 0 && b.olderSince == null) ...<Widget>[
+              GhostKey(label: 'Read older emails', height: 48, onTap: _busy ? null : () => _readOlder(b)),
+              const SizedBox(height: 8),
+            ],
+            GhostKey(label: 'Disconnect', height: 48, onTap: _busy ? null : () => _disconnect(b)),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final PhoebeTokens t = context.tokens;
-    final EmailStatus s = ref.watch(emailStatusProvider).value ?? const EmailStatus();
+    final AsyncValue<List<EmailStatus>> loaded = ref.watch(mailboxesProvider);
+    final List<EmailStatus> boxes = loaded.value ?? const <EmailStatus>[];
     final TextStyle small = PhoebeText.label(t);
-    final bool form = !s.connected || s.needsUser;
+    final bool form = _adding || (loaded.hasValue && boxes.isEmpty);
     return Scaffold(
       backgroundColor: t.bg,
       body: SafeArea(
@@ -142,25 +239,22 @@ class _EmailScreenState extends ConsumerState<EmailScreen> {
               ],
               const SizedBox(height: 20),
               PrimaryKey(label: _busy ? 'Connecting…' : 'Connect', onTap: _busy ? null : _connect),
+              if (boxes.isNotEmpty) ...<Widget>[
+                const SizedBox(height: 10),
+                GhostKey(label: 'Cancel', onTap: _busy ? null : () => setState(() => _adding = false)),
+              ],
               const SizedBox(height: 8),
-              Text('Starts with the last 90 days. Payments you already have are not doubled.', style: small),
-            ] else ...<Widget>[
-              Text(s.address!, style: PhoebeText.headline(t)),
-              const SizedBox(height: 2),
-              Text(
-                s.lastOk == null
-                    ? 'Not read yet'
-                    : 'Last read ${whenLabel(s.lastOk!, ref.watch(clockProvider)())} · ${s.read} alerts so far',
-                style: small,
-              ),
-              const SizedBox(height: 20),
-              PrimaryKey(label: _busy ? 'Reading…' : 'Read now', onTap: _busy ? null : _read),
+              Text('Starts with the last 90 days; you can go further back after that. Payments you already have are not doubled.', style: small),
+            ] else if (boxes.isNotEmpty) ...<Widget>[
+              for (final EmailStatus b in boxes) _mailbox(t, b),
+              const SizedBox(height: 4),
+              PrimaryKey(label: _busy ? (_progress ?? 'Reading…') : 'Read now', onTap: _busy ? null : _read),
               const SizedBox(height: 10),
-              GhostKey(label: 'Disconnect', onTap: _busy ? null : _disconnect),
+              GhostKey(label: 'Add another mailbox', onTap: _busy ? null : _openForm),
             ],
-            if ((_error ?? s.problem) != null) ...<Widget>[
+            if (_error != null) ...<Widget>[
               const SizedBox(height: 14),
-              Text((_error ?? s.problem)!, style: small.copyWith(color: t.caution)),
+              Text(_error!, style: small.copyWith(color: t.caution)),
             ],
             if (_done != null) ...<Widget>[
               const SizedBox(height: 14),

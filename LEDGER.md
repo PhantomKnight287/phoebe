@@ -174,7 +174,12 @@ Why it matters: HDFC stops UPI SMS for payments up to Rs 500 on 1 Jan 2027
 - [x] Settings > Bank emails; app password in the Keystore only; "Erase all
       data" removes it. Read on open (at most every 5 min) and every 15 min
       in the background with a network (`imap_poll`).
-- [ ] **User connects their mailbox** (they type the app password themselves).
+- [x] User connected their mailbox (2026-12-25): first read 308 alerts.
+- [x] Several mailboxes, and "Read older emails" (6 months, 1 year,
+      everything) per mailbox. One `sync_state` row each: `email_box:<address>`
+      and `email_cursor:<address>`; `EmailStatus.covered` is how far back it
+      has read, `olderSince`/`olderBelow` an unfinished older read, which any
+      later run (also background) carries on.
 - [ ] Then on the phone: `Phoebe: read N bank emails` in logcat, no payment
       counted twice against its SMS, background poll works in release.
 - [ ] Samples needed for: money received, HDFC debit card swipe, HDFC credit
