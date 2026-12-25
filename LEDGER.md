@@ -4,7 +4,7 @@ This file is the memory of the project. Whoever (human or agent) works next
 reads it **first**, does the next task, and updates it **last**. Conversation
 context does not survive; this file does.
 
-Last updated: 2026-12-23 (M4 categorisation session). Update the date each time.
+Last updated: 2026-12-25 (M6 email session). Update the date each time.
 
 ## How to resume (do this every session)
 
@@ -30,7 +30,7 @@ Last updated: 2026-12-23 (M4 categorisation session). Update the date each time.
 | M3 Notification listener | Not started. Needs user notification samples |
 | M4 Dedup and categorisation | **Code and tests done**; notifications never run on a phone yet (checklist below) |
 | M5 Transfers and credit cards | **Code and tests done**; checking on the phone (checklist below) |
-| M6 Email (IMAP) | Not started. Needs user email samples |
+| M6 Email (IMAP) | **Done in code and tests** (2026-12-25), installed; user to connect their mailbox (checklist below) |
 | M7 Home and Insights (and widgets) | **Done in code and tests** (2026-12-25); widgets drawn on the phone, not yet placed by the user |
 | M7A Groups and Funds | **Done in code and tests** (2026-12-25); user to try |
 | M8 Statements, backup, polish | Not started. Needs a real card statement |
@@ -158,7 +158,31 @@ logic can be built against hand-written `ParsedTxn` objects (no formats needed).
 - [ ] User to confirm: months look right, links are right, Axis 6478 + 3101.
 - [ ] `CHANGELOG.md` entries for M4 and M5 once checked on the phone.
 
-Next unblocked work: M7 (Home and Insights), then M7A.
+## M6 checklist (bank alert emails)
+
+Why it matters: HDFC stops UPI SMS for payments up to Rs 500 on 1 Jan 2027
+(Axis on 15 Jan 2027); HDFC says email alerts continue.
+
+- [x] `domain/email/alert_email.dart`: allowed senders, `signedByBank` (the
+      mailbox's own DKIM result must pass for the bank's domain), `alertText`.
+- [x] Five parsers in `parsers/email/`, from five real emails: HDFC UPI on
+      credit card, HDFC UPI from account, HDFC e-mandate, Axis card spend,
+      Axis account debit (UPI/P2A only). One fixture each.
+- [x] `data/email/`: `ImapMailSource` (read-only: EXAMINE and BODY.PEEK, only
+      the two bank senders), `EmailSync` (90 days back at first, then by UID;
+      a refused password stops retries until it is entered again).
+- [x] Settings > Bank emails; app password in the Keystore only; "Erase all
+      data" removes it. Read on open (at most every 5 min) and every 15 min
+      in the background with a network (`imap_poll`).
+- [ ] **User connects their mailbox** (they type the app password themselves).
+- [ ] Then on the phone: `Phoebe: read N bank emails` in logcat, no payment
+      counted twice against its SMS, background poll works in release.
+- [ ] Samples needed for: money received, HDFC debit card swipe, HDFC credit
+      card swipe, Axis UPI to a merchant (P2M), refunds, card bill payments.
+      Until then these stay in the debug inbox.
+- [ ] `CHANGELOG.md` entry once checked.
+
+Next unblocked work: M8, encrypted backup and restore first.
 
 ## M1 checklist (finished 2026-12-21; kept for reference)
 
@@ -211,7 +235,7 @@ app restart and is unreadable without the key.
   plan §0 and §5.3: do not invent bank message formats. Framework is built;
   the request is under "Questions for the user".
 - **M3** needs notification samples (GPay, PhonePe, bank app, card app).
-  **M6** needs email samples. **M8** needs a real card statement PDF.
+  **M6** needs samples of the email types listed in its checklist. **M8** needs a real card statement PDF.
 - Cover screen real dimensions (above).
 
 When blocked on samples, write the exact request into this file under
@@ -516,6 +540,11 @@ domain logic can be built against hand-written `ParsedTxn` objects).
   notification (the user finds notifications annoying; "Set money aside" is
   always there instead).
 
+- 2026-12-25 **M6**. Dependency `enough_mail` (plan §1). Emails and SMS for one
+  payment carry the same UPI reference, so they merge; emails without one
+  (card spend, e-mandate) rely on amount, account and time. Email parsers
+  match on whitespace-collapsed text because HDFC's line breaks vary.
+
 ## Repo map
 
 ```
@@ -531,6 +560,7 @@ docs/refs/         Axio and Dime reference screenshots
 lib/domain/        pure Dart (no Flutter imports): money, time, enums,
                    parsing/ (contract, extract, ignore, registry, hash, parsers/all.dart)
 lib/data/inbox/    InboxProcessor, RawInboxSource, SmsHistoryImporter
+lib/domain/email/, lib/data/email/   alert email rules, IMAP reader, sync
 lib/platform/      method channels, raw_inbox_sqlite.dart, sms_bridge.dart
 lib/background/    workmanager entrypoint + tasks
 android/.../capture/  Kotlin SMS receiver, raw inbox, history import, InboxWork

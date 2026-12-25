@@ -1,0 +1,15 @@
+{
+  "source": "email",
+  "origin": "alerts@axis.bank.in",
+  "receivedAt": "2026-11-23T22:40:45+05:30",
+  "title": "INR 18802 spent on credit card no. XX6478",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 1880200,
+    "occurredAt": "2026-11-23T22:40:00+05:30",
+    "accountLast4": "6478",
+    "instrument": "creditCard",
+    "merchantRaw": "INDIGO AIRL",
+    "availableLimitPaise": 5836710
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "source": "email",
+  "origin": "alerts@hdfcbank.bank.in",
+  "receivedAt": "2026-12-24T22:25:59+05:30",
+  "title": "❗ You have done a UPI txn. Check details!",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 275000,
+    "occurredAt": "2026-12-24T22:25:59+05:30",
+    "accountLast4": "3453",
+    "instrument": "creditCard",
+    "merchantRaw": "*5599@hdfcbank",
+    "vpa": "*5599@hdfcbank",
+    "refNo": "586602143500"
+  }
+}

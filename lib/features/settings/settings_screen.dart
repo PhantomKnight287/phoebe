@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/email/email_sync.dart';
 import '../../data/notify/category_notifier.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../platform/app_paths.dart';
@@ -16,6 +17,7 @@ import '../../data/db/erase.dart';
 import '../../data/inbox/axio_import.dart';
 import '../categories/categories_screen.dart';
 import '../debug_inbox/debug_inbox_screen.dart';
+import '../email/email_screen.dart';
 import '../transactions/note_sheet.dart';
 import '../debug_kitchen_sink/kitchen_sink_screen.dart';
 
@@ -106,6 +108,8 @@ class SettingsScreen extends ConsumerWidget {
             const SizedBox(height: 10),
             const _RemindersSwitch(),
             const SizedBox(height: 10),
+            const _EmailRow(),
+            const SizedBox(height: 10),
             const _OwnVpasRow(),
             const SizedBox(height: 10),
             const _WidgetsRow(),
@@ -166,6 +170,23 @@ class _NavRow extends StatelessWidget {
           Icon(LucideIcons.chevronRight, size: 18, color: t.textTertiary),
         ],
       ),
+    );
+  }
+}
+
+/// Bank emails (plan §5.4): set up, or how it is going.
+class _EmailRow extends ConsumerWidget {
+  const _EmailRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final EmailStatus s = ref.watch(emailStatusProvider).value ?? const EmailStatus();
+    return _NavRow(
+      label: 'Bank emails',
+      caption: !s.connected
+          ? 'For payments your bank no longer sends an SMS for.'
+          : (s.problem ?? 'Reading ${s.address}'),
+      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const EmailScreen())),
     );
   }
 }
@@ -448,7 +469,10 @@ class _EraseCardState extends ConsumerState<_EraseCard> {
     }
     setState(() => _busy = true);
     try {
+      // The mailbox password lives outside the database.
+      await ref.read(mailPasswordProvider).clear();
       await eraseAllData(ref.read(databaseProvider), ref.read(rawInboxProvider));
+      ref.invalidate(emailStatusProvider);
       ref.invalidate(lastRunProvider);
       ref.invalidate(smsPermissionProvider);
       await Haptics.success();

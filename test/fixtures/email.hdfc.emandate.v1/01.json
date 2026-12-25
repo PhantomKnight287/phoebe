@@ -1,0 +1,15 @@
+{
+  "source": "email",
+  "origin": "alerts@hdfcbank.bank.in",
+  "receivedAt": "2026-12-23T06:06:25+05:30",
+  "title": "View: Account update for your HDFC Bank A/c",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 13000,
+    "occurredAt": "2026-12-23T06:06:25+05:30",
+    "accountLast4": "9473",
+    "instrument": "debitCard",
+    "merchantRaw": "Google Play",
+    "refNo": null
+  }
+}

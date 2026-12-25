@@ -16,6 +16,7 @@ import 'features/transactions/add_transaction_screen.dart';
 import 'features/shell/app_shell.dart';
 import 'platform/app_paths.dart';
 import 'platform/home_widgets.dart';
+import 'platform/mail_password.dart';
 import 'platform/note_poster.dart';
 import 'platform/raw_inbox_sqlite.dart';
 import 'providers.dart';
@@ -56,6 +57,7 @@ Future<void> main() async {
     ProviderScope(
       overrides: [
         marketRateProvider.overrideWithValue(fetchMarketRate),
+        mailPasswordProvider.overrideWithValue(const SecureMailPassword()),
         notePosterProvider.overrideWithValue(poster),
         requestNotesPermissionProvider.overrideWithValue(poster.requestPermission),
         databaseProvider.overrideWithValue(db),
@@ -121,6 +123,7 @@ class _PhoebeAppState extends ConsumerState<PhoebeApp> with WidgetsBindingObserv
   /// Reads new messages, then brings the home screen widgets up to date.
   Future<void> _refresh() async {
     await processInboxNow(ref);
+    if (mounted && await readMailNow(ref) > 0 && mounted) await processInboxNow(ref);
     if (mounted) await updateHomeWidgets(ref.read(databaseProvider));
   }
 

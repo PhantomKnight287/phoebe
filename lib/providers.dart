@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'data/db/database.dart';
+import 'data/email/email_sync.dart';
+import 'data/email/mail_source.dart';
 import 'data/fx/fx_rates.dart';
 import 'data/fx/reprice.dart';
 import 'data/inbox/inbox_processor.dart';
@@ -240,6 +242,46 @@ final StreamProvider<List<FundAsk>> fundQuestionsProvider =
 final allTransactionsProvider = StreamProvider.autoDispose<List<TxnView>>(
   (Ref ref) => ref.watch(transactionsRepositoryProvider).watch(),
 );
+
+/// Overridden in `main`.
+final Provider<MailPassword> mailPasswordProvider =
+    Provider<MailPassword>((Ref ref) => const NoMailPassword());
+final Provider<MailSource Function()> mailSourceProvider =
+    Provider<MailSource Function()>((Ref ref) => ImapMailSource.new);
+
+final Provider<EmailSync> emailSyncProvider = Provider<EmailSync>(
+  (Ref ref) => EmailSync(
+    settings: ref.watch(settingsRepositoryProvider),
+    password: ref.watch(mailPasswordProvider),
+    processor: ref.watch(inboxProcessorProvider),
+    source: ref.watch(mailSourceProvider),
+    now: ref.watch(clockProvider),
+  ),
+);
+
+final FutureProvider<EmailStatus> emailStatusProvider = FutureProvider<EmailStatus>(
+  (Ref ref) async => EmailStatus.fromJson(await ref.watch(settingsRepositoryProvider).get(EmailSync.statusKey)),
+);
+
+bool _readingMail = false;
+
+/// Reads new bank emails if a mailbox is connected. On opening the app, not
+/// more often than every five minutes ([force] is the user asking).
+Future<int> readMailNow(WidgetRef ref, {bool force = false}) async {
+  if (_readingMail) return 0;
+  final EmailStatus s = EmailStatus.fromJson(await ref.read(settingsRepositoryProvider).get(EmailSync.statusKey));
+  if (!s.connected || !ref.context.mounted) return 0;
+  if (!force && s.lastOk != null && ref.read(clockProvider)() - s.lastOk! < 5 * 60 * 1000) return 0;
+  _readingMail = true;
+  try {
+    final int n = await ref.read(emailSyncProvider).run();
+    debugPrint('Phoebe: read $n bank emails');
+    return n;
+  } finally {
+    _readingMail = false;
+    if (ref.context.mounted) ref.invalidate(emailStatusProvider);
+  }
+}
 
 /// Reloads every list and total built from transactions. They follow the
 /// database by themselves; screens call this after an edit as well, so a

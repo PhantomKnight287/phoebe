@@ -8,6 +8,7 @@ environment:
 
 dependencies:
   drift: ^2.36.0
+  enough_mail: ^3.0.3
   flutter:
     sdk: flutter
   flutter_local_notifications: ^23.2.0

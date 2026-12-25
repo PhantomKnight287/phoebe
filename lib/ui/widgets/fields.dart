@@ -17,6 +17,7 @@ class PhoebeTextField extends StatelessWidget {
     this.prefixText,
     this.textInputAction,
     this.onSubmitted,
+    this.obscure = false,
   });
 
   final TextEditingController controller;
@@ -29,6 +30,9 @@ class PhoebeTextField extends StatelessWidget {
   final String? prefixText;
   final TextInputAction? textInputAction;
   final ValueChanged<String>? onSubmitted;
+
+  /// A password: hidden, and kept away from the keyboard's memory.
+  final bool obscure;
 
   @override
   Widget build(BuildContext context) {
@@ -46,6 +50,9 @@ class PhoebeTextField extends StatelessWidget {
           const SizedBox(height: 6),
         ],
         TextField(
+          obscureText: obscure,
+          autocorrect: !obscure,
+          enableSuggestions: !obscure,
           controller: controller,
           autofocus: autofocus,
           keyboardType: keyboardType,

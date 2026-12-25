@@ -1,6 +1,11 @@
 import '../parser.dart';
 import 'hdfc/credit_card_upi_v2.dart';
 import 'hdfc/money_transfer_old.dart';
+import 'email/axis_account_debited.dart';
+import 'email/axis_card_spent.dart';
+import 'email/hdfc_emandate.dart';
+import 'email/hdfc_upi_account.dart';
+import 'email/hdfc_upi_card.dart';
 import 'hdfc/amt_sent.dart';
 import 'hdfc/upi_credit_old.dart';
 import 'hdfc/credit_card_upi_old.dart';
@@ -70,6 +75,11 @@ final List<TxnParser> allParsers = <TxnParser>[
   AxisCreditCardSpentForeign(),
   AxisCardPaymentReceived(),
   AxisAccountDebit(),
+  HdfcEmailUpiCard(),
+  HdfcEmailUpiAccount(),
+  HdfcEmailEmandate(),
+  AxisEmailCardSpent(),
+  AxisEmailAccountDebited(),
   HdfcCreditCardUpiV2(),
   HdfcMoneyTransferOld(),
   HdfcAmtSent(),
