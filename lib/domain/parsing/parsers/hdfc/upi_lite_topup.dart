@@ -14,9 +14,9 @@ class HdfcUpiLiteTopup extends HdfcSmsParser {
 
   @override
   final RegExp pattern = RegExp(
-    '^UPI LITE (?:Top-up amounting to Rs\\.$amt has been successful\\.'
-    '|is successfully enabled for A/C no xx(\\d{4}) with Top-Up of Rs\\.$amt on \\d{2}-\\d{2}-\\d{2}) '
-    r'Ref No (\d+)\.? - HDFC Bank$',
+    '^UPI LITE (?:Top-up amounting to Rs\\.$amt has been successful\\.\\n'
+    '|is successfully enabled\\nfor A/C no xx(\\d{4}) with Top-Up of Rs\\.$amt\\non \\d{2}-\\d{2}-\\d{2}\\n)'
+    r'Ref No (\d+)\.?\n- HDFC Bank$',
   );
 
   @override

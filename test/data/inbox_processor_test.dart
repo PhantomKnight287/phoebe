@@ -185,7 +185,7 @@ void main() {
     });
 
     group('UPI Lite top-up, which names no account', () {
-      const String lite = 'UPI LITE Top-up amounting to Rs.4995.50 has been successful. Ref No 887496451800 - HDFC Bank';
+      const String lite = 'UPI LITE Top-up amounting to Rs.4995.50 has been successful.\nRef No 887496451800\n- HDFC Bank';
       Future<void> bank(String name, String last4, String inst) => db.into(db.accounts).insert(AccountsCompanion.insert(
           name: name, type: AccountType.bank, last4: Value<String?>(last4), institution: Value<String>(inst)));
       InboxProcessor real() => InboxProcessor(db, ParserRegistry(allParsers), now: () => fromIst(2026, 12, 1));
