@@ -181,7 +181,17 @@ void main() {
             origin: 'AX-PAYZAP-S', at: fromIst(2026, 11, 19) + i);
       }
       await InboxProcessor(counted, ParserRegistry(allParsers), now: () => fromIst(2026, 12, 1)).run(inbox);
-      expect(counter.searches, 1);
+      expect(counter.searches, 2, reason: 'one per pass: the first, and the retry at the end');
+    });
+
+    test('in one import, a product-only message before the card is known is still placed', () async {
+      final InboxProcessor p = InboxProcessor(db, ParserRegistry(allParsers), now: () => fromIst(2026, 12, 1));
+      final int at = fromIst(2026, 8, 20, 10, 38);
+      inbox.add('Dear Customer,\nPayment of Rs 8969.83 received towards HDFC Bank Pixel Play Credit Card on 20/08/26 10:38.\nClick https://x.y/z to view limit.', origin: 'AX-PAYZAP-S', at: at);
+      inbox.add('Refund Successful!Rs 2.00 from  is credited to HDFC Bank Pixel Play credit card xx2809 on 21/08/26 18:58. Click https://x.y/z to view limit.', origin: 'AX-PAYZAP-S', at: at + 86400000);
+      await p.run(inbox);
+      expect((await events()).map((RawEvent e) => e.status), <RawStatus>[RawStatus.parsed, RawStatus.parsed]);
+      expect(await txns(), hasLength(2));
     });
 
     test('a card named only by product is found through its other messages', () async {

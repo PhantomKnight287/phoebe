@@ -457,6 +457,26 @@ domain logic can be built against hand-written `ParsedTxn` objects).
   amount, so SMS alone misses them. December's came only from the Axio
   import. The next message's available limit would give the rupee amount.
 
+- 2026-12-25 **Redesign** (user: "either Axio or another", then "redesign"),
+  checked on real screenshots: flat surfaces (no bevels, borders or shadows;
+  `RaisedSurface` keeps its name), 58 dp rows directly on the page, whole
+  rupees in lists and totals (paise only on the transaction page), Home
+  without account cards, Accounts as a list with "Not used lately" (90 days)
+  folded, `TxnListPage` for Income and for one account. Payees can be renamed
+  (`merchants.display_name`, `TxnView.name`). `AccountCard` and
+  `CreditCardCard` are now only in the kitchen sink.
+- **Investments and Transfers both count as spending** (schema v5, v4).
+- **Foreign payments** (`domain/credit/foreign.dart`): rupees = the drop in
+  the card's stated limit. Proven on the real one: USD 23.60 = 2,178.75.
+  Falls back to an estimate that says so in the note.
+- Product-only card messages are retried at the end of the same pass; before
+  that, 28,804 of card bills counted as spending Jul to Oct.
+- The user says 9473 and 9977 are credit cards. HDFC's own SMS for 9473 end
+  "SMS BLOCK DC 9473" (debit card) and quote an account balance. Told them;
+  do not change it without their say.
+- `tool/check.sh` = analyze + tests, failures only. The session scratchpad
+  gets wiped, so keep tools in the repo.
+
 ## Repo map
 
 ```

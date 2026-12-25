@@ -289,7 +289,21 @@ class InboxProcessor {
     await _readOldLimits();
     _knownAs.clear();
     final Categorizer categorizer = await _cats.load();
-    final List<RawEvent> pending = await _raw.pending();
+    _unplaced.clear();
+    await _processAll(await _raw.pending(), categorizer);
+    // Messages that name a card only as "Pixel Play" may have come before the
+    // one that says which card that is. Now that all are read, try again.
+    final List<RawEvent> again = _unplaced.toList();
+    _unplaced.clear();
+    _knownAs.clear();
+    await _processAll(again, categorizer);
+    await _transfers.apply();
+  }
+
+  /// Events whose card product nobody knew yet, in this pass.
+  final List<RawEvent> _unplaced = <RawEvent>[];
+
+  Future<void> _processAll(List<RawEvent> pending, Categorizer categorizer) async {
     for (int i = 0; i < pending.length; i += batchSize) {
       await _db.transaction(() async {
         for (final RawEvent e in pending.skip(i).take(batchSize)) {
@@ -304,7 +318,6 @@ class InboxProcessor {
       });
       await _heartbeat();
     }
-    await _transfers.apply();
   }
 
   Future<void> _heartbeat() async {
@@ -342,6 +355,7 @@ class InboxProcessor {
         ParsedTxn txn = read;
         final (Account? account, String? why) = await _resolveAccount(txn, parserId);
         if (account == null) {
+          if (txn.accountLast4 == null && txn.cardProduct != null) _unplaced.add(e);
           await _raw.mark(e.id, RawStatus.failed, parserId: parserId, error: why, at: at);
           return;
         }

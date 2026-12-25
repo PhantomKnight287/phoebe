@@ -174,7 +174,7 @@ class SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final PhoebeTokens t = context.tokens;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+      padding: const EdgeInsets.only(bottom: 4),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: <Widget>[
