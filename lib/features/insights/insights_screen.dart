@@ -111,9 +111,8 @@ class _Row extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: <Widget>[
-                  Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: PhoebeText.headline(t))),
+                  Expanded(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: PhoebeText.headline(t))),
                   const SizedBox(width: 8),
                   AmountText(paise, whole: true),
                   const SizedBox(width: 4),

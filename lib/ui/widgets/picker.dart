@@ -92,8 +92,8 @@ class _OptionRowState<T> extends State<_OptionRow<T>> {
             constraints: const BoxConstraints(minHeight: 52),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
-              // The current choice stays lit; any row lights up when pressed.
-              color: o.isAction || _down || widget.selected ? t.surfaceRaised : null,
+              // Filled means "button"; the current choice has its tick.
+              color: o.isAction || _down ? t.surfaceRaised : null,
               borderRadius: BorderRadius.circular(Dim.radiusTile),
             ),
             child: Row(

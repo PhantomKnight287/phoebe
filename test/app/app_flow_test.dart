@@ -444,6 +444,9 @@ void main() {
     }
 
     Finder on(String t) => find.descendant(of: find.byType(TxnListPage), matching: find.text(t));
+    final Finder insights = find.byType(InsightsScreen);
+    double right(String t) => tester.getTopRight(find.descendant(of: insights, matching: find.text(t))).dx;
+    expect(right('₹18,000'), right('₹50'), reason: 'amounts share one right edge');
     await open('Rent');
     expect(on('Landlord'), findsOneWidget);
     expect(on('Deposit Back'), findsOneWidget);
