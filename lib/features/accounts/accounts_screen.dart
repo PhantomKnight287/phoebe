@@ -4,18 +4,21 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/account_label.dart';
 import '../../data/db/database.dart';
 import '../../data/repositories/accounts_repository.dart';
+import '../../domain/credit/limits.dart';
 import '../../domain/enums.dart';
+import '../../domain/time.dart';
 import '../../providers.dart';
 import '../../ui/haptics.dart';
 import '../../ui/icons.dart';
 import '../../ui/theme/tokens.dart';
-import '../../ui/widgets/accounts.dart';
+import '../../ui/theme/typography.dart';
+import '../../ui/widgets/amounts.dart';
 import '../../ui/widgets/header.dart';
 import '../../ui/widgets/privacy.dart';
 import '../../ui/widgets/raised.dart';
 import '../../ui/widgets/rows.dart';
 import '../../ui/widgets/sheet.dart';
-import '../common/credit_entry_card.dart';
+import '../transactions/txn_list_page.dart';
 import '../privacy/reveal.dart';
 import 'account_form_screen.dart';
 
@@ -91,13 +94,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                           ),
                         );
                       }
-                      return ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(Dim.screenPad, 8, Dim.screenPad, 24),
-                        itemCount: list.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 14),
-                        itemBuilder: (BuildContext c, int i) =>
-                            _card(t, list[i], i, now),
-                      );
+                      return _list(t, list, now);
                     },
                   ),
           ),
@@ -106,24 +103,178 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
     );
   }
 
-  Widget _card(PhoebeTokens t, AccountEntry e, int index, int now) {
-    if (e.isCard) return CreditEntryCard(e, now: now, onOpen: _openForm);
-    final AccountSummary s = e.first;
-    final Account a = s.account;
-    return AccountCard(
-      name: accountName(a),
-      last4: a.last4 == null || a.last4!.isEmpty ? _typeLabel(a.type) : '••${a.last4}',
-      balancePaise: s.balancePaise,
-      spentThisMonthPaise: s.spentThisMonthPaise,
-      tint: t.bankTints[index % t.bankTints.length],
-      onTap: () => _openForm(a),
+  /// Unused for this long, an account folds away.
+  static const int _quietMs = 90 * dayMs;
+  bool _showQuiet = false;
+
+  Widget _list(PhoebeTokens t, List<AccountEntry> all, int now) {
+    bool quiet(AccountEntry e) {
+      final int? last = e.members
+          .map((AccountSummary m) => m.lastUsedAt)
+          .nonNulls
+          .fold<int?>(null, (int? a, int b) => a == null || b > a ? b : a);
+      return last != null && last < now - _quietMs;
+    }
+
+    final List<AccountEntry> used = all.where((AccountEntry e) => !quiet(e)).toList();
+    final List<AccountEntry> old = all.where(quiet).toList();
+    Widget row(AccountEntry e) => _AccountRow(
+          e,
+          now: now,
+          onOpen: (int id) => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => AccountScreen(accountId: id)),
+          ),
+        );
+    List<Widget> section(String title, Iterable<AccountEntry> entries) => entries.isEmpty
+        ? const <Widget>[]
+        : <Widget>[
+            Padding(
+              padding: const EdgeInsets.only(top: 12, bottom: 2),
+              child: Text(title, style: PhoebeText.label(t).copyWith(fontWeight: FontWeight.w600)),
+            ),
+            for (final AccountEntry e in entries) row(e),
+          ];
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(Dim.screenPad, 0, Dim.screenPad, 24),
+      children: <Widget>[
+        ...section('Money you have', used.where((AccountEntry e) => !e.isCard)),
+        ...section('Credit cards', used.where((AccountEntry e) => e.isCard)),
+        if (old.isNotEmpty) ...<Widget>[
+          const SizedBox(height: 8),
+          Semantics(
+            button: true,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTapDown: (_) => Haptics.selection(),
+              onTap: () => setState(() => _showQuiet = !_showQuiet),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: Dim.minTouch),
+                child: Row(
+                  children: <Widget>[
+                    Text('Not used lately (${old.length})', style: PhoebeText.label(t).copyWith(fontWeight: FontWeight.w600)),
+                    const SizedBox(width: 4),
+                    Icon(_showQuiet ? LucideIcons.chevronUp : LucideIcons.chevronDown, size: 16, color: t.textSecondary),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (_showQuiet) ...old.map(row),
+        ],
+      ],
+    );
+  }
+}
+
+/// One account, or one shared credit limit with its cards under it.
+class _AccountRow extends StatelessWidget {
+  const _AccountRow(this.entry, {required this.now, required this.onOpen});
+  final AccountEntry entry;
+  final int now;
+  final ValueChanged<int> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final PhoebeTokens t = context.tokens;
+    final bool shared = entry.members.length > 1;
+    final Account a = entry.first.account;
+    final LimitStatus limit = entry.status;
+    final int? due = entry.dueDay == null ? null : daysUntilDayOfMonth(now, entry.dueDay!);
+    final int spent = entry.members.fold<int>(0, (int s, AccountSummary m) => s + m.spentThisMonthPaise);
+    final TextStyle small = PhoebeText.caption(t);
+    return Column(
+      children: <Widget>[
+        _tappable(
+          onTap: () => onOpen(a.id),
+          child: Row(
+            children: <Widget>[
+              CategoryIconButton(icon: _icon(a.type), color: t.textSecondary, size: 36),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      shared ? '${accountName(a)}, ${entry.members.length} cards' : accountLabel(a),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: PhoebeText.headline(t).copyWith(fontSize: 15),
+                    ),
+                    Wrap(
+                      children: <Widget>[
+                        AmountText(spent, whole: true, style: small),
+                        Text(' this month', style: small),
+                        if (due != null)
+                          Text(
+                            due == 0 ? ' · due today' : ' · due in $due ${due == 1 ? 'day' : 'days'}',
+                            style: small.copyWith(color: due <= 5 ? t.caution : null),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: <Widget>[
+                  AmountText(
+                    entry.isCard ? entry.outstandingPaise : entry.first.balancePaise,
+                    sensitive: true,
+                    whole: true,
+                    style: PhoebeText.amount(t).copyWith(fontSize: 15),
+                  ),
+                  if (!entry.isCard)
+                    Text('balance', style: small)
+                  else if (limit.available == null)
+                    Text('owed', style: small)
+                  else
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Text('owed · ', style: small),
+                        AmountText(limit.available!, sensitive: true, whole: true, style: small),
+                        Text(' left', style: small),
+                      ],
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        if (shared)
+          for (final AccountSummary m in entry.members)
+            _tappable(
+              onTap: () => onOpen(m.account.id),
+              minHeight: Dim.minTouch,
+              child: Padding(
+                padding: const EdgeInsets.only(left: 48),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(child: Text('••${m.account.last4 ?? '••••'}', style: PhoebeText.body(t))),
+                    AmountText(m.balancePaise, sensitive: true, whole: true, style: PhoebeText.body(t)),
+                  ],
+                ),
+              ),
+            ),
+      ],
     );
   }
 
-  static String _typeLabel(AccountType t) => switch (t) {
-    AccountType.bank => 'Bank',
-    AccountType.creditCard => 'Card',
-    AccountType.wallet => 'Wallet',
-    AccountType.cash => 'Cash',
-  };
+  static Widget _tappable({required VoidCallback onTap, required Widget child, double minHeight = 58}) => Semantics(
+        button: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (_) => Haptics.light(),
+          onTap: onTap,
+          child: ConstrainedBox(constraints: BoxConstraints(minHeight: minHeight), child: child),
+        ),
+      );
+
+  static IconData _icon(AccountType type) => switch (type) {
+        AccountType.bank => LucideIcons.landmark,
+        AccountType.creditCard => LucideIcons.creditCard,
+        AccountType.wallet => LucideIcons.wallet,
+        AccountType.cash => LucideIcons.banknote,
+      };
 }

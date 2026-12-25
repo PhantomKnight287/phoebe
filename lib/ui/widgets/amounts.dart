@@ -15,6 +15,7 @@ class AmountText extends StatelessWidget {
     this.sensitive = false,
     this.credit = false,
     this.forcePaise = false,
+    this.whole = false,
     this.color,
   });
 
@@ -25,6 +26,9 @@ class AmountText extends StatelessWidget {
   /// Credits get a `+` prefix and the positive colour.
   final bool credit;
   final bool forcePaise;
+
+  /// Rounded to rupees, for lists and totals. Details show the paise.
+  final bool whole;
   final Color? color;
 
   @override
@@ -35,7 +39,7 @@ class AmountText extends StatelessWidget {
     final TextStyle base = (style ?? PhoebeText.amount(t));
     final String text = hide
         ? (credit ? '+$maskedAmount' : maskedAmount)
-        : '${credit ? '+' : ''}${formatRupees(paise, forcePaise: forcePaise)}';
+        : '${credit ? '+' : ''}${formatRupees(whole ? (paise / 100).round() * 100 : paise, forcePaise: forcePaise)}';
     return Text(
       text,
       style: base.copyWith(
@@ -53,6 +57,7 @@ class AmountText extends StatelessWidget {
 class HeroAmount extends StatelessWidget {
   const HeroAmount(this.paise, {super.key, this.sensitive = false, this.style});
 
+
   final int paise;
   final bool sensitive;
   final TextStyle? style;
@@ -63,6 +68,7 @@ class HeroAmount extends StatelessWidget {
     return AmountText(
       paise,
       sensitive: sensitive,
+      whole: true,
       style: style ?? PhoebeText.hero(t),
     );
   }

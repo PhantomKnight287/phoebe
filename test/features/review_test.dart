@@ -11,9 +11,9 @@ import 'package:phoebe/features/accounts/accounts_screen.dart';
 import 'package:phoebe/features/home/home_screen.dart';
 import 'package:phoebe/features/review/review_screen.dart';
 import 'package:phoebe/features/transactions/txn_detail_screen.dart';
+import 'package:phoebe/features/transactions/txn_list_page.dart';
 import 'package:phoebe/providers.dart';
 import 'package:phoebe/ui/theme/theme.dart';
-import 'package:phoebe/ui/widgets/accounts.dart';
 import 'package:phoebe/ui/widgets/privacy.dart';
 
 void main() {
@@ -217,9 +217,8 @@ void main() {
     await settle(tester);
     expect(find.text('Nothing to review.'), findsOneWidget);
     await pump(tester, (_) => const AccountsScreen());
-    expect(find.byType(CreditCardCard), findsOneWidget);
-    expect(find.text('2 cards, one limit'), findsOneWidget);
-    expect(find.text('••3101 '), findsOneWidget);
+    expect(find.text('Axis, 2 cards'), findsOneWidget);
+    expect(find.text('••3101'), findsOneWidget);
     expect(find.textContaining('96,500'), findsNothing, reason: 'masked');
     await teardown(tester);
   });
@@ -302,6 +301,39 @@ void main() {
         data: MediaQuery.of(c).copyWith(textScaler: const TextScaler.linear(1.3)), child: TxnDetailScreen(txnId: id)),
         size: const Size(340 * 3, 376 * 3));
     expect(tester.takeException(), isNull);
+    await teardown(tester);
+  });
+
+  testWidgets('a payee can be renamed from its payment', (WidgetTester tester) async {
+    late int id;
+    await seed(tester, () async => id = await spend('*5325@hdfcbank', 275000));
+    await pump(tester, (_) => TxnDetailScreen(txnId: id));
+    await tester.tap(find.text('5325@hdfcbank'));
+    await settle(tester);
+    await tester.enterText(find.byType(TextField), 'Milk man');
+    await tester.tap(find.text('Save name'));
+    await settle(tester);
+    await settle(tester);
+    expect(find.text('Milk man'), findsOneWidget);
+    expect(find.text('5325@hdfcbank'), findsOneWidget, reason: "the bank's name stays visible underneath");
+    await teardown(tester);
+  });
+
+  testWidgets('accounts not used for 90 days fold away; tapping one shows its payments', (WidgetTester tester) async {
+    await seed(tester, () async {
+      await spend('SHOP', 5000);
+      final int old = await db.into(db.accounts).insert(AccountsCompanion.insert(name: 'Old Card', type: AccountType.creditCard, last4: const Value<String?>('9977')));
+      await db.into(db.transactions).insert(TransactionsCompanion.insert(
+          accountId: old, direction: TxnDirection.debit, amountPaise: 1, occurredAt: -91 * 86400000, kind: TxnKind.expense, createdAt: 1, updatedAt: 1));
+    });
+    await pump(tester, (_) => const AccountsScreen());
+    expect(find.text('Old Card ••9977'), findsNothing);
+    await tester.tap(find.text('Not used lately (1)'));
+    await tester.pump();
+    expect(find.text('Old Card ••9977'), findsOneWidget);
+    await tester.tap(find.text('HDFC ••1270'));
+    await settle(tester);
+    expect(find.descendant(of: find.byType(AccountScreen), matching: find.text('Shop')), findsOneWidget);
     await teardown(tester);
   });
 

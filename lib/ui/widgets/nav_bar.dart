@@ -47,7 +47,7 @@ class PhoebeNavBar extends StatelessWidget {
             onTapDown: (_) => Haptics.selection(),
             onTap: () => onSelected(i),
             child: SizedBox(
-              height: 76,
+              height: 64,
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: <Widget>[
@@ -73,8 +73,8 @@ class PhoebeNavBar extends StatelessWidget {
 
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: t.surfaceInset,
-        border: Border(top: BorderSide(color: t.edge)),
+        color: t.bg,
+        border: Border(top: BorderSide(color: t.surfaceRaised)),
       ),
       child: SafeArea(
         top: false,
@@ -84,11 +84,8 @@ class PhoebeNavBar extends StatelessWidget {
             tab(1),
             SizedBox(
               width: 76,
-              height: 76,
-              child: Transform.translate(
-                offset: const Offset(0, -14),
-                child: Center(child: AddKey(onTap: onAdd)),
-              ),
+              height: 64,
+              child: Center(child: AddKey(onTap: onAdd, size: 46)),
             ),
             tab(2),
             tab(3),

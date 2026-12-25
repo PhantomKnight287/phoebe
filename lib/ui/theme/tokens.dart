@@ -125,7 +125,7 @@ class Dim {
   const Dim._();
   static const double screenPad = 16;
   static const double sectionGap = 24;
-  static const double radiusCard = 24;
+  static const double radiusCard = 20;
   static const double radiusTile = 14;
   static const double radiusPill = 20;
   static const double radiusKey = 18;

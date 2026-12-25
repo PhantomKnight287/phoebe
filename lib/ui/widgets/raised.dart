@@ -3,9 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import '../haptics.dart';
 import '../theme/tokens.dart';
 
-/// The CRED-style raised surface (plan §8.1): a 1px edge, a lighter top
-/// highlight and a hard darker lower edge. Presses in on touch-down and fires
-/// its haptic at the same moment (plan §8.9).
+/// A flat filled surface that dims while pressed and fires its haptic on
+/// touch-down (plan §8.9). It was raised, with bevels, until the user found
+/// that heavy (2026-12-25); [edgeColor] draws a border only where one means
+/// something.
 class RaisedSurface extends StatefulWidget {
   const RaisedSurface({
     super.key,
@@ -14,8 +15,6 @@ class RaisedSurface extends StatefulWidget {
     this.radius = Dim.radiusCard,
     this.color,
     this.edgeColor,
-    this.lowerEdgeColor,
-    this.highlightColor,
     this.padding = EdgeInsets.zero,
     this.width,
     this.height,
@@ -27,8 +26,6 @@ class RaisedSurface extends StatefulWidget {
   final double radius;
   final Color? color;
   final Color? edgeColor;
-  final Color? lowerEdgeColor;
-  final Color? highlightColor;
   final EdgeInsetsGeometry padding;
   final double? width;
   final double? height;
@@ -49,48 +46,22 @@ class _RaisedSurfaceState extends State<RaisedSurface> {
   Widget build(BuildContext context) {
     final PhoebeTokens t = context.tokens;
     final bool tappable = widget.onTap != null;
-    final bool reduce = MediaQuery.disableAnimationsOf(context);
-    final double lift = (!tappable || _down) ? 0 : 3;
-    final Duration d = reduce
-        ? Duration.zero
-        : const Duration(milliseconds: 90);
-    final double inner = widget.radius - 1;
-    final Widget surface = AnimatedContainer(
+    final Duration d = MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 90);
+    final BorderRadius radius = BorderRadius.circular(widget.radius);
+    final Widget surface = AnimatedOpacity(
       duration: d,
-      curve: Curves.easeOutCubic,
-      width: widget.width,
-      height: widget.height,
-      transform: Matrix4.translationValues(0, (tappable && _down) ? 2 : 0, 0),
-      padding: const EdgeInsets.all(1),
-      decoration: BoxDecoration(
-        color: widget.edgeColor ?? t.edge,
-        borderRadius: BorderRadius.circular(widget.radius),
-        boxShadow: <BoxShadow>[
-          BoxShadow(
-            color: widget.lowerEdgeColor ?? t.edgeDark,
-            offset: Offset(0, lift),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(inner),
-        child: Stack(
-          fit: StackFit.passthrough,
-          children: <Widget>[
-            Container(
-              color: widget.color ?? t.surface,
-              padding: widget.padding,
-              child: widget.child,
-            ),
-            Positioned(
-              top: 0,
-              left: widget.radius * 0.6,
-              right: widget.radius * 0.6,
-              height: 1,
-              child: ColoredBox(color: widget.highlightColor ?? t.edgeLight),
-            ),
-          ],
+      opacity: _down ? 0.7 : 1,
+      child: Container(
+        width: widget.width,
+        height: widget.height,
+        padding: widget.padding,
+        decoration: BoxDecoration(
+          color: widget.color ?? t.surface,
+          borderRadius: radius,
+          border: widget.edgeColor == null ? null : Border.all(color: widget.edgeColor!),
         ),
+        clipBehavior: Clip.antiAlias,
+        child: widget.child,
       ),
     );
     if (!tappable) return surface;

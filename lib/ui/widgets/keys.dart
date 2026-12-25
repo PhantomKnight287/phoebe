@@ -23,9 +23,6 @@ class AddKey extends StatelessWidget {
         height: size,
         radius: Dim.radiusKey,
         color: t.accentFill,
-        edgeColor: t.accentFill,
-        lowerEdgeColor: t.accentEdge,
-        highlightColor: Colors.transparent,
         haptic: HapticKind.medium,
         onTap: onTap,
         child: Center(
@@ -56,9 +53,6 @@ class PrimaryKey extends StatelessWidget {
       height: height,
       radius: Dim.radiusKey,
       color: t.accentFill,
-      edgeColor: t.accentFill,
-      lowerEdgeColor: t.accentEdge,
-      highlightColor: Colors.transparent,
       haptic: HapticKind.medium,
       onTap: onTap,
       child: Center(

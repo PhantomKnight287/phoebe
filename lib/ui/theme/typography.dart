@@ -30,7 +30,7 @@ class PhoebeText {
   }
 
   static TextStyle hero(PhoebeTokens t) =>
-      _s(54, 60, FontWeight.w300, t.textPrimary, ls: -2);
+      _s(40, 48, FontWeight.w700, t.textPrimary, ls: -1);
   static TextStyle display(PhoebeTokens t) =>
       _s(30, 36, FontWeight.w700, t.textPrimary, ls: -0.5);
   static TextStyle title(PhoebeTokens t) =>

@@ -167,17 +167,11 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                         : 'No transactions match.',
                   );
                 }
-                return RaisedCard(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      for (int i = 0; i < rows.length; i++) ...<Widget>[
-                        if (i > 0) const HairlineDivider(),
-                        TxnRowFor(rows[i], dated: true, onTap: () => showTxnDetail(context, rows[i].txn.id)),
-                      ],
-                    ],
-                  ),
+                return Column(
+                  children: <Widget>[
+                    for (final TxnView v in rows)
+                      TxnRowFor(v, dated: true, onTap: () => showTxnDetail(context, v.txn.id)),
+                  ],
                 );
               },
             ),

@@ -174,7 +174,7 @@ final StreamProvider<List<TxnView>> monthTransactionsProvider =
 final StreamProvider<List<TxnView>> recentTransactionsProvider =
     StreamProvider<List<TxnView>>(
       (Ref ref) =>
-          ref.watch(transactionsRepositoryProvider).watch(limit: 8),
+          ref.watch(transactionsRepositoryProvider).watch(limit: 15),
     );
 
 final StreamProvider<List<CategorySpend>> spendByCategoryProvider =

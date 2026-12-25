@@ -101,7 +101,13 @@ class _TxnDetailScreenState extends ConsumerState<TxnDetailScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(Dim.screenPad, 2, Dim.screenPad, 16),
                 children: <Widget>[
-                  _Hero(view: v, onCategory: transfer ? null : () => _pickCategory(context, ref, v)),
+                  _Hero(
+                    view: v,
+                    onCategory: transfer ? null : () => _pickCategory(context, ref, v),
+                    onRename: merchantKey(v.txn.merchantRaw, v.txn.counterpartyVpa).isEmpty
+                        ? null
+                        : () => _rename(context, ref, v),
+                  ),
                   const SizedBox(height: 10),
                   _AccountCard(view: v, link: link, onKind: link != null ? null : () => _pickKind(context, ref, v)),
                   if (link != null) ...<Widget>[
@@ -128,6 +134,19 @@ class _TxnDetailScreenState extends ConsumerState<TxnDetailScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _rename(BuildContext context, WidgetRef ref, TxnView v) async {
+    final String? name = await showNoteEditor(
+      context,
+      v.givenName ?? '',
+      title: 'Who is ${displayMerchant(v.txn.merchantRaw)}?',
+      hint: 'A name you will recognise',
+      saveLabel: 'Save name',
+    );
+    if (name == null) return;
+    await ref.read(categorizationRepositoryProvider).rename(v.txn.id, name);
+    await Haptics.success();
   }
 
   Future<void> _more(BuildContext context, WidgetRef ref, TxnView v) async {
@@ -367,8 +386,9 @@ class _RoundKey extends StatelessWidget {
 /// Who, how much, what for and when, all on one left edge, over the
 /// slightest tint of the category's colour (plan §8.1).
 class _Hero extends StatelessWidget {
-  const _Hero({required this.view, this.onCategory});
+  const _Hero({required this.view, this.onCategory, this.onRename});
   final TxnView view;
+  final VoidCallback? onRename;
   final VoidCallback? onCategory;
 
   @override
@@ -387,7 +407,26 @@ class _Hero extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Text(txnTitle(view), maxLines: 2, overflow: TextOverflow.ellipsis, style: PhoebeText.title(t)),
+          Semantics(
+            button: onRename != null,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTapDown: onRename == null ? null : (_) => Haptics.selection(),
+              onTap: onRename,
+              child: Row(
+                children: <Widget>[
+                  Flexible(
+                    child: Text(txnTitle(view), maxLines: 2, overflow: TextOverflow.ellipsis, style: PhoebeText.title(t)),
+                  ),
+                  if (onRename != null) ...<Widget>[
+                    const SizedBox(width: 8),
+                    Icon(LucideIcons.pencil, size: 14, color: t.textTertiary),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          if (view.givenName != null) Text(displayMerchant(txn.merchantRaw), style: PhoebeText.caption(t)),
           Text(
             '${DateFormat('EEE, d MMM y').format(istWall(txn.occurredAt))}, ${timeLabel(txn.occurredAt)}',
             style: PhoebeText.label(t),

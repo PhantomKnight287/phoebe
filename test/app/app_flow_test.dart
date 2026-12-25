@@ -10,7 +10,7 @@ import 'package:phoebe/domain/enums.dart';
 import 'package:phoebe/domain/time.dart';
 import 'package:phoebe/features/settings/settings_screen.dart';
 import 'package:phoebe/features/transactions/activity_screen.dart';
-import 'package:phoebe/features/transactions/income_screen.dart';
+import 'package:phoebe/features/transactions/txn_list_page.dart';
 import 'package:phoebe/main.dart';
 import 'package:phoebe/platform/auth.dart';
 import 'package:phoebe/providers.dart';
@@ -67,7 +67,7 @@ void main() {
   testWidgets('empty app shows the prompt and the nav bar', (WidgetTester tester) async {
     await pumpApp(tester);
     await settle(tester);
-    expect(find.text('Spent this month'), findsOneWidget);
+    expect(find.text('Spent'), findsOneWidget);
     expect(find.text('Tap + to add your first transaction.'), findsOneWidget);
     expect(find.text('Activity'), findsOneWidget);
     await teardown(tester);
@@ -180,7 +180,9 @@ void main() {
     });
     await pumpApp(tester);
     await settle(tester);
-    await tester.tap(find.bySemanticsLabel('Show amounts'));
+    await tester.tap(find.text('Accounts'));
+    await settle(tester);
+    await tester.tap(find.bySemanticsLabel('Show amounts').hitTestable());
     await settle(tester);
     expect(find.text('₹12,345'), findsWidgets);
     await tester.pump(const Duration(minutes: 2, seconds: 1));
@@ -354,7 +356,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1)); // the closing animation
     await tester.pump();
     expect(screen, findsNothing);
-    expect(find.text('Spent this month'), findsOneWidget);
+    expect(find.text('Spent'), findsOneWidget);
     await teardown(tester);
   });
 

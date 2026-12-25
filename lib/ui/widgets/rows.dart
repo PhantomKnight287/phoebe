@@ -64,7 +64,7 @@ class TxnRow extends StatelessWidget {
   final bool sensitive;
   final bool transfer;
 
-  /// Shown under the amount, with an arrow for the direction.
+  /// Shown under the amount.
   final String? date;
   final VoidCallback? onTap;
 
@@ -76,17 +76,19 @@ class TxnRow extends StatelessWidget {
       credit: credit && !transfer,
       sensitive: sensitive,
       color: transfer ? t.textSecondary : null,
+      whole: true,
+      style: PhoebeText.amount(t).copyWith(fontSize: 15),
     );
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTapDown: onTap == null ? null : (_) => Haptics.light(),
       onTap: onTap,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 64),
+        constraints: const BoxConstraints(minHeight: 58),
         child: Row(
           children: <Widget>[
-            CategoryIconButton(icon: icon, color: iconColor),
-            const SizedBox(width: 14),
+            CategoryIconButton(icon: icon, color: iconColor, size: 36),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -96,7 +98,7 @@ class TxnRow extends StatelessWidget {
                     title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: PhoebeText.headline(t),
+                    style: PhoebeText.headline(t).copyWith(fontSize: 15),
                   ),
                   Text(
                     caption,
@@ -116,38 +118,8 @@ class TxnRow extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[amount, Text(date!, style: PhoebeText.caption(t))],
               ),
-              const SizedBox(width: 10),
-              DirectionMark(credit: credit, transfer: transfer),
             ],
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Which way the money went: out, in, or between own accounts.
-class DirectionMark extends StatelessWidget {
-  const DirectionMark({super.key, required this.credit, this.transfer = false, this.size = 24});
-  final bool credit;
-  final bool transfer;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final PhoebeTokens t = context.tokens;
-    return Semantics(
-      label: transfer ? 'Transfer' : (credit ? 'Money in' : 'Money out'),
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(color: t.surfaceRaised, shape: BoxShape.circle),
-        child: Icon(
-          transfer
-              ? LucideIcons.arrowLeftRight
-              : (credit ? LucideIcons.arrowDownLeft : LucideIcons.arrowUpRight),
-          size: size * 0.55,
-          color: transfer ? t.textTertiary : (credit ? t.positive : t.textSecondary),
         ),
       ),
     );
@@ -171,7 +143,7 @@ class DayHeader extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: <Widget>[
           Text(label, style: s),
-          if (totalPaise != null) AmountText(totalPaise!, style: s),
+          if (totalPaise != null) AmountText(totalPaise!, style: s, whole: true),
         ],
       ),
     );
@@ -277,6 +249,7 @@ class StatChip extends StatelessWidget {
           paise,
           sensitive: sensitive,
           credit: credit,
+          whole: true,
           style: PhoebeText.label(t)
               .copyWith(color: t.textPrimary, fontWeight: FontWeight.w700),
         ),

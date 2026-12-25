@@ -1,0 +1,134 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../data/db/database.dart';
+import '../../data/repositories/transactions_repository.dart';
+import '../../domain/enums.dart';
+import '../../providers.dart';
+import '../../ui/haptics.dart';
+import '../../ui/icons.dart';
+import '../../ui/theme/tokens.dart';
+import '../../ui/theme/typography.dart';
+import '../../ui/widgets/amounts.dart';
+import '../../ui/widgets/privacy.dart';
+import '../../ui/widgets/raised.dart';
+import '../../ui/widgets/rows.dart';
+import '../accounts/account_form_screen.dart';
+import '../common/month_pill.dart';
+import '../common/txn_format.dart';
+import '../privacy/reveal.dart';
+import 'txn_detail_screen.dart';
+
+/// What Home's Income figure is made of, for the selected month.
+class IncomeScreen extends StatelessWidget {
+  const IncomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => TxnListPage(
+        title: 'Income',
+        empty: 'No income recorded this month.',
+        private: true,
+        where: (TxnView v) => v.txn.kind == TxnKind.income && v.txn.direction == TxnDirection.credit,
+        amount: (TxnView v) => v.txn.amountPaise,
+      );
+}
+
+/// One account's payments in the selected month.
+class AccountScreen extends ConsumerWidget {
+  const AccountScreen({super.key, required this.accountId});
+  final int accountId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final Account? a =
+        ref.watch(activeAccountsProvider).value?.where((Account a) => a.id == accountId).firstOrNull;
+    return TxnListPage(
+      title: a == null ? '' : accountLabel(a),
+      totalLabel: 'Spent',
+      empty: 'Nothing on this account this month.',
+      where: (TxnView v) => v.txn.accountId == accountId,
+      amount: (TxnView v) => v.spendPaise,
+      onEdit: a == null
+          ? null
+          : () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => AccountFormScreen(existing: a)),
+              ),
+    );
+  }
+}
+
+/// The selected month's transactions that pass [where], by day, under their
+/// total. Private amounts stay hidden until unlocked (plan §8.11).
+class TxnListPage extends ConsumerWidget {
+  const TxnListPage({
+    super.key,
+    required this.title,
+    required this.empty,
+    required this.where,
+    required this.amount,
+    this.totalLabel,
+    this.private = false,
+    this.onEdit,
+  });
+  final String title;
+  final String empty;
+  final String? totalLabel;
+  final bool private;
+  final bool Function(TxnView) where;
+  final int Function(TxnView) amount;
+  final VoidCallback? onEdit;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final PhoebeTokens t = context.tokens;
+    final int now = ref.watch(clockProvider)();
+    final List<TxnView>? rows = ref.watch(monthTransactionsProvider).value?.where(where).toList();
+    Widget key(IconData icon, String label, VoidCallback onTap) => Semantics(
+          button: true,
+          label: label,
+          child: RaisedSurface(
+            radius: 24,
+            width: Dim.minTouch,
+            height: Dim.minTouch,
+            haptic: HapticKind.selection,
+            onTap: onTap,
+            child: Center(child: Icon(icon, size: 20, color: t.textPrimary)),
+          ),
+        );
+    return Scaffold(
+      backgroundColor: t.bg,
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(Dim.screenPad, 8, Dim.screenPad, 24),
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                key(LucideIcons.arrowLeft, 'Back', () => Navigator.of(context).pop()),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: PhoebeText.title(t)),
+                ),
+                EyeButton(onRequestReveal: () => requestReveal(context, ref)),
+                if (onEdit != null) ...<Widget>[
+                  const SizedBox(width: 8),
+                  key(LucideIcons.pencil, 'Edit account', onEdit!),
+                ],
+              ],
+            ),
+            const SizedBox(height: 4),
+            const Align(alignment: Alignment.centerLeft, child: MonthPill(title: true)),
+            if (rows != null) ...<Widget>[
+              if (totalLabel != null) Text(totalLabel!, style: PhoebeText.label(t)),
+              HeroAmount(rows.fold<int>(0, (int s, TxnView v) => s + amount(v)), sensitive: private),
+              if (rows.isEmpty)
+                EmptyState(message: empty)
+              else
+                for (final DayGroup g in groupDays(rows, now))
+                  ...dayGroupWidgets(g, (TxnView v) => showTxnDetail(context, v.txn.id)),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
