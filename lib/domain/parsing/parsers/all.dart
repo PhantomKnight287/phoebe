@@ -14,6 +14,7 @@ import 'axis/account_credited.dart';
 import 'axis/account_debit.dart';
 import 'axis/card_payment_received.dart';
 import 'axis/credit_card_spent.dart';
+import 'axis/credit_card_spent_foreign.dart';
 import 'axis/upi_credit.dart';
 import 'axis/upi_debit.dart';
 import 'hdfc/atm_withdrawal.dart';
@@ -64,6 +65,7 @@ final List<TxnParser> allParsers = <TxnParser>[
   AxisUpiCredit(),
   AxisAccountCredited(),
   AxisCreditCardSpent(),
+  AxisCreditCardSpentForeign(),
   AxisCardPaymentReceived(),
   AxisAccountDebit(),
   HdfcCreditCardUpiV2(),

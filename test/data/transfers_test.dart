@@ -202,7 +202,7 @@ void main() {
       expect(await spent(jan, feb), 600);
     });
     test('a refund of something that never counted changes nothing', () async {
-      final int inv = await cat('Investments');
+      final int inv = await cat('Income');
       final int o = await put(bank, TxnDirection.debit, 1000, jan + 1, m: 'GROWW', category: inv);
       final int i = await put(bank, TxnDirection.credit, 1000, jan + 2, m: 'GROWW', kind: TxnKind.refund);
       await transfers.apply();

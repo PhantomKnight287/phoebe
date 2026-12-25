@@ -64,7 +64,7 @@ class ParserRegistry {
         if (!p.canHandle(m)) continue;
         final ParsedTxn? t = p.parse(m);
         if (t == null) continue;
-        if (t.amountPaise <= 0) {
+        if (t.amountPaise <= 0 && t.foreignCurrency == null) {
           errors.add('${p.id}: amount ${t.amountPaise} is not positive');
           continue;
         }

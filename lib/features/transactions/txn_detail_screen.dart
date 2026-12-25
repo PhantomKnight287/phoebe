@@ -439,7 +439,7 @@ class _AccountCard extends ConsumerWidget {
     final bool transfer = txn.kind == TxnKind.transfer;
     // A refund or cashback is neither spending nor income; its kind says so.
     final bool canSwitch = txn.kind != TxnKind.refund && txn.kind != TxnKind.cashback;
-    // The category can leave spending out (Investments). Say so: a switch
+    // The category can be set to leave spending out. Say so: a switch
     // that is on while the total ignores the payment is a lie.
     final Category? leftOut = debit && !transfer && !(view.category?.countsAsSpend ?? true) ? view.category : null;
     Future<void> count(bool on) async {

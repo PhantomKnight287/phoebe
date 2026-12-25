@@ -70,7 +70,7 @@ void main() {
     expect(await db.select(db.creditLines).get(), isEmpty);
   });
 
-  test('v3 to v4: an expense filed under Transfers counts, investments still do not', () async {
+  test('v3 onwards: expenses filed under Transfers or Investments count', () async {
     final Directory tmp = Directory.systemTemp.createTempSync('phoebe_mig');
     addTearDown(() => tmp.deleteSync(recursive: true));
     final File f = File('${tmp.path}/db.sqlite');
@@ -81,7 +81,7 @@ void main() {
     raw.close();
     final PhoebeDatabase db = PhoebeDatabase(NativeDatabase(f));
     addTearDown(db.close);
-    expect((await db.select(db.categories).get()).map((Category c) => c.countsAsSpend), <bool>[true, false]);
+    expect((await db.select(db.categories).get()).map((Category c) => c.countsAsSpend), <bool>[true, true]);
     expect((await db.customSelect('PRAGMA user_version').getSingle()).read<int>('user_version'), db.schemaVersion);
   });
 }

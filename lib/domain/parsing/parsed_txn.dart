@@ -20,6 +20,8 @@ class ParsedTxn {
     this.looksLikeRefund = false,
     this.availableBalancePaise,
     this.availableLimitPaise,
+    this.foreignCurrency,
+    this.foreignMinor,
     this.kind,
     this.category,
     this.note,
@@ -43,6 +45,34 @@ class ParsedTxn {
 
   /// A credit card's available limit after this transaction.
   final int? availableLimitPaise;
+
+  /// Set when the message gives only a foreign amount ("USD 23.6" is `USD`,
+  /// 2360). [amountPaise] is then 0 until the processor works out the rupees.
+  final String? foreignCurrency;
+  final int? foreignMinor;
+
+  /// This with its rupee amount filled in.
+  ParsedTxn inRupees(int paise, {required String note}) => ParsedTxn(
+        direction: direction,
+        amountPaise: paise,
+        occurredAt: occurredAt,
+        accountLast4: accountLast4,
+        instrument: instrument,
+        merchantRaw: merchantRaw,
+        vpa: vpa,
+        refNo: refNo,
+        looksLikeCardBillPayment: looksLikeCardBillPayment,
+        looksLikeRefund: looksLikeRefund,
+        availableBalancePaise: availableBalancePaise,
+        availableLimitPaise: availableLimitPaise,
+        foreignCurrency: foreignCurrency,
+        foreignMinor: foreignMinor,
+        kind: kind,
+        category: category,
+        note: note,
+        institution: institution,
+        cardProduct: cardProduct,
+      );
 
   /// Set only by sources that already know it (an imported export where the
   /// user classified the row). Null means "decide from the direction".
@@ -73,6 +103,8 @@ class ParsedTxn {
         'looksLikeRefund': looksLikeRefund,
         'availableBalancePaise': availableBalancePaise,
         'availableLimitPaise': availableLimitPaise,
+        'foreignCurrency': foreignCurrency,
+        'foreignMinor': foreignMinor,
         'kind': kind?.name,
         'category': category,
         'note': note,

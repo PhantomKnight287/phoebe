@@ -267,11 +267,12 @@ void main() {
     await teardown(tester);
   });
 
-  testWidgets('an investment says it is not counted instead of claiming to be', (WidgetTester tester) async {
+  testWidgets('a category set not to count says so instead of claiming to be', (WidgetTester tester) async {
     late int id;
     await seed(tester, () async {
       id = await spend('INDMONEY', 200000);
       final Category inv = await (db.select(db.categories)..where((Categories c) => c.name.equals('Investments'))).getSingle();
+      await (db.update(db.categories)..where((Categories c) => c.id.equals(inv.id))).write(const CategoriesCompanion(countsAsSpend: Value<bool>(false)));
       await db.update(db.transactions).write(TransactionsCompanion(categoryId: Value<int?>(inv.id)));
     });
     await pump(tester, (_) => TxnDetailScreen(txnId: id));

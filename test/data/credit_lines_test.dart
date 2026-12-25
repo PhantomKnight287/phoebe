@@ -138,4 +138,53 @@ void main() {
       expect(await lines.watchSuggestions().first, isEmpty);
     });
   });
+
+  group('foreign currency', () {
+    Future<void> spendUsd(String usd, String left, {String m = 'ANTHROPIC*'}) async {
+      final DateTime w = istWall(at + 60000);
+      String two(int n) => n.toString().padLeft(2, '0');
+      await proc.importMessages(<RawMessage>[
+        sms('Spent USD $usd \nusing Axis Bank Credit Card no. XX6478 on ${two(w.day)}-${two(w.month)}-26 ${two(w.hour)}:${two(w.minute)}:00 IST at \n$m. \n'
+            'Avl limit: INR $left. Not you? SMS BLOCK 6478 to +919951860002.'),
+      ]);
+    }
+    Future<Txn> last() async => (await db.select(db.transactions).get()).last;
+
+    test('the rupee amount is what the available limit fell by (the real December payment)', () async {
+      await spend('6478', '500.00', '57867.10');
+      await spendUsd('23.6', '55688.35');
+      expect((await last()).amountPaise, 217875);
+      expect((await last()).note, 'USD 23.60');
+    });
+    test('payments in between are taken into account', () async {
+      await spend('6478', '500.00', '57867.10');
+      await pay('6478', '1000.00');
+      await spendUsd('23.6', '56688.35');
+      expect((await last()).amountPaise, 217875);
+    });
+    test('when the limit cannot tell, it is an estimate that says so, never lost', () async {
+      await spendUsd('10', '55688.35');
+      expect((await last()).amountPaise, inInclusiveRange(80000, 105000));
+      expect((await last()).note, 'USD 10.00, rupees estimated');
+      await spend('6478', '1.00', '60000.00');
+      await spendUsd('10', '20000.00'); // something else took most of the drop
+      expect((await last()).amountPaise, inInclusiveRange(80000, 105000));
+    });
+    test('an estimate uses the last rate the limit gave', () async {
+      await spend('6478', '500.00', '50000.00');
+      await spendUsd('10', '49100.00');
+      await spendUsd('20', '10.00');
+      expect((await last()).amountPaise, 180000);
+    });
+    test("Axio's row for the same payment is the same payment, corrected", () async {
+      await spend('6478', '500.00', '57867.10');
+      final int acc = await id('6478');
+      final int ev = await db.into(db.rawEvents).insert(RawEventsCompanion.insert(source: RawSource.statement, receivedAt: at, body: '[]', contentHash: 'ax', status: const Value<RawStatus>(RawStatus.parsed), parserId: const Value<String?>('statement.axio.csv_row.v1')));
+      final int t = await db.into(db.transactions).insert(TransactionsCompanion.insert(accountId: acc, direction: TxnDirection.debit, amountPaise: 222177, occurredAt: at + 60000, kind: TxnKind.expense, merchantRaw: const Value<String>('ANTHROPIC'), createdAt: 1, updatedAt: 1));
+      await db.into(db.transactionSources).insert(TransactionSourcesCompanion.insert(transactionId: t, rawEventId: ev));
+      await spendUsd('23.6', '55688.35');
+      expect(await db.select(db.transactions).get(), hasLength(2));
+      expect((await last()).amountPaise, 217875);
+    });
+  });
 }

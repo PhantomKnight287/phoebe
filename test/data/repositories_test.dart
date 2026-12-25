@@ -50,8 +50,9 @@ void main() {
       expect(all.length, 21);
       Category named(String n) => all.firstWhere((Category c) => c.name == n);
       expect(named('Food & Dining').countsAsSpend, isTrue);
+      expect(named('Investments').countsAsSpend, isTrue, reason: 'money gone until who knows when');
       expect(named('Transfers').countsAsSpend, isTrue, reason: 'an expense filed here went to someone');
-      for (final String n in <String>['Investments', 'Income']) {
+      for (final String n in <String>['Income']) {
         expect(named(n).countsAsSpend, isFalse, reason: n);
       }
     });
@@ -94,7 +95,7 @@ void main() {
     test('spend ignores transfers, income, other months, hidden, and non-spend categories', () async {
       final int id = await bank('A');
       final List<Category> all = await cats.all();
-      final Category invest = all.firstWhere((Category c) => c.name == 'Investments');
+      final Category invest = all.firstWhere((Category c) => c.name == 'Income');
       await txns.add(NewTransaction(accountId: id, direction: TxnDirection.debit,
           amountPaise: 1000, occurredAt: monthStart, kind: TxnKind.expense));
       await txns.add(NewTransaction(accountId: id, direction: TxnDirection.debit,
@@ -217,7 +218,7 @@ void main() {
 
   test('daily spend honours the category spend flag, like every other figure', () async {
     final int id = await bank('A');
-    final Category invest = (await cats.all()).firstWhere((Category c) => c.name == 'Investments');
+    final Category invest = (await cats.all()).firstWhere((Category c) => c.name == 'Income');
     await txns.add(NewTransaction(accountId: id, direction: TxnDirection.debit,
         amountPaise: 700, occurredAt: monthStart, kind: TxnKind.expense, categoryId: invest.id));
     await txns.add(NewTransaction(accountId: id, direction: TxnDirection.debit,

@@ -1,0 +1,26 @@
+{
+  "source": "sms",
+  "origin": "JD-AXISBK-S",
+  "receivedAt": "2026-12-01T22:16:31+05:30",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 0,
+    "occurredAt": "2026-12-01T22:16:00+05:30",
+    "accountLast4": "6478",
+    "instrument": "creditCard",
+    "merchantRaw": "ANTHROPIC",
+    "vpa": null,
+    "refNo": null,
+    "looksLikeCardBillPayment": false,
+    "looksLikeRefund": false,
+    "availableBalancePaise": null,
+    "kind": null,
+    "category": null,
+    "note": null,
+    "institution": null,
+    "cardProduct": null,
+    "availableLimitPaise": 5568835,
+    "foreignCurrency": "USD",
+    "foreignMinor": 2360
+  }
+}

@@ -4,7 +4,9 @@ import 'dart:math';
 import 'package:drift/drift.dart';
 
 import '../../domain/categorize/categorizer.dart';
+import '../../domain/categorize/normalize.dart';
 import '../../domain/categorize/seed_rules.dart';
+import '../../domain/credit/foreign.dart';
 import '../../domain/dedup/dedup.dart';
 import '../../domain/enums.dart';
 import '../../domain/parsing/parsed_txn.dart';
@@ -336,13 +338,25 @@ class InboxProcessor {
         await _raw.mark(e.id, RawStatus.ignored, parserId: reason, at: at);
       case Unhandled(:final String error):
         await _raw.mark(e.id, RawStatus.failed, error: error, at: at);
-      case Parsed(:final ParsedTxn txn, :final String parserId):
+      case Parsed(txn: final ParsedTxn read, :final String parserId):
+        ParsedTxn txn = read;
         final (Account? account, String? why) = await _resolveAccount(txn, parserId);
         if (account == null) {
           await _raw.mark(e.id, RawStatus.failed, parserId: parserId, error: why, at: at);
           return;
         }
-        final Txn? existing = await _findSame(account, txn, parserId);
+        if (txn.foreignCurrency != null) {
+          final ParsedTxn? priced = await _price(account, txn);
+          if (priced == null) {
+            await _raw.mark(e.id, RawStatus.failed,
+                parserId: parserId, error: 'No rupee amount, and no rate for ${txn.foreignCurrency}', at: at);
+            return;
+          }
+          txn = priced;
+        }
+        final Txn? existing = txn.foreignCurrency != null
+            ? await _samePurchaseAbroad(account, txn, parserId)
+            : await _findSame(account, txn, parserId);
         if (existing != null) {
           await _attach(existing, txn, e.id, categorizer);
         } else {
@@ -357,6 +371,84 @@ class InboxProcessor {
         }
         await _raw.mark(e.id, RawStatus.parsed, parserId: parserId, at: at);
     }
+  }
+
+  static bool _sameShop(Txn t, ParsedTxn p) =>
+      (t.occurredAt - p.occurredAt).abs() <= dedupWindowMs &&
+      merchantKey(t.merchantRaw, t.counterpartyVpa) == merchantKey(p.merchantRaw ?? '', p.vpa);
+
+  /// Fills in the rupees of a foreign payment: what the card's available
+  /// limit fell by since the last message that stated it, or an estimate.
+  Future<ParsedTxn?> _price(Account account, ParsedTxn t) async {
+    final String cur = t.foreignCurrency!;
+    final int minor = t.foreignMinor!;
+    final String shown = '$cur ${minor ~/ 100}.${(minor % 100).toString().padLeft(2, '0')}';
+    final String rateKey = 'fx_$cur';
+
+    int? drop;
+    if (t.availableLimitPaise != null) {
+      final List<int> cards = account.creditLineId == null
+          ? <int>[account.id]
+          : await (_db.select(_db.accounts)..where((Accounts a) => a.creditLineId.equals(account.creditLineId!)))
+              .map((Account a) => a.id)
+              .get();
+      final List<Txn> before = (await (_db.select(_db.transactions)
+                ..where((Transactions x) =>
+                    x.accountId.isIn(cards) &
+                    x.isHidden.equals(false) &
+                    x.occurredAt.isSmallerOrEqualValue(t.occurredAt + dedupWindowMs))
+                ..orderBy(<OrderClauseGenerator<Transactions>>[
+                  (Transactions x) => OrderingTerm.desc(x.occurredAt),
+                  (Transactions x) => OrderingTerm.desc(x.id),
+                ]))
+              .get())
+          // The same purchase from another source is not a step in between.
+          .where((Txn x) => x.availableLimitPaise != null || !_sameShop(x, t))
+          .toList();
+      int moved = 0;
+      for (final Txn x in before) {
+        if (x.availableLimitPaise != null) {
+          drop = x.availableLimitPaise! + moved - t.availableLimitPaise!;
+          break;
+        }
+        moved += x.direction == TxnDirection.debit ? -x.amountPaise : x.amountPaise;
+      }
+    }
+    final int? exact = rupeesFromDrop(cur, minor, drop);
+    if (exact != null) {
+      await _db.into(_db.syncState).insertOnConflictUpdate(
+            SyncStateCompanion.insert(key: rateKey, value: '${(exact * 100 / minor).round()}'),
+          );
+      return t.inRupees(exact, note: shown);
+    }
+    final SyncStateData? last =
+        await (_db.select(_db.syncState)..where((SyncState s) => s.key.equals(rateKey))).getSingleOrNull();
+    final int? guess = estimateRupees(cur, minor, lastRate: int.tryParse(last?.value ?? ''));
+    return guess == null ? null : t.inRupees(guess, note: '$shown, rupees estimated');
+  }
+
+  /// Another source's record of this foreign purchase: it converted the
+  /// amount its own way, so it is close rather than equal. Ours comes from
+  /// the bank, so it replaces theirs.
+  Future<Txn?> _samePurchaseAbroad(Account account, ParsedTxn t, String parserId) async {
+    final List<Txn> near = await (_db.select(_db.transactions)
+          ..where((Transactions x) =>
+              x.accountId.equals(account.id) &
+              x.direction.equals(t.direction.name) &
+              x.occurredAt.isBetweenValues(t.occurredAt - dedupWindowMs, t.occurredAt + dedupWindowMs)))
+        .get();
+    for (final Txn x in near) {
+      if (!_sameShop(x, t) || (x.amountPaise - t.amountPaise).abs() * 10 > t.amountPaise) continue;
+      // The same format twice is a second purchase (see dedup.dart).
+      final List<String> sources = await _sourceParsers(x.id);
+      if (sources.isEmpty || sources.contains(parserId)) continue;
+      if (!x.userEdited && !t.note!.endsWith('estimated')) {
+        await (_db.update(_db.transactions)..where((Transactions y) => y.id.equals(x.id)))
+            .write(TransactionsCompanion(amountPaise: Value<int>(t.amountPaise)));
+      }
+      return x;
+    }
+    return null;
   }
 
   /// An existing parsed transaction this message is another sighting of

@@ -29,7 +29,8 @@ const List<SeedCategory> seedCategories = <SeedCategory>[
   SeedCategory('Personal Care', 'sparkles', 'rose'),
   SeedCategory('Education', 'graduation-cap', 'periwinkle'),
   SeedCategory('Fees & Charges', 'receipt', 'slate'),
-  SeedCategory('Investments', 'trending-up', 'teal', countsAsSpend: false),
+  // Counts: the money is gone until who knows when (the user, 2026-12-25).
+  SeedCategory('Investments', 'trending-up', 'teal'),
   // Money moved between own accounts has the kind Transfer and no category.
   // An expense filed here went to someone, so it counts.
   SeedCategory('Transfers', 'arrow-left-right', 'slate'),
