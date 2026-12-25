@@ -12,6 +12,7 @@ import '../../ui/widgets/picker.dart';
 import '../../ui/widgets/privacy.dart';
 import '../../ui/widgets/raised.dart';
 import '../../ui/widgets/rows.dart';
+import '../common/account_logo.dart';
 import '../common/month_pill.dart';
 import '../common/spend_months.dart';
 import '../privacy/reveal.dart';
@@ -95,7 +96,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                       options: <PickerOption<int>>[
                         const PickerOption<int>(value: _all, label: 'All accounts'),
                         for (final Account a in accounts)
-                          PickerOption<int>(value: a.id, label: accountLabel(a)),
+                          PickerOption<int>(value: a.id, label: accountLabel(a), leading: AccountLogo(a)),
                       ],
                     );
                     if (v != null) setState(() => _accountId = v);

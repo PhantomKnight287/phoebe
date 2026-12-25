@@ -2,10 +2,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/account_label.dart';
 import '../../data/repositories/transactions_repository.dart';
+import '../../domain/brands.dart';
 import '../../domain/enums.dart';
 import '../../domain/time.dart';
 import '../../ui/icons.dart';
 import '../../ui/theme/tokens.dart';
+import '../../ui/widgets/brand_logo.dart';
 import '../../ui/widgets/rows.dart';
 
 export '../../data/account_label.dart';
@@ -32,6 +34,11 @@ IconData txnIcon(TxnView v) => v.category != null
 
 Color txnColor(PhoebeTokens t, TxnView v) =>
     t.category(v.category?.colorToken ?? 'slate');
+
+/// The shop a payment went to, when Phoebe knows its logo. Moving money
+/// between accounts is not a purchase, whoever carried it.
+Brand? txnBrand(TxnView v) =>
+    v.txn.kind == TxnKind.transfer ? null : merchantBrand(v.txn.merchantRaw, v.txn.counterpartyVpa);
 
 /// Private amounts (plan §8.11): income. Refunds, cashback and the user's
 /// own transfers say nothing about what they earn.
@@ -63,6 +70,10 @@ class TxnRowFor extends StatelessWidget {
       paise: view.txn.amountPaise,
       icon: txnIcon(view),
       iconColor: txnColor(t, view),
+      leading: BrandLogo(
+        brand: txnBrand(view),
+        fallback: CategoryIconButton(icon: txnIcon(view), color: txnColor(t, view), size: 36),
+      ),
       credit: view.txn.direction == TxnDirection.credit,
       sensitive: isPrivateAmount(view),
       transfer: view.txn.kind == TxnKind.transfer,

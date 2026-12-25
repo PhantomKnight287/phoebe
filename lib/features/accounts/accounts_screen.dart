@@ -5,7 +5,6 @@ import '../../data/account_label.dart';
 import '../../data/db/database.dart';
 import '../../data/repositories/accounts_repository.dart';
 import '../../domain/credit/limits.dart';
-import '../../domain/enums.dart';
 import '../../domain/time.dart';
 import '../../providers.dart';
 import '../../ui/haptics.dart';
@@ -21,6 +20,7 @@ import '../../ui/widgets/sheet.dart';
 import '../transactions/txn_list_page.dart';
 import '../funds/funds.dart';
 import '../privacy/reveal.dart';
+import '../common/account_logo.dart';
 import 'account_form_screen.dart';
 
 /// Tab 4: Accounts | Funds.
@@ -106,6 +106,9 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
   static const int _quietMs = 90 * dayMs;
   bool _showQuiet = false;
 
+  /// Shared limits whose cards are showing.
+  final Set<int> _openLines = <int>{};
+
   Widget _list(PhoebeTokens t, List<AccountEntry> all, int now) {
     bool quiet(AccountEntry e) {
       final int? last = e.members
@@ -120,6 +123,10 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
     Widget row(AccountEntry e) => _AccountRow(
           e,
           now: now,
+          open: e.line != null && _openLines.contains(e.line!.id),
+          onToggle: () => setState(() {
+            if (!_openLines.remove(e.line!.id)) _openLines.add(e.line!.id);
+          }),
           onOpen: (int id) => Navigator.of(context).push(
             MaterialPageRoute<void>(builder: (_) => AccountScreen(accountId: id)),
           ),
@@ -165,12 +172,14 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
   }
 }
 
-/// One account, or one shared credit limit with its cards under it.
+/// One account, or one shared credit limit that opens into its cards.
 class _AccountRow extends StatelessWidget {
-  const _AccountRow(this.entry, {required this.now, required this.onOpen});
+  const _AccountRow(this.entry, {required this.now, required this.onOpen, required this.open, required this.onToggle});
   final AccountEntry entry;
   final int now;
   final ValueChanged<int> onOpen;
+  final bool open;
+  final VoidCallback onToggle;
 
   @override
   Widget build(BuildContext context) {
@@ -184,32 +193,52 @@ class _AccountRow extends StatelessWidget {
     return Column(
       children: <Widget>[
         _tappable(
-          onTap: () => onOpen(a.id),
+          onTap: shared ? onToggle : () => onOpen(a.id),
+          expanded: shared ? open : null,
           child: Row(
             children: <Widget>[
-              CategoryIconButton(icon: _icon(a.type), color: t.textSecondary, size: 36),
+              AccountLogo(a),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(
-                      shared ? '${accountName(a)}, ${entry.members.length} cards' : accountLabel(a),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: PhoebeText.headline(t).copyWith(fontSize: 15),
+                    Row(
+                      children: <Widget>[
+                        Flexible(
+                          child: Text(
+                            shared
+                                ? lineName(entry.line!, <Account>[for (final AccountSummary m in entry.members) m.account])
+                                : accountLabel(a),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: PhoebeText.headline(t).copyWith(fontSize: 15),
+                          ),
+                        ),
+                        if (shared) ...<Widget>[
+                          const SizedBox(width: 4),
+                          Icon(open ? LucideIcons.chevronUp : LucideIcons.chevronDown, size: 16, color: t.textSecondary),
+                        ],
+                      ],
                     ),
                     Wrap(
                       children: <Widget>[
+                        if (shared) Text('${entry.members.length} cards · ', style: small),
                         AmountText(spent, whole: true, style: small),
                         Text(' this month', style: small),
-                        if (due != null)
+                        if (due != null && !shared)
                           Text(
                             due == 0 ? ' · due today' : ' · due in $due ${due == 1 ? 'day' : 'days'}',
                             style: small.copyWith(color: due <= 5 ? t.caution : null),
                           ),
                       ],
                     ),
+                    // The line above is full with the number of cards.
+                    if (due != null && shared)
+                      Text(
+                        due == 0 ? 'Due today' : 'Due in $due ${due == 1 ? 'day' : 'days'}',
+                        style: small.copyWith(color: due <= 5 ? t.caution : null),
+                      ),
                   ],
                 ),
               ),
@@ -241,7 +270,7 @@ class _AccountRow extends StatelessWidget {
             ],
           ),
         ),
-        if (shared)
+        if (shared && open)
           for (final AccountSummary m in entry.members)
             _tappable(
               onTap: () => onOpen(m.account.id),
@@ -250,7 +279,28 @@ class _AccountRow extends StatelessWidget {
                 padding: const EdgeInsets.only(left: 48),
                 child: Row(
                   children: <Widget>[
-                    Expanded(child: Text('••${m.account.last4 ?? '••••'}', style: PhoebeText.body(t))),
+                    AccountLogo(m.account, size: 28, network: true),
+                    const SizedBox(width: 10),
+                    // Together, so a long name gets all the room there is.
+                    Expanded(
+                      child: Row(
+                        children: <Widget>[
+                          Flexible(
+                            child: Text(
+                              cardName(m.account),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: PhoebeText.body(t),
+                            ),
+                          ),
+                          if ((m.account.last4 ?? '').isNotEmpty) ...<Widget>[
+                            const SizedBox(width: 6),
+                            Text('••${m.account.last4}', style: small),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
                     AmountText(m.balancePaise, sensitive: true, whole: true, style: PhoebeText.body(t)),
                   ],
                 ),
@@ -260,8 +310,9 @@ class _AccountRow extends StatelessWidget {
     );
   }
 
-  static Widget _tappable({required VoidCallback onTap, required Widget child, double minHeight = 58}) => Semantics(
+  static Widget _tappable({required VoidCallback onTap, required Widget child, double minHeight = 58, bool? expanded}) => Semantics(
         button: true,
+        expanded: expanded,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTapDown: (_) => Haptics.light(),
@@ -269,11 +320,4 @@ class _AccountRow extends StatelessWidget {
           child: ConstrainedBox(constraints: BoxConstraints(minHeight: minHeight), child: child),
         ),
       );
-
-  static IconData _icon(AccountType type) => switch (type) {
-        AccountType.bank => LucideIcons.landmark,
-        AccountType.creditCard => LucideIcons.creditCard,
-        AccountType.wallet => LucideIcons.wallet,
-        AccountType.cash => LucideIcons.banknote,
-      };
 }

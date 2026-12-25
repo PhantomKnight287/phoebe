@@ -9,6 +9,7 @@ import '../../data/repositories/groups_repository.dart';
 import '../../data/repositories/transactions_repository.dart';
 import '../../data/repositories/transfers_repository.dart';
 import '../../domain/categorize/normalize.dart';
+import '../../domain/brands.dart';
 import '../../domain/enums.dart';
 import '../../domain/money.dart';
 import '../../domain/parsing/extract.dart';
@@ -19,11 +20,13 @@ import '../../ui/icons.dart';
 import '../../ui/theme/tokens.dart';
 import '../../ui/theme/typography.dart';
 import '../../ui/widgets/amounts.dart';
+import '../../ui/widgets/brand_logo.dart';
 import '../../ui/widgets/picker.dart';
 import '../../ui/widgets/privacy.dart';
 import '../../ui/widgets/raised.dart';
 import '../../ui/widgets/rows.dart';
 import '../categories/category_form_screen.dart';
+import '../common/account_logo.dart';
 import '../common/category_picker.dart';
 import '../common/txn_format.dart';
 import '../funds/funds.dart';
@@ -423,6 +426,8 @@ class _Hero extends StatelessWidget {
               onTap: onRename,
               child: Row(
                 children: <Widget>[
+                  if (txnBrand(view) case final Brand b)
+                    BrandLogo(brand: b, size: 32, gap: 10, fallback: const SizedBox.shrink()),
                   Flexible(
                     child: Text(txnTitle(view), maxLines: 2, overflow: TextOverflow.ellipsis, style: PhoebeText.title(t)),
                   ),
@@ -510,12 +515,7 @@ class _AccountCard extends ConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           _IconLine(
-            icon: switch (view.account.type) {
-              AccountType.bank => LucideIcons.landmark,
-              AccountType.creditCard => LucideIcons.creditCard,
-              AccountType.wallet => LucideIcons.wallet,
-              AccountType.cash => LucideIcons.banknote,
-            },
+            leading: AccountLogo(view.account, size: 28),
             child: Text(accountLabel(view.account), style: PhoebeText.headline(t)),
           ),
           const HairlineDivider(),
@@ -573,8 +573,11 @@ class _AccountCard extends ConsumerWidget {
 /// A 48dp line with a small icon, so every card on the page shares one
 /// text edge.
 class _IconLine extends StatelessWidget {
-  const _IconLine({required this.icon, required this.child});
-  final IconData icon;
+  const _IconLine({this.icon, this.leading, required this.child});
+  final IconData? icon;
+
+  /// In place of [icon].
+  final Widget? leading;
   final Widget child;
 
   @override
@@ -582,7 +585,7 @@ class _IconLine extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: Dim.minTouch),
         child: Row(
           children: <Widget>[
-            Icon(icon, size: 18, color: context.tokens.textSecondary),
+            leading ?? Icon(icon, size: 18, color: context.tokens.textSecondary),
             const SizedBox(width: 12),
             Expanded(child: child),
           ],

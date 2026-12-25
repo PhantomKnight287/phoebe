@@ -220,7 +220,9 @@ void main() {
     await settle(tester);
     expect(find.text('Nothing to review.'), findsOneWidget);
     await pump(tester, (_) => const AccountsScreen());
-    expect(find.text('Axis, 2 cards'), findsOneWidget);
+    expect(find.textContaining('2 cards'), findsOneWidget);
+    await tester.tap(find.text('Shared limit'));
+    await settle(tester);
     expect(find.text('••3101'), findsOneWidget);
     expect(find.textContaining('96,500'), findsNothing, reason: 'masked');
     await teardown(tester);

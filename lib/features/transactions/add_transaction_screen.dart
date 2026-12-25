@@ -19,6 +19,7 @@ import '../../ui/widgets/rolling_amount.dart';
 import '../../ui/widgets/rows.dart';
 import '../../ui/widgets/sheet.dart';
 import '../accounts/account_form_screen.dart';
+import '../common/account_logo.dart';
 import '../common/txn_format.dart';
 
 /// Dime-style keypad entry (plan §9, mock add.html). With [existing] it edits
@@ -193,7 +194,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       options: <PickerOption<int>>[
         for (final Account a in accounts)
           if (!to || a.id != _accountId)
-            PickerOption<int>(value: a.id, label: accountLabel(a)),
+            PickerOption<int>(value: a.id, label: accountLabel(a), leading: AccountLogo(a)),
       ],
     );
     if (picked != null) {

@@ -1,0 +1,124 @@
+import 'package:drift/drift.dart' show Value;
+import 'package:drift/native.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:phoebe/data/db/database.dart';
+import 'package:phoebe/data/repositories/accounts_repository.dart';
+import 'package:phoebe/data/repositories/credit_lines_repository.dart';
+import 'package:phoebe/data/repositories/transactions_repository.dart';
+import 'package:phoebe/domain/brands.dart';
+import 'package:phoebe/domain/enums.dart';
+import 'package:phoebe/domain/money.dart';
+import 'package:phoebe/features/accounts/accounts_screen.dart';
+import 'package:phoebe/features/common/txn_format.dart';
+import 'package:phoebe/features/transactions/txn_list_page.dart';
+import 'package:phoebe/providers.dart';
+import 'package:phoebe/ui/theme/theme.dart';
+import 'package:phoebe/ui/widgets/brand_logo.dart';
+import 'package:phoebe/ui/widgets/privacy.dart';
+
+void main() {
+  late PhoebeDatabase db;
+  final PrivacyController privacy = PrivacyController();
+  setUp(() => db = PhoebeDatabase(NativeDatabase.memory()));
+
+  Future<void> settle(WidgetTester tester) async {
+    for (int i = 0; i < 5; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+  }
+
+  Future<void> open(WidgetTester tester, Widget page) async {
+    tester.view.physicalSize = const Size(1080, 3600);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [databaseProvider.overrideWithValue(db)],
+      child: PrivacyScope(
+        controller: privacy,
+        child: MaterialApp(theme: buildPhoebeTheme(), home: Scaffold(body: page)),
+      ),
+    ));
+    await settle(tester);
+  }
+
+  Future<void> close(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+  }
+
+  Future<int> card(int i, {String name = '', CardNetwork? network}) => AccountsRepository(db).add(AccountsCompanion.insert(
+        name: name.isEmpty ? 'HDFC Bank Card 100$i' : name,
+        type: AccountType.creditCard,
+        institution: const Value<String>('HDFC Bank'),
+        last4: Value<String?>('100$i'),
+        network: Value<CardNetwork?>(network),
+        openingBalancePaise: Value<int>(i * 100000),
+      ));
+
+  testWidgets('eight cards on one limit are one row that opens into named cards', (WidgetTester tester) async {
+    await tester.runAsync(() async {
+      final int first = await card(1, name: 'Regalia');
+      await card(2, network: CardNetwork.rupay);
+      for (int i = 3; i <= 8; i++) {
+        await card(i);
+      }
+      for (int i = 2; i <= 8; i++) {
+        await CreditLinesRepository(db).share(i, first);
+      }
+    });
+    await open(tester, const AccountsScreen());
+    expect(find.text('HDFC shared limit'), findsOneWidget);
+    expect(find.textContaining('8 cards'), findsOneWidget);
+    expect(find.text('Regalia'), findsNothing);
+    expect(find.text(formatRupees(3600000)), findsNothing, reason: 'owed is private');
+
+    await tester.tap(find.text('HDFC shared limit'));
+    await settle(tester);
+    expect(find.text('Regalia'), findsOneWidget);
+    expect(find.text('RuPay card'), findsOneWidget);
+    expect(find.text('Credit card'), findsNWidgets(6));
+    expect(find.text('••1002'), findsOneWidget);
+    expect(find.text(formatRupees(200000)), findsNothing, reason: 'owed is private');
+
+    await tester.tap(find.text('HDFC shared limit'));
+    await settle(tester);
+    expect(find.text('Regalia'), findsNothing);
+
+    await tester.tap(find.text('HDFC shared limit'));
+    await settle(tester);
+    await tester.tap(find.text('RuPay card'));
+    await settle(tester);
+    expect(find.byType(TxnListPage), findsOneWidget);
+    expect(find.text('••1002'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('a card on its own opens straight away', (WidgetTester tester) async {
+    await tester.runAsync(() => card(1, name: 'Regalia'));
+    await open(tester, const AccountsScreen());
+    await tester.tap(find.text('Regalia ••1001'));
+    await settle(tester);
+    expect(find.byType(TxnListPage), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('a known shop asks for its logo; others and transfers do not', (WidgetTester tester) async {
+    late List<TxnView> rows;
+    await tester.runAsync(() async {
+      final int a = await card(1);
+      Future<void> pay(String who, TxnKind kind) => db.into(db.transactions).insert(TransactionsCompanion.insert(
+          accountId: a, direction: TxnDirection.debit, amountPaise: 100, occurredAt: 1, kind: kind,
+          merchantRaw: Value<String>(who), createdAt: 1, updatedAt: 1));
+      await pay('BLINKIT', TxnKind.expense);
+      await pay('Sharma Stores', TxnKind.expense);
+      await pay('BLINKIT', TxnKind.transfer);
+      rows = await ProviderContainer(overrides: [databaseProvider.overrideWithValue(db)]).read(transactionsRepositoryProvider).watch().first;
+    });
+    await open(tester, Column(children: <Widget>[for (final TxnView v in rows.reversed) TxnRowFor(v)]));
+    expect(tester.widgetList<BrandLogo>(find.byType(BrandLogo)).map((BrandLogo b) => b.brand?.id), <String?>['blinkit', null, null]);
+    await close(tester);
+  });
+}

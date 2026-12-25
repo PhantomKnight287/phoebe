@@ -10,10 +10,13 @@ import '../theme/tokens.dart';
 /// A brand's logo on a white tile. [fallback] stands in, at the same size,
 /// until the logo is on the phone and whenever there is none.
 class BrandLogo extends ConsumerWidget {
-  const BrandLogo({super.key, required this.brand, required this.fallback, this.size = 36});
+  const BrandLogo({super.key, required this.brand, required this.fallback, this.size = 36, this.gap = 0});
   final Brand? brand;
   final Widget fallback;
   final double size;
+
+  /// Space after the logo, but not after [fallback].
+  final double gap;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -36,6 +39,7 @@ class BrandLogo extends ConsumerWidget {
             : Container(
                 width: size,
                 height: size,
+                margin: EdgeInsets.only(right: gap),
                 padding: EdgeInsets.all(size * 0.08),
                 decoration: BoxDecoration(
                   color: context.tokens.logoTile,

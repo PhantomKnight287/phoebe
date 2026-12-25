@@ -14,14 +14,13 @@ import '../../ui/haptics.dart';
 import '../../ui/icons.dart';
 import '../../ui/theme/tokens.dart';
 import '../../ui/theme/typography.dart';
-import '../../ui/widgets/brand_logo.dart';
 import '../../ui/widgets/brand_tile.dart';
 import '../../ui/widgets/fields.dart';
 import '../../ui/widgets/keys.dart';
 import '../../ui/widgets/picker.dart';
 import '../../ui/widgets/raised.dart';
-import '../../ui/widgets/rows.dart';
 import '../../ui/widgets/sheet.dart';
+import '../common/account_logo.dart';
 import 'bank_picker.dart';
 import 'day_picker.dart';
 
@@ -141,10 +140,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
           PickerOption<int>(
             value: a.id,
             label: accountLabel(a),
-            leading: BrandLogo(
-              brand: bankBrand(a.institution),
-              fallback: CategoryIconButton(icon: LucideIcons.creditCard, color: context.tokens.textSecondary, size: 36),
-            ),
+            leading: AccountLogo(a),
           ),
       ],
     );
@@ -274,10 +270,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
           PickerOption<int>(
             value: b.id,
             label: b.name,
-            leading: BrandLogo(
-              brand: bankBrand(b.institution),
-              fallback: CategoryIconButton(icon: LucideIcons.landmark, color: context.tokens.textSecondary, size: 36),
-            ),
+            leading: AccountLogo(b),
             subtitle: b.last4 == null ? b.institution : '${b.institution} ••${b.last4}'.trim(),
           ),
       ],

@@ -52,9 +52,12 @@ class TxnRow extends StatelessWidget {
     this.sensitive = false,
     this.transfer = false,
     this.date,
+    this.leading,
     this.onTap,
   });
 
+  /// In place of the category icon, 36 wide (a shop's logo).
+  final Widget? leading;
   final String title;
   final String caption;
   final int paise;
@@ -87,7 +90,7 @@ class TxnRow extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 58),
         child: Row(
           children: <Widget>[
-            CategoryIconButton(icon: icon, color: iconColor, size: 36),
+            leading ?? CategoryIconButton(icon: icon, color: iconColor, size: 36),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
