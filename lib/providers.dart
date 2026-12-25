@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io' show File;
 
 import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +12,7 @@ import 'data/fx/reprice.dart';
 import 'data/inbox/inbox_processor.dart';
 import 'data/inbox/raw_inbox_source.dart';
 import 'data/inbox/sms_import.dart';
+import 'data/logos/logo_store.dart';
 import 'data/notify/category_notifier.dart';
 import 'data/repositories/funds_repository.dart';
 import 'data/repositories/groups_repository.dart';
@@ -23,6 +25,7 @@ import 'data/repositories/credit_lines_repository.dart';
 import 'data/repositories/settings_repository.dart';
 import 'data/repositories/transactions_repository.dart';
 import 'data/repositories/transfers_repository.dart';
+import 'domain/brands.dart';
 import 'domain/enums.dart';
 import 'domain/parsing/parsers/all.dart';
 import 'domain/parsing/registry.dart';
@@ -42,6 +45,14 @@ final Provider<int Function()> clockProvider = Provider<int Function()>(
 
 final Provider<Authenticator> authenticatorProvider = Provider<Authenticator>(
   (Ref ref) => LocalAuthenticator(),
+);
+
+/// Null where logos are not wanted (tests): the usual icons show.
+final Provider<LogoStore?> logoStoreProvider = Provider<LogoStore?>((Ref ref) => null);
+
+/// A brand's logo file; null until it is on the phone.
+final logoProvider = FutureProvider.family<File?, Brand>(
+  (Ref ref, Brand b) async => ref.watch(logoStoreProvider)?.get(b),
 );
 
 final Provider<AccountsRepository> accountsRepositoryProvider =

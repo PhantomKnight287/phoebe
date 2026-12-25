@@ -1,3 +1,5 @@
+import 'dart:io' show Directory;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:workmanager/workmanager.dart';
@@ -8,6 +10,7 @@ import 'background/tasks.dart';
 import 'data/db/database.dart';
 import 'data/db/open.dart';
 import 'data/fx/fx_rates.dart';
+import 'data/logos/logo_store.dart';
 import 'data/repositories/transactions_repository.dart';
 import 'data/repositories/settings_repository.dart';
 import 'features/privacy/reveal.dart';
@@ -57,6 +60,7 @@ Future<void> main() async {
   runApp(
     ProviderScope(
       overrides: [
+        logoStoreProvider.overrideWithValue(LogoStore(Directory('$filesDir/logos'))),
         marketRateProvider.overrideWithValue(fetchMarketRate),
         mailPasswordProvider.overrideWithValue(const SecureMailPassword()),
         notePosterProvider.overrideWithValue(poster),

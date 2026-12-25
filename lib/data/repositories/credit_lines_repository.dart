@@ -64,7 +64,7 @@ class CreditLinesRepository {
         final int line = b.creditLineId ??
             a.creditLineId ??
             await _db.into(_db.creditLines).insert(CreditLinesCompanion.insert(
-                  name: b.name,
+                  name: '', // See `lineName`.
                   institution: Value<String>(b.institution.isEmpty ? a.institution : b.institution),
                   limitPaise: Value<int?>(b.creditLimitPaise ?? a.creditLimitPaise),
                   statementDay: Value<int?>(b.statementDay ?? a.statementDay),

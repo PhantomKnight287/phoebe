@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../domain/brands.dart';
 import '../../domain/enums.dart';
 
 /// All amounts are integer paise; all timestamps UTC epoch millis (plan §4).
@@ -29,6 +30,9 @@ class Accounts extends Table {
 
   /// Cards only (v3).
   IntColumn get creditLineId => integer().nullable().references(CreditLines, #id)();
+
+  /// Cards only, null when unknown (v9).
+  TextColumn get network => textEnum<CardNetwork>().nullable()();
   BoolColumn get isArchived => boolean().withDefault(const Constant(false))();
   IntColumn get sortOrder => integer().withDefault(const Constant(0))();
 }

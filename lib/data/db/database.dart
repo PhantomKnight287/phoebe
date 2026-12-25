@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../domain/brands.dart';
 import '../../domain/enums.dart';
 import 'seed.dart';
 import 'tables.dart';
@@ -33,13 +34,15 @@ class PhoebeDatabase extends _$PhoebeDatabase {
   /// Bump with every schema change and add a step to [_upgradeSteps].
   /// Migrations are additive: never drop or recreate user data.
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   /// `from -> to` steps, run in order.
   static final Map<int, Future<void> Function(Migrator, PhoebeDatabase)>
   _upgradeSteps = <int, Future<void> Function(Migrator, PhoebeDatabase)>{
     // v2 (M2): linked card numbers per account.
     2: (Migrator m, PhoebeDatabase db) => m.createTable(db.accountCards),
+    // v9: whose rails a card runs on.
+    9: (Migrator m, PhoebeDatabase db) => db._addColumn(m, db.accounts, db.accounts.network),
     // v8 (M7A): balances stated by the bank, and when a fund was linked.
     8: (Migrator m, PhoebeDatabase db) async {
       await db._addColumn(m, db.transactions, db.transactions.availableBalancePaise);

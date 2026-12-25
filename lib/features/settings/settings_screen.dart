@@ -473,6 +473,8 @@ class _EraseCardState extends ConsumerState<_EraseCard> {
       // The mailbox passwords live outside the database.
       await ref.read(mailPasswordProvider).clearAll();
       await eraseAllData(ref.read(databaseProvider), ref.read(rawInboxProvider));
+      await ref.read(logoStoreProvider)?.clear();
+      ref.invalidate(logoProvider);
       ref.invalidate(mailboxesProvider);
       ref.invalidate(lastRunProvider);
       ref.invalidate(smsPermissionProvider);

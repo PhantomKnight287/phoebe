@@ -21,6 +21,7 @@ class PhoebeTokens extends ThemeExtension<PhoebeTokens> {
     required this.positive,
     required this.caution,
     required this.scrim,
+    required this.logoTile,
     required this.panelLight,
     required this.inkOnLight,
     required this.creditCard,
@@ -51,6 +52,9 @@ class PhoebeTokens extends ThemeExtension<PhoebeTokens> {
 
   /// Light panel on account cards, and the ink used on it.
   final Color panelLight;
+
+  /// Behind brand logos, which are drawn for white.
+  final Color logoTile;
   final Color inkOnLight;
 
   final Color creditCard;
@@ -82,6 +86,7 @@ class PhoebeTokens extends ThemeExtension<PhoebeTokens> {
     positive: Color(0xFF17C964),
     caution: Color(0xFFF2837C),
     scrim: Color(0xB3000000),
+    logoTile: Color(0xFFFFFFFF),
     panelLight: Color(0xFFECEBEE),
     inkOnLight: Color(0xFF16151A),
     creditCard: Color(0xFF1F3F9E),

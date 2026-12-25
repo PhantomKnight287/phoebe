@@ -114,4 +114,24 @@ void main() {
     expect((await db.select(db.groups).get()).map((Group g) => g.name), <String>['House', 'Travel']);
     expect((await db.select(db.groupCategories).get()).single.categoryId, 1);
   });
+
+  test('v8 to v9 leaves every card as it was, its network unknown', () async {
+    final Directory tmp = Directory.systemTemp.createTempSync('phoebe_mig');
+    addTearDown(() => tmp.deleteSync(recursive: true));
+    final File f = File('${tmp.path}/db.sqlite');
+    final Database raw = sqlite3.open(f.path);
+    raw.execute(File('test/data/schemas/v8.sql').readAsStringSync());
+    raw.execute("INSERT INTO accounts (id, name, type, institution, last4, credit_limit_paise, due_day) "
+        "VALUES (1, 'Regalia', 'creditCard', 'HDFC Bank', '3453', 500, 5), (2, 'Cash', 'cash', '', NULL, NULL, NULL)");
+    raw.close();
+    for (int run = 0; run < 2; run++) {
+      final PhoebeDatabase db = PhoebeDatabase(NativeDatabase(f));
+      final List<Account> a = await db.select(db.accounts).get();
+      expect(a.map((Account x) => (x.name, x.last4, x.creditLimitPaise, x.dueDay, x.network)),
+          <Object>[('Regalia', '3453', 500, 5, null), ('Cash', null, null, null, null)]);
+      // As if killed before the version was written: the step runs again.
+      if (run == 0) await db.customStatement('PRAGMA user_version = 8');
+      await db.close();
+    }
+  });
 }

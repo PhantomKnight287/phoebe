@@ -579,6 +579,15 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
       'REFERENCES credit_lines (id)',
     ),
   );
+  @override
+  late final GeneratedColumnWithTypeConverter<CardNetwork?, String> network =
+      GeneratedColumn<String>(
+        'network',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      ).withConverter<CardNetwork?>($AccountsTable.$converternetworkn);
   static const VerificationMeta _isArchivedMeta = const VerificationMeta(
     'isArchived',
   );
@@ -618,6 +627,7 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
     statementDay,
     dueDay,
     creditLineId,
+    network,
     isArchived,
     sortOrder,
   ];
@@ -764,6 +774,12 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
         DriftSqlType.int,
         data['${effectivePrefix}credit_line_id'],
       ),
+      network: $AccountsTable.$converternetworkn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}network'],
+        ),
+      ),
       isArchived: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}is_archived'],
@@ -782,6 +798,10 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
 
   static JsonTypeConverter2<AccountType, String, String> $convertertype =
       const EnumNameConverter<AccountType>(AccountType.values);
+  static JsonTypeConverter2<CardNetwork, String, String> $converternetwork =
+      const EnumNameConverter<CardNetwork>(CardNetwork.values);
+  static JsonTypeConverter2<CardNetwork?, String?, String?> $converternetworkn =
+      JsonTypeConverter2.asNullable($converternetwork);
 }
 
 class Account extends DataClass implements Insertable<Account> {
@@ -797,6 +817,9 @@ class Account extends DataClass implements Insertable<Account> {
 
   /// Cards only (v3).
   final int? creditLineId;
+
+  /// Cards only, null when unknown (v9).
+  final CardNetwork? network;
   final bool isArchived;
   final int sortOrder;
   const Account({
@@ -810,6 +833,7 @@ class Account extends DataClass implements Insertable<Account> {
     this.statementDay,
     this.dueDay,
     this.creditLineId,
+    this.network,
     required this.isArchived,
     required this.sortOrder,
   });
@@ -838,6 +862,11 @@ class Account extends DataClass implements Insertable<Account> {
     if (!nullToAbsent || creditLineId != null) {
       map['credit_line_id'] = Variable<int>(creditLineId);
     }
+    if (!nullToAbsent || network != null) {
+      map['network'] = Variable<String>(
+        $AccountsTable.$converternetworkn.toSql(network),
+      );
+    }
     map['is_archived'] = Variable<bool>(isArchived);
     map['sort_order'] = Variable<int>(sortOrder);
     return map;
@@ -865,6 +894,9 @@ class Account extends DataClass implements Insertable<Account> {
       creditLineId: creditLineId == null && nullToAbsent
           ? const Value.absent()
           : Value(creditLineId),
+      network: network == null && nullToAbsent
+          ? const Value.absent()
+          : Value(network),
       isArchived: Value(isArchived),
       sortOrder: Value(sortOrder),
     );
@@ -890,6 +922,9 @@ class Account extends DataClass implements Insertable<Account> {
       statementDay: serializer.fromJson<int?>(json['statementDay']),
       dueDay: serializer.fromJson<int?>(json['dueDay']),
       creditLineId: serializer.fromJson<int?>(json['creditLineId']),
+      network: $AccountsTable.$converternetworkn.fromJson(
+        serializer.fromJson<String?>(json['network']),
+      ),
       isArchived: serializer.fromJson<bool>(json['isArchived']),
       sortOrder: serializer.fromJson<int>(json['sortOrder']),
     );
@@ -910,6 +945,9 @@ class Account extends DataClass implements Insertable<Account> {
       'statementDay': serializer.toJson<int?>(statementDay),
       'dueDay': serializer.toJson<int?>(dueDay),
       'creditLineId': serializer.toJson<int?>(creditLineId),
+      'network': serializer.toJson<String?>(
+        $AccountsTable.$converternetworkn.toJson(network),
+      ),
       'isArchived': serializer.toJson<bool>(isArchived),
       'sortOrder': serializer.toJson<int>(sortOrder),
     };
@@ -926,6 +964,7 @@ class Account extends DataClass implements Insertable<Account> {
     Value<int?> statementDay = const Value.absent(),
     Value<int?> dueDay = const Value.absent(),
     Value<int?> creditLineId = const Value.absent(),
+    Value<CardNetwork?> network = const Value.absent(),
     bool? isArchived,
     int? sortOrder,
   }) => Account(
@@ -941,6 +980,7 @@ class Account extends DataClass implements Insertable<Account> {
     statementDay: statementDay.present ? statementDay.value : this.statementDay,
     dueDay: dueDay.present ? dueDay.value : this.dueDay,
     creditLineId: creditLineId.present ? creditLineId.value : this.creditLineId,
+    network: network.present ? network.value : this.network,
     isArchived: isArchived ?? this.isArchived,
     sortOrder: sortOrder ?? this.sortOrder,
   );
@@ -966,6 +1006,7 @@ class Account extends DataClass implements Insertable<Account> {
       creditLineId: data.creditLineId.present
           ? data.creditLineId.value
           : this.creditLineId,
+      network: data.network.present ? data.network.value : this.network,
       isArchived: data.isArchived.present
           ? data.isArchived.value
           : this.isArchived,
@@ -986,6 +1027,7 @@ class Account extends DataClass implements Insertable<Account> {
           ..write('statementDay: $statementDay, ')
           ..write('dueDay: $dueDay, ')
           ..write('creditLineId: $creditLineId, ')
+          ..write('network: $network, ')
           ..write('isArchived: $isArchived, ')
           ..write('sortOrder: $sortOrder')
           ..write(')'))
@@ -1004,6 +1046,7 @@ class Account extends DataClass implements Insertable<Account> {
     statementDay,
     dueDay,
     creditLineId,
+    network,
     isArchived,
     sortOrder,
   );
@@ -1021,6 +1064,7 @@ class Account extends DataClass implements Insertable<Account> {
           other.statementDay == this.statementDay &&
           other.dueDay == this.dueDay &&
           other.creditLineId == this.creditLineId &&
+          other.network == this.network &&
           other.isArchived == this.isArchived &&
           other.sortOrder == this.sortOrder);
 }
@@ -1036,6 +1080,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
   final Value<int?> statementDay;
   final Value<int?> dueDay;
   final Value<int?> creditLineId;
+  final Value<CardNetwork?> network;
   final Value<bool> isArchived;
   final Value<int> sortOrder;
   const AccountsCompanion({
@@ -1049,6 +1094,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     this.statementDay = const Value.absent(),
     this.dueDay = const Value.absent(),
     this.creditLineId = const Value.absent(),
+    this.network = const Value.absent(),
     this.isArchived = const Value.absent(),
     this.sortOrder = const Value.absent(),
   });
@@ -1063,6 +1109,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     this.statementDay = const Value.absent(),
     this.dueDay = const Value.absent(),
     this.creditLineId = const Value.absent(),
+    this.network = const Value.absent(),
     this.isArchived = const Value.absent(),
     this.sortOrder = const Value.absent(),
   }) : name = Value(name),
@@ -1078,6 +1125,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     Expression<int>? statementDay,
     Expression<int>? dueDay,
     Expression<int>? creditLineId,
+    Expression<String>? network,
     Expression<bool>? isArchived,
     Expression<int>? sortOrder,
   }) {
@@ -1093,6 +1141,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
       if (statementDay != null) 'statement_day': statementDay,
       if (dueDay != null) 'due_day': dueDay,
       if (creditLineId != null) 'credit_line_id': creditLineId,
+      if (network != null) 'network': network,
       if (isArchived != null) 'is_archived': isArchived,
       if (sortOrder != null) 'sort_order': sortOrder,
     });
@@ -1109,6 +1158,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     Value<int?>? statementDay,
     Value<int?>? dueDay,
     Value<int?>? creditLineId,
+    Value<CardNetwork?>? network,
     Value<bool>? isArchived,
     Value<int>? sortOrder,
   }) {
@@ -1123,6 +1173,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
       statementDay: statementDay ?? this.statementDay,
       dueDay: dueDay ?? this.dueDay,
       creditLineId: creditLineId ?? this.creditLineId,
+      network: network ?? this.network,
       isArchived: isArchived ?? this.isArchived,
       sortOrder: sortOrder ?? this.sortOrder,
     );
@@ -1163,6 +1214,11 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     if (creditLineId.present) {
       map['credit_line_id'] = Variable<int>(creditLineId.value);
     }
+    if (network.present) {
+      map['network'] = Variable<String>(
+        $AccountsTable.$converternetworkn.toSql(network.value),
+      );
+    }
     if (isArchived.present) {
       map['is_archived'] = Variable<bool>(isArchived.value);
     }
@@ -1185,6 +1241,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
           ..write('statementDay: $statementDay, ')
           ..write('dueDay: $dueDay, ')
           ..write('creditLineId: $creditLineId, ')
+          ..write('network: $network, ')
           ..write('isArchived: $isArchived, ')
           ..write('sortOrder: $sortOrder')
           ..write(')'))
@@ -8528,6 +8585,7 @@ typedef $$AccountsTableCreateCompanionBuilder = AccountsCompanion Function({
   Value<int?> statementDay,
   Value<int?> dueDay,
   Value<int?> creditLineId,
+  Value<CardNetwork?> network,
   Value<bool> isArchived,
   Value<int> sortOrder,
 });
@@ -8542,6 +8600,7 @@ typedef $$AccountsTableUpdateCompanionBuilder = AccountsCompanion Function({
   Value<int?> statementDay,
   Value<int?> dueDay,
   Value<int?> creditLineId,
+  Value<CardNetwork?> network,
   Value<bool> isArchived,
   Value<int> sortOrder,
 });
@@ -8657,6 +8716,12 @@ class $$AccountsTableFilterComposer
   ColumnFilters<int> get dueDay => $composableBuilder(
     column: $table.dueDay,
     builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<CardNetwork?, CardNetwork, String>
+  get network => $composableBuilder(
+    column: $table.network,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
   );
 
   ColumnFilters<bool> get isArchived => $composableBuilder(
@@ -8797,6 +8862,11 @@ class $$AccountsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get network => $composableBuilder(
+    column: $table.network,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get isArchived => $composableBuilder(
     column: $table.isArchived,
     builder: (column) => ColumnOrderings(column),
@@ -8874,6 +8944,9 @@ class $$AccountsTableAnnotationComposer
 
   GeneratedColumn<int> get dueDay =>
       $composableBuilder(column: $table.dueDay, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<CardNetwork?, String> get network =>
+      $composableBuilder(column: $table.network, builder: (column) => column);
 
   GeneratedColumn<bool> get isArchived => $composableBuilder(
     column: $table.isArchived,
@@ -8999,6 +9072,7 @@ class $$AccountsTableTableManager
                 Value<int?> statementDay = const Value.absent(),
                 Value<int?> dueDay = const Value.absent(),
                 Value<int?> creditLineId = const Value.absent(),
+                Value<CardNetwork?> network = const Value.absent(),
                 Value<bool> isArchived = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
               }) => AccountsCompanion(
@@ -9012,6 +9086,7 @@ class $$AccountsTableTableManager
                 statementDay: statementDay,
                 dueDay: dueDay,
                 creditLineId: creditLineId,
+                network: network,
                 isArchived: isArchived,
                 sortOrder: sortOrder,
               ),
@@ -9027,6 +9102,7 @@ class $$AccountsTableTableManager
                 Value<int?> statementDay = const Value.absent(),
                 Value<int?> dueDay = const Value.absent(),
                 Value<int?> creditLineId = const Value.absent(),
+                Value<CardNetwork?> network = const Value.absent(),
                 Value<bool> isArchived = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
               }) => AccountsCompanion.insert(
@@ -9040,6 +9116,7 @@ class $$AccountsTableTableManager
                 statementDay: statementDay,
                 dueDay: dueDay,
                 creditLineId: creditLineId,
+                network: network,
                 isArchived: isArchived,
                 sortOrder: sortOrder,
               ),
