@@ -562,6 +562,12 @@ domain logic can be built against hand-written `ParsedTxn` objects).
   `GlobalMaterialLocalizations` that `material_ui` ships (no new dependency).
   Weeks start on Sunday for India: that is the region's own standard.
 
+- 2026-12-25 **Logo** (user asked): a "P" that is also a bird, since a phoebe
+  is one. Sources in `assets/brand/` (not bundled in the app); Android's in
+  `ic_launcher_foreground.xml`, `ic_notification.xml` and
+  `values/ic_launcher_colors.xml`. Lime `#C8F59C` ground, ink `#0F2A0A`. It is
+  the logo only: plan §8's "no mascots" still holds inside the app.
+
 ## Repo map
 
 ```
