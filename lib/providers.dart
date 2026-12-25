@@ -10,6 +10,7 @@ import 'data/inbox/inbox_processor.dart';
 import 'data/inbox/raw_inbox_source.dart';
 import 'data/inbox/sms_import.dart';
 import 'data/notify/category_notifier.dart';
+import 'data/repositories/funds_repository.dart';
 import 'data/repositories/groups_repository.dart';
 import 'data/repositories/raw_events_repository.dart';
 import 'data/repositories/accounts_repository.dart';
@@ -225,6 +226,16 @@ final Provider<GroupsRepository> groupsRepositoryProvider =
 final StreamProvider<GroupBook> groupsProvider =
     StreamProvider<GroupBook>((Ref ref) => ref.watch(groupsRepositoryProvider).watch());
 
+final Provider<FundsRepository> fundsRepositoryProvider = Provider<FundsRepository>(
+  (Ref ref) => FundsRepository(ref.watch(databaseProvider), now: ref.watch(clockProvider)),
+);
+
+final StreamProvider<FundBook> fundsProvider =
+    StreamProvider<FundBook>((Ref ref) => ref.watch(fundsRepositoryProvider).watch());
+
+final StreamProvider<List<FundAsk>> fundQuestionsProvider =
+    StreamProvider<List<FundAsk>>((Ref ref) => ref.watch(fundsRepositoryProvider).watchQuestions());
+
 /// Every transaction, for a trip that spans months.
 final allTransactionsProvider = StreamProvider.autoDispose<List<TxnView>>(
   (Ref ref) => ref.watch(transactionsRepositoryProvider).watch(),
@@ -328,6 +339,7 @@ Future<void> processInboxNow(WidgetRef ref) async {
     final bool ran = await ref.read(inboxProcessorProvider).run(ref.read(rawInboxProvider));
     debugPrint('Phoebe: process_inbox ${ran ? 'ran in ${sw.elapsedMilliseconds} ms' : 'skipped (another run holds the lock)'}');
     await repriceEstimates(db, ref.read(marketRateProvider));
+    await ref.read(fundsRepositoryProvider).applyAutomatic();
     if (!ran) {
       // The holder may be a run that was killed; its lock goes stale, so
       // try once more after that instead of waiting for the next resume.

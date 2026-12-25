@@ -45,29 +45,34 @@ class GroupsRepository {
   final PhoebeDatabase _db;
 
   Stream<GroupBook> watch() => _db
-          .customSelect(
-        'SELECT 1',
+      .customSelect(
+        // Drift shares streams with equal SQL, whatever they read, so each of
+        // these needs text of its own.
+        "SELECT 'groups'",
         readsFrom: <ResultSetImplementation<dynamic, dynamic>>{_db.groups, _db.groupCategories, _db.groupOverrides},
       )
-          .watch()
-          .asyncMap((_) async {
-        final Map<int, Set<int>> cats = <int, Set<int>>{};
-        for (final GroupCategory c in await _db.select(_db.groupCategories).get()) {
-          cats.putIfAbsent(c.groupId, () => <int>{}).add(c.categoryId);
-        }
-        final Map<int, Map<int, GroupOverrideMode>> over = <int, Map<int, GroupOverrideMode>>{};
-        for (final GroupOverride o in await _db.select(_db.groupOverrides).get()) {
-          over.putIfAbsent(o.groupId, () => <int, GroupOverrideMode>{})[o.transactionId] = o.mode;
-        }
-        final List<Group> groups = await (_db.select(_db.groups)
+      .watch()
+      .asyncMap((_) => load());
+
+  Future<GroupBook> load() async {
+    final Map<int, Set<int>> cats = <int, Set<int>>{};
+    for (final GroupCategory c in await _db.select(_db.groupCategories).get()) {
+      cats.putIfAbsent(c.groupId, () => <int>{}).add(c.categoryId);
+    }
+    final Map<int, Map<int, GroupOverrideMode>> over = <int, Map<int, GroupOverrideMode>>{};
+    for (final GroupOverride o in await _db.select(_db.groupOverrides).get()) {
+      over.putIfAbsent(o.groupId, () => <int, GroupOverrideMode>{})[o.transactionId] = o.mode;
+    }
+    final List<Group> groups =
+        await (_db.select(_db.groups)
               ..where((Groups g) => g.isArchived.equals(false))
               ..orderBy(<OrderClauseGenerator<Groups>>[
                 (Groups g) => OrderingTerm.asc(g.sortOrder),
                 (Groups g) => OrderingTerm.asc(g.id),
               ]))
             .get();
-        return GroupBook(groups, cats, over);
-      });
+    return GroupBook(groups, cats, over);
+  }
 
   /// Adds a group, or changes the one with [id]. A trip ([GroupKind.event])
   /// needs dates ([endsAt] exclusive); with [everything] it holds all
@@ -82,64 +87,64 @@ class GroupsRepository {
     int? startsAt,
     int? endsAt,
     bool everything = false,
-  }) =>
-      _db.transaction(() async {
-        final String n = name.trim().replaceAll(RegExp(r'\s+'), ' ');
-        if (n.isEmpty) throw ArgumentError.value(name, 'name', 'Give the group a name');
-        final List<Group> all = await _db.select(_db.groups).get();
-        if (all.any((Group g) => g.id != id && g.name.toLowerCase() == n.toLowerCase())) {
-          throw ArgumentError.value(name, 'name', 'There is already a group called "$n"');
-        }
-        final bool trip = kind == GroupKind.event;
-        if (trip && (startsAt == null || endsAt == null || endsAt <= startsAt)) {
-          throw ArgumentError.value(endsAt, 'endsAt', 'The last day must not be before the first');
-        }
-        final GroupsCompanion row = GroupsCompanion(
-          name: Value<String>(n),
-          icon: Value<String>(icon),
-          colorToken: Value<String>(colorToken),
-          kind: Value<GroupKind>(kind),
-          startsAt: Value<int?>(trip ? startsAt : null),
-          endsAt: Value<int?>(trip ? endsAt : null),
-          autoTagActive: Value<bool>(trip && everything),
-        );
-        final int gid;
-        if (id == null) {
-          gid = await _db.into(_db.groups).insert(row.copyWith(sortOrder: Value<int>(all.length)));
-        } else {
-          gid = id;
-          await (_db.update(_db.groups)..where((Groups g) => g.id.equals(id))).write(row);
-        }
-        await (_db.delete(_db.groupCategories)..where((GroupCategories c) => c.groupId.equals(gid))).go();
-        for (final int c in trip ? const <int>{} : categoryIds) {
-          await _db.into(_db.groupCategories).insert(GroupCategoriesCompanion.insert(groupId: gid, categoryId: c));
-        }
-        return gid;
-      });
+  }) => _db.transaction(() async {
+    final String n = name.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (n.isEmpty) throw ArgumentError.value(name, 'name', 'Give the group a name');
+    final List<Group> all = await _db.select(_db.groups).get();
+    if (all.any((Group g) => g.id != id && g.name.toLowerCase() == n.toLowerCase())) {
+      throw ArgumentError.value(name, 'name', 'There is already a group called "$n"');
+    }
+    final bool trip = kind == GroupKind.event;
+    if (trip && (startsAt == null || endsAt == null || endsAt <= startsAt)) {
+      throw ArgumentError.value(endsAt, 'endsAt', 'The last day must not be before the first');
+    }
+    final GroupsCompanion row = GroupsCompanion(
+      name: Value<String>(n),
+      icon: Value<String>(icon),
+      colorToken: Value<String>(colorToken),
+      kind: Value<GroupKind>(kind),
+      startsAt: Value<int?>(trip ? startsAt : null),
+      endsAt: Value<int?>(trip ? endsAt : null),
+      autoTagActive: Value<bool>(trip && everything),
+    );
+    final int gid;
+    if (id == null) {
+      gid = await _db.into(_db.groups).insert(row.copyWith(sortOrder: Value<int>(all.length)));
+    } else {
+      gid = id;
+      await (_db.update(_db.groups)..where((Groups g) => g.id.equals(id))).write(row);
+    }
+    await (_db.delete(_db.groupCategories)..where((GroupCategories c) => c.groupId.equals(gid))).go();
+    for (final int c in trip ? const <int>{} : categoryIds) {
+      await _db.into(_db.groupCategories).insert(GroupCategoriesCompanion.insert(groupId: gid, categoryId: c));
+    }
+    return gid;
+  });
 
   /// Puts a payment in or takes it out by hand; null leaves it to the
   /// group's own rule again.
   Future<void> setOverride(int groupId, int txnId, GroupOverrideMode? mode) async {
     if (mode == null) {
-      await (_db.delete(_db.groupOverrides)
-            ..where((GroupOverrides o) => o.groupId.equals(groupId) & o.transactionId.equals(txnId)))
-          .go();
+      await (_db.delete(
+        _db.groupOverrides,
+      )..where((GroupOverrides o) => o.groupId.equals(groupId) & o.transactionId.equals(txnId))).go();
     } else {
-      await _db.into(_db.groupOverrides).insertOnConflictUpdate(
-            GroupOverridesCompanion.insert(groupId: groupId, transactionId: txnId, mode: mode),
-          );
+      await _db
+          .into(_db.groupOverrides)
+          .insertOnConflictUpdate(GroupOverridesCompanion.insert(groupId: groupId, transactionId: txnId, mode: mode));
     }
   }
 
   /// Removes the group; its payments stay.
   Future<void> delete(int id) => _db.transaction(() async {
-        await (_db.delete(_db.groupOverrides)..where((GroupOverrides o) => o.groupId.equals(id))).go();
-        await (_db.delete(_db.groupCategories)..where((GroupCategories c) => c.groupId.equals(id))).go();
-        await (_db.delete(_db.budgets)
-              ..where((Budgets b) => b.scope.equals(BudgetScope.group.name) & b.scopeId.equals(id)))
-            .go();
-        await (_db.update(_db.funds)..where((Funds f) => f.linkedGroupId.equals(id)))
-            .write(const FundsCompanion(linkedGroupId: Value<int?>(null)));
-        await (_db.delete(_db.groups)..where((Groups g) => g.id.equals(id))).go();
-      });
+    await (_db.delete(_db.groupOverrides)..where((GroupOverrides o) => o.groupId.equals(id))).go();
+    await (_db.delete(_db.groupCategories)..where((GroupCategories c) => c.groupId.equals(id))).go();
+    await (_db.delete(
+      _db.budgets,
+    )..where((Budgets b) => b.scope.equals(BudgetScope.group.name) & b.scopeId.equals(id))).go();
+    await (_db.update(
+      _db.funds,
+    )..where((Funds f) => f.linkedGroupId.equals(id))).write(const FundsCompanion(linkedGroupId: Value<int?>(null)));
+    await (_db.delete(_db.groups)..where((Groups g) => g.id.equals(id))).go();
+  });
 }

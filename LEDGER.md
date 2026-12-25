@@ -32,7 +32,7 @@ Last updated: 2026-12-23 (M4 categorisation session). Update the date each time.
 | M5 Transfers and credit cards | **Code and tests done**; checking on the phone (checklist below) |
 | M6 Email (IMAP) | Not started. Needs user email samples |
 | M7 Home and Insights (and widgets) | **Done in code and tests** (2026-12-25); widgets drawn on the phone, not yet placed by the user |
-| M7A Groups and Funds | Not started |
+| M7A Groups and Funds | **Done in code and tests** (2026-12-25); user to try |
 | M8 Statements, backup, polish | Not started. Needs a real card statement |
 
 ## Current milestone: M2 (SMS capture, parser framework, debug inbox)
@@ -503,6 +503,19 @@ domain logic can be built against hand-written `ParsedTxn` objects).
   many words; an attempt to do it unasked was stopped.
 - Do not drive the phone with taps while the user is using it: check first.
 
+- 2026-12-25 **M7A**. Groups: membership is computed (`GroupBook.contains`):
+  by hand, else by category, or for a trip by its dates, so trip mode needs no
+  tagging and no notification. Funds: `FundsRepository`, labels only, never
+  touching accounts. `pay` takes at most what the fund has; `unpay` and "No"
+  go to `fund_declined` so auto and ask leave it alone; only payments since
+  `funds.linked_at` count.
+- Bank balances now start from the balance the bank last stated
+  (`transactions.available_balance_paise`, v8), like card limits do.
+- Left out of the plan on purpose, tell the user if it comes up: multi-select
+  "Add to group" in Activity, the trip notification, and the salary
+  notification (the user finds notifications annoying; "Set money aside" is
+  always there instead).
+
 ## Repo map
 
 ```
@@ -552,6 +565,10 @@ assets/fonts/      Geist (OFL licence included)
   Paid-from-fund row, merchant rule toggle, Sources list, Review row on Home.
 
 ## Gotchas learned
+
+- **Drift shares query streams by SQL text**, ignoring `readsFrom`. Two
+  `customSelect('SELECT 1', readsFrom: ...).watch()` are one stream that
+  listens to the first one's tables only. Give each its own text.
 
 - Widget tests with Drift: `await tester.runAsync(Future.delayed(50ms))` then
   `pump` to let streams deliver; do not `await db.close()` in teardown (hangs).

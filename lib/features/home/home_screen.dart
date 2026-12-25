@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/db/database.dart';
+import '../../data/repositories/funds_repository.dart';
 import '../../data/repositories/transactions_repository.dart';
 import '../../domain/time.dart';
 import '../../providers.dart';
@@ -51,7 +52,9 @@ class HomeScreen extends ConsumerWidget {
         ref.watch(needsCategoryProvider).value?.where((TxnView v) => v.txn.occurredAt >= reviewSince(now)).length ?? 0;
     final int others =
         (ref.watch(billQuestionsProvider).value?.length ?? 0) +
-        (ref.watch(shareSuggestionsProvider).value?.length ?? 0);
+        (ref.watch(shareSuggestionsProvider).value?.length ?? 0) +
+        (ref.watch(fundQuestionsProvider).value?.length ?? 0);
+    final FundBook? funds = ref.watch(fundsProvider).value;
     final int today = istStartOfDay(now);
 
     String? nameOf(int? id) => cats.where((Category c) => c.id == id).firstOrNull?.name;
@@ -138,6 +141,26 @@ class HomeScreen extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.only(top: 14),
               child: _ReviewRow(categories: waiting, others: others),
+            ),
+          if (funds != null && funds.funds.isNotEmpty)
+            Semantics(
+              button: true,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapDown: (_) => Haptics.light(),
+                onTap: () => onOpenTab(3),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: Dim.minTouch),
+                  child: Row(
+                    children: <Widget>[
+                      Expanded(child: Text('Set aside in funds', style: PhoebeText.label(t))),
+                      AmountText(funds.setAside, sensitive: true, whole: true, style: PhoebeText.label(t).copyWith(color: t.textPrimary)),
+                      const SizedBox(width: 4),
+                      Icon(LucideIcons.chevronRight, size: 16, color: t.textTertiary),
+                    ],
+                  ),
+                ),
+              ),
             ),
           const SizedBox(height: 20),
           SectionHeader(

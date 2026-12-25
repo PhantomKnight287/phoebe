@@ -5,9 +5,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phoebe/data/db/database.dart';
 import 'package:phoebe/data/db/tables.dart';
+import 'package:phoebe/data/repositories/funds_repository.dart';
+import 'package:phoebe/data/repositories/groups_repository.dart';
 import 'package:phoebe/data/repositories/transfers_repository.dart';
 import 'package:phoebe/domain/enums.dart';
 import 'package:phoebe/features/accounts/accounts_screen.dart';
+import 'package:phoebe/features/funds/funds.dart';
 import 'package:phoebe/features/home/home_screen.dart';
 import 'package:phoebe/features/review/review_screen.dart';
 import 'package:phoebe/features/transactions/txn_detail_screen.dart';
@@ -335,6 +338,32 @@ void main() {
     await settle(tester);
     expect(find.descendant(of: find.byType(AccountScreen), matching: find.text('Shop')), findsOneWidget);
     expect(find.descendant(of: find.byType(AccountScreen), matching: find.text('••1270')), findsOneWidget, reason: 'which account, in full');
+    await teardown(tester);
+  });
+
+  testWidgets('funds: make one, fill it, and pay a trip from it through Review', (WidgetTester tester) async {
+    late int fund;
+    await seed(tester, () async {
+      final GroupsRepository g = GroupsRepository(db);
+      final Group travel = (await g.watch().first).groups.firstWhere((Group x) => x.name == 'Travel');
+      final Category c = (await db.select(db.categories).get()).firstWhere((Category x) => x.name == 'Travel');
+      fund = await FundsRepository(db, now: () => 500).save(name: 'Holidays', icon: 'plane', colorToken: 'teal', linkedGroupId: travel.id);
+      await FundsRepository(db, now: () => 500).add(fund, 1000000);
+      final int t = await spend('INDIGO', 800000);
+      await (db.update(db.transactions)..where((Transactions x) => x.id.equals(t))).write(TransactionsCompanion(categoryId: Value<int?>(c.id), confidence: const Value<int>(100)));
+    });
+    await pump(tester, (_) => const ReviewScreen());
+    expect(find.text('Pay from Holidays?'), findsOneWidget);
+    await tester.tap(find.text('Yes'));
+    await settle(tester);
+    await settle(tester);
+    expect(find.text('Nothing to review.'), findsOneWidget);
+    await pump(tester, (_) => FundScreen(fundId: fund));
+    expect(find.textContaining('2,000'), findsNothing, reason: 'hidden until unlocked');
+    PrivacyScope.of(tester.element(find.byType(FundScreen))).reveal();
+    await tester.pump();
+    expect(find.text('₹2,000'), findsOneWidget);
+    expect(find.text('Indigo'), findsOneWidget);
     await teardown(tester);
   });
 

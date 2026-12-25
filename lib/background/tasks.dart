@@ -7,6 +7,7 @@ import '../data/fx/reprice.dart';
 import '../data/inbox/inbox_processor.dart';
 import '../data/notify/category_notifier.dart';
 import '../data/repositories/categorization_repository.dart';
+import '../data/repositories/funds_repository.dart';
 import '../data/repositories/settings_repository.dart';
 import '../domain/parsing/parsers/all.dart';
 import '../domain/parsing/registry.dart';
@@ -74,6 +75,7 @@ Future<bool> runProcessInbox(String filesDir) async {
     await InboxProcessor(db, ParserRegistry(allParsers))
         .run(SqliteRawInbox('$filesDir/${SqliteRawInbox.fileName}'));
     await repriceEstimates(db, fetchMarketRate);
+    await FundsRepository(db).applyAutomatic();
     await _syncNotes(db, filesDir);
     await updateHomeWidgets(db);
     return true;

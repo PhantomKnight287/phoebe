@@ -17,24 +17,34 @@ String _whole(int paise) => formatRupees((paise / 100).round() * 100);
 String budgetLabel(BudgetStatus b) =>
     b.over ? '${_whole(-b.left)} over ${_whole(b.budget)}' : '${_whole(b.left)} left of ${_whole(b.budget)}';
 
-/// Asks for a monthly budget: a new amount, 0 to remove it, null if
-/// dismissed or not an amount.
-Future<void> editBudget(BuildContext context, WidgetRef ref, {int? categoryId, int? groupId, required String name, int? now}) async {
+/// Asks for an amount in rupees. Null if dismissed or not an amount; an
+/// empty field is 0.
+Future<int?> askAmount(BuildContext context, {required String title, required String save, String hint = 'Amount in rupees', int? now}) async {
   final String? typed = await showNoteEditor(
     context,
-    now == null ? '' : '${now ~/ 100}',
-    title: 'Monthly budget for $name',
-    hint: 'Amount in rupees. Empty for no budget',
-    saveLabel: 'Save budget',
+    now == null || now == 0 ? '' : '${now ~/ 100}',
+    title: title,
+    hint: hint,
+    saveLabel: save,
     numeric: true,
   );
-  if (typed == null) return;
+  if (typed == null) return null;
   final String digits = typed.replaceAll(RegExp(r'[₹,\s]'), '');
-  final int? paise = digits.isEmpty ? null : parseRupeesToPaise(digits);
-  if (digits.isNotEmpty && paise == null) {
-    Haptics.heavy();
-    return;
-  }
+  final int? paise = digits.isEmpty ? 0 : parseRupeesToPaise(digits);
+  if (paise == null) Haptics.heavy();
+  return paise;
+}
+
+/// Asks for a monthly budget and stores it; an empty field removes it.
+Future<void> editBudget(BuildContext context, WidgetRef ref, {int? categoryId, int? groupId, required String name, int? now}) async {
+  final int? paise = await askAmount(
+    context,
+    title: 'Monthly budget for $name',
+    hint: 'Amount in rupees. Empty for no budget',
+    save: 'Save budget',
+    now: now,
+  );
+  if (paise == null) return;
   await ref.read(budgetsRepositoryProvider).set(categoryId, paise == 0 ? null : paise, groupId: groupId);
   await Haptics.success();
 }

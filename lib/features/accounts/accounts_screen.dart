@@ -19,10 +19,11 @@ import '../../ui/widgets/raised.dart';
 import '../../ui/widgets/rows.dart';
 import '../../ui/widgets/sheet.dart';
 import '../transactions/txn_list_page.dart';
+import '../funds/funds.dart';
 import '../privacy/reveal.dart';
 import 'account_form_screen.dart';
 
-/// Tab 4: Accounts | Funds. Funds arrive with M7A, so that side is empty now.
+/// Tab 4: Accounts | Funds.
 class AccountsScreen extends ConsumerStatefulWidget {
   const AccountsScreen({super.key});
 
@@ -75,9 +76,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
           ),
           Expanded(
             child: _segment == 1
-                ? const Center(
-                    child: EmptyState(message: 'Funds, for money you set aside, are coming soon.'),
-                  )
+                ? const FundsTab()
                 : summaries.when(
                     skipLoadingOnReload: true,
                     loading: () => const SizedBox.shrink(),

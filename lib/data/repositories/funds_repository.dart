@@ -66,7 +66,7 @@ class FundsRepository {
       );
 
   Stream<FundBook> watch() => _db
-      .customSelect('SELECT 1', readsFrom: <ResultSetImplementation<dynamic, dynamic>>{_db.funds, _db.fundEntries})
+      .customSelect("SELECT 'funds'", readsFrom: <ResultSetImplementation<dynamic, dynamic>>{_db.funds, _db.fundEntries})
       .watch()
       .asyncMap((_) => _load());
 
@@ -201,7 +201,7 @@ class FundsRepository {
         .where((Fund f) => f.spendMode == mode && f.linkedGroupId != null && f.linkedAt != null)
         .toList();
     if (funds.isEmpty) return const <FundAsk>[];
-    final GroupBook groups = await GroupsRepository(_db).watch().first;
+    final GroupBook groups = await GroupsRepository(_db).load();
     final Set<int> no = await _declined();
     final int since = funds.map((Fund f) => f.linkedAt!).reduce((int a, int b) => a < b ? a : b);
     final List<TxnView> rows = await TransactionsRepository(_db).watch(from: since).first;
@@ -224,7 +224,7 @@ class FundsRepository {
   /// "Pay from this fund?", newest first. A fund with nothing in it does not
   /// ask.
   Stream<List<FundAsk>> watchQuestions() => _db
-      .customSelect('SELECT 1', readsFrom: <ResultSetImplementation<dynamic, dynamic>>{
+      .customSelect("SELECT 'fund questions'", readsFrom: <ResultSetImplementation<dynamic, dynamic>>{
         _db.funds, _db.fundEntries, _db.transactions, _db.groups, _db.groupCategories, _db.groupOverrides,
       })
       .watch()

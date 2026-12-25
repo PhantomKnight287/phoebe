@@ -5,6 +5,7 @@ import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/db/database.dart';
+import '../../data/repositories/funds_repository.dart';
 import '../../data/repositories/groups_repository.dart';
 import '../../data/repositories/transactions_repository.dart';
 import '../../data/repositories/transfers_repository.dart';
@@ -26,6 +27,7 @@ import '../../ui/widgets/rows.dart';
 import '../categories/category_form_screen.dart';
 import '../common/category_picker.dart';
 import '../common/txn_format.dart';
+import '../funds/funds.dart';
 import '../groups/groups.dart';
 import '../privacy/reveal.dart';
 import 'add_transaction_screen.dart';
@@ -129,6 +131,7 @@ class _TxnDetailScreenState extends ConsumerState<TxnDetailScreen> {
                   if (<TxnKind>{TxnKind.expense, TxnKind.fee, TxnKind.refund}.contains(v.txn.kind)) ...<Widget>[
                     _GroupsCard(v),
                     const SizedBox(height: 10),
+                    if (v.txn.direction == TxnDirection.debit) _FundCard(v),
                   ],
                   _NoteCard(note: v.txn.note.trim(), onTap: () => _editNote(context, ref, v)),
                   const SizedBox(height: 10),
@@ -586,6 +589,43 @@ class _IconLine extends StatelessWidget {
           ],
         ),
       );
+}
+
+/// The fund that paid, if the user has funds; tap to change it.
+class _FundCard extends ConsumerWidget {
+  const _FundCard(this.view);
+  final TxnView view;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final PhoebeTokens t = context.tokens;
+    final FundBook? book = ref.watch(fundsProvider).value;
+    if (book == null || book.funds.isEmpty) return const SizedBox.shrink();
+    final FundEntry? paid = book.paidFor(view.txn.id);
+    final String? name = paid == null ? null : book.byId(paid.fundId)?.name;
+    final bool partly = paid != null && paid.amountPaise < view.spendPaise;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: RaisedCard(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        onTap: () => pickFundFor(context, ref, view),
+        child: _IconLine(
+          icon: LucideIcons.piggyBank,
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  name == null ? 'Pay from a fund' : (partly ? 'Partly paid from $name' : 'Paid from $name'),
+                  style: PhoebeText.body(t).copyWith(color: name == null ? t.textTertiary : null),
+                ),
+              ),
+              Icon(LucideIcons.chevronRight, size: 16, color: t.textTertiary),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// The groups this payment is in; tap to change them.

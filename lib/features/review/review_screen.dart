@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/db/database.dart';
 import '../../data/repositories/categorization_repository.dart';
 import '../../data/repositories/credit_lines_repository.dart';
+import '../../data/repositories/funds_repository.dart';
 import '../../data/repositories/transactions_repository.dart';
 import '../../data/repositories/transfers_repository.dart';
 import '../../domain/money.dart';
@@ -37,6 +38,9 @@ class ReviewScreen extends ConsumerStatefulWidget {
 class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   bool _older = false;
 
+  /// Years of old ones can wait behind the button; draw them in steps.
+  int _shown = 50;
+
   @override
   void initState() {
     super.initState();
@@ -64,6 +68,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         _older ? all : all.where((ReviewItem i) => i.newest.txn.occurredAt >= since).toList();
     final int older = all.length - items.length;
     final List<BillAsk> bills = ref.watch(billQuestionsProvider).value ?? const <BillAsk>[];
+    final List<FundAsk> asks = ref.watch(fundQuestionsProvider).value ?? const <FundAsk>[];
     final List<ShareSuggestion> shares =
         ref.watch(shareSuggestionsProvider).value ?? const <ShareSuggestion>[];
     final List<Category> top = ref.watch(_topProvider).value ?? const <Category>[];
@@ -96,7 +101,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
             Expanded(
               child: waiting == null
                   ? const SizedBox.shrink()
-                  : items.isEmpty && bills.isEmpty && shares.isEmpty
+                  : items.isEmpty && bills.isEmpty && shares.isEmpty && asks.isEmpty
                       ? Center(
                           child: EmptyState(
                             message: older == 0 ? 'Nothing to review.' : 'Nothing recent to review.',
@@ -104,20 +109,22 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                             onAction: () => setState(() => _older = true),
                           ),
                         )
-                      : ListView.builder(
+                      : ListView(
                           padding: const EdgeInsets.fromLTRB(Dim.screenPad, 4, Dim.screenPad, 24),
-                          itemCount: shares.length + bills.length + items.length + (older > 0 ? 1 : 0),
-                          itemBuilder: (_, int i) => _padded(
-                            i == shares.length + bills.length + items.length
-                                ? GhostKey(label: 'Show $older older', onTap: () => setState(() => _older = true))
-                                : i < shares.length
-                                ? _ShareCard(shares[i], key: ValueKey<String>('s${shares[i].a.id}-${shares[i].b.id}'))
-                                : i < shares.length + bills.length
-                                    ? _BillCard(bills[i - shares.length],
-                                        key: ValueKey<int>(bills[i - shares.length].debit.txn.id))
-                                    : _ReviewCard(items[i - shares.length - bills.length], top,
-                                        key: ValueKey<int>(items[i - shares.length - bills.length].newest.txn.id)),
-                          ),
+                          children: <Widget>[
+                            for (final FundAsk q in asks)
+                              _padded(_FundCard(q, key: ValueKey<String>('f${q.payment.txn.id}'))),
+                            for (final ShareSuggestion p in shares)
+                              _padded(_ShareCard(p, key: ValueKey<String>('s${p.a.id}-${p.b.id}'))),
+                            for (final BillAsk b in bills)
+                              _padded(_BillCard(b, key: ValueKey<int>(b.debit.txn.id))),
+                            for (final ReviewItem i in items.take(_shown))
+                              _padded(_ReviewCard(i, top, key: ValueKey<int>(i.newest.txn.id))),
+                            if (items.length > _shown)
+                              GhostKey(label: 'Show more', onTap: () => setState(() => _shown += 50))
+                            else if (older > 0)
+                              GhostKey(label: 'Show $older older', onTap: () => setState(() => _older = true)),
+                          ],
                         ),
             ),
           ],
@@ -132,6 +139,73 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
 final _topProvider = FutureProvider.autoDispose<List<Category>>(
   (Ref ref) => ref.watch(categorizationRepositoryProvider).topCategories(),
 );
+
+/// "Pay from Travel?" for a payment in a fund's group (plan §7A.2).
+class _FundCard extends ConsumerWidget {
+  const _FundCard(this.ask, {super.key});
+  final FundAsk ask;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final PhoebeTokens t = context.tokens;
+    final TxnView v = ask.payment;
+    final FundsRepository repo = ref.read(fundsRepositoryProvider);
+    return RaisedCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              CategoryIconButton(icon: categoryIcon(ask.fund.icon), color: t.category(ask.fund.colorToken)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Text('Pay from ${ask.fund.name}?', style: PhoebeText.headline(t)),
+                    Text(
+                      '${formatRupees(v.txn.amountPaise)} to ${txnTitle(v)} on ${dayMonthLabel(v.txn.occurredAt)}'
+                      '${ask.balance < v.spendPaise ? '. The fund has less than that, so it pays what it can.' : ''}',
+                      style: PhoebeText.caption(t),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: GhostKey(
+                  label: 'No',
+                  height: Dim.minTouch,
+                  onTap: () async {
+                    await repo.decline(v.txn.id);
+                    await Haptics.success();
+                  },
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: GhostKey(
+                  label: 'Yes',
+                  height: Dim.minTouch,
+                  onTap: () async {
+                    await repo.pay(ask.fund.id, v.txn.id);
+                    await Haptics.success();
+                  },
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 /// "These cards share a limit?" (plan §6.2). Never combined without a yes.
 class _ShareCard extends ConsumerWidget {
