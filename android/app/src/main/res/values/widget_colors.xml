@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- For the widgets, which cannot read lib/ui/theme/tokens.dart. Keep equal. -->
+<resources>
+    <color name="phoebe_surface">#FF1B1A1F</color>
+    <color name="phoebe_raised">#FF2E2B34</color>
+    <color name="phoebe_text">#FFF3F2F5</color>
+    <color name="phoebe_text2">#FFA9A6B0</color>
+    <color name="phoebe_text3">#FF7D7A86</color>
+    <color name="phoebe_accent">#FF8EDB4B</color>
+    <color name="phoebe_fill">#FFC8F59C</color>
+    <color name="phoebe_on_fill">#FF0F2A0A</color>
+    <color name="phoebe_caution">#FFF2837C</color>
+</resources>

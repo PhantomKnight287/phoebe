@@ -4,11 +4,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/notify/category_notifier.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../platform/app_paths.dart';
+import '../../platform/home_widgets.dart';
 import '../../providers.dart';
 import '../../ui/haptics.dart';
 import '../../ui/icons.dart';
 import '../../ui/theme/tokens.dart';
 import '../../ui/theme/typography.dart';
+import '../../ui/widgets/picker.dart';
 import '../../ui/widgets/raised.dart';
 import '../../data/db/erase.dart';
 import '../../data/inbox/axio_import.dart';
@@ -106,6 +108,8 @@ class SettingsScreen extends ConsumerWidget {
             const SizedBox(height: 10),
             const _OwnVpasRow(),
             const SizedBox(height: 10),
+            const _WidgetsRow(),
+            const SizedBox(height: 10),
             const _AxioImportCard(),
             const SizedBox(height: 24),
             Text('Data', style: PhoebeText.label(t).copyWith(fontWeight: FontWeight.w600)),
@@ -164,6 +168,30 @@ class _NavRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Puts one of the widgets on the home screen.
+class _WidgetsRow extends ConsumerWidget {
+  const _WidgetsRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => _NavRow(
+        label: 'Home screen widgets',
+        caption: 'Spending, budget and quick add. Never income or balances.',
+        onTap: () async {
+          final String? w = await showPicker<String>(
+            context,
+            title: 'Add a widget',
+            options: <PickerOption<String>>[
+              for (final MapEntry<String, String> e in homeWidgetNames.entries)
+                PickerOption<String>(value: e.key, label: e.value),
+            ],
+          );
+          if (w == null) return;
+          await updateHomeWidgets(ref.read(databaseProvider));
+          await placeHomeWidget(w);
+        },
+      );
 }
 
 /// Payments to these are transfers, not spending (plan §6.1).

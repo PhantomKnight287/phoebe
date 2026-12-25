@@ -12,8 +12,10 @@ import 'data/repositories/transactions_repository.dart';
 import 'data/repositories/settings_repository.dart';
 import 'features/privacy/reveal.dart';
 import 'features/review/review_screen.dart';
+import 'features/transactions/add_transaction_screen.dart';
 import 'features/shell/app_shell.dart';
 import 'platform/app_paths.dart';
+import 'platform/home_widgets.dart';
 import 'platform/note_poster.dart';
 import 'platform/raw_inbox_sqlite.dart';
 import 'providers.dart';
@@ -64,8 +66,29 @@ Future<void> main() async {
       child: const PhoebeApp(),
     ),
   );
+  widgetTaps.listen(_openFromWidget, onError: (_) {});
+  try {
+    final String? from = await launchedFromWidget();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openFromWidget(from));
+  } catch (_) {
+    // Opens on Home.
+  }
   if (launch case final NoteTap tap) {
     WidgetsBinding.instance.addPostFrameCallback((_) => _openReview(tap));
+  }
+}
+
+void _openFromWidget(String? what) {
+  final Widget? page = switch (what) {
+    'add' => const AddTransactionScreen(),
+    'review' => const ReviewScreen(),
+    _ => null,
+  };
+  // From the bottom, so Back never lands in the middle of something else.
+  if (page != null) {
+    _navigator.currentState
+      ?..popUntil((Route<void> r) => r.isFirst)
+      ..push(MaterialPageRoute<void>(builder: (_) => page));
   }
 }
 
@@ -110,6 +133,7 @@ class _PhoebeAppState extends ConsumerState<PhoebeApp> with WidgetsBindingObserv
         state == AppLifecycleState.hidden ||
         state == AppLifecycleState.detached) {
       _privacy.mask();
+      if (state == AppLifecycleState.paused) updateHomeWidgets(ref.read(databaseProvider));
     }
     if (state == AppLifecycleState.resumed) processInboxNow(ref);
   }

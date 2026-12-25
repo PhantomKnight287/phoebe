@@ -10,6 +10,7 @@ import '../data/repositories/categorization_repository.dart';
 import '../data/repositories/settings_repository.dart';
 import '../domain/parsing/parsers/all.dart';
 import '../domain/parsing/registry.dart';
+import '../platform/home_widgets.dart';
 import '../platform/note_poster.dart';
 import '../platform/raw_inbox_sqlite.dart';
 
@@ -52,6 +53,7 @@ Future<bool> runChooseCategory(String filesDir, {required int txnId, required in
       // The transaction or category was deleted meanwhile.
     }
     await _syncNotes(db, filesDir);
+    await updateHomeWidgets(db);
     return true;
   } finally {
     await db.close();
@@ -73,6 +75,7 @@ Future<bool> runProcessInbox(String filesDir) async {
         .run(SqliteRawInbox('$filesDir/${SqliteRawInbox.fileName}'));
     await repriceEstimates(db, fetchMarketRate);
     await _syncNotes(db, filesDir);
+    await updateHomeWidgets(db);
     return true;
   } finally {
     await db.close();

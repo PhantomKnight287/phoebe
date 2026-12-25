@@ -188,6 +188,8 @@ void main() {
           '"2026-12-21","08:18 PM","CITY BUS","20","DR","HDFC  1270","Yes","\'-","TRAVEL","",""\r\n';
       await pumpSettings(tester, picker: FakePicker(csv));
       await tester.scrollUntilVisible(find.text('Import Axio export'), 200);
+      await tester.ensureVisible(find.text('Import Axio export'));
+      await tester.pump();
       await tester.tap(find.text('Import Axio export'));
       await settle(tester);
       await settle(tester);
@@ -198,6 +200,8 @@ void main() {
     testWidgets('a file that is not an Axio export says so', (WidgetTester tester) async {
       await pumpSettings(tester, picker: FakePicker('a,b\r\n1,2'));
       await tester.scrollUntilVisible(find.text('Import Axio export'), 200);
+      await tester.ensureVisible(find.text('Import Axio export'));
+      await tester.pump();
       await tester.tap(find.text('Import Axio export'));
       await settle(tester);
       expect(find.textContaining('not an Axio expense report'), findsOneWidget);

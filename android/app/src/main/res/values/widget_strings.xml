@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_week_title">Spent this week</string>
+    <string name="widget_add">+ Add</string>
+    <string name="widget_add_expense">+ Add expense</string>
+    <string name="widget_spent_name">Spent this month</string>
+    <string name="widget_week_name">This week</string>
+    <string name="widget_budget_name">Budget left</string>
+    <string name="widget_quick_add_name">Quick add</string>
+</resources>
