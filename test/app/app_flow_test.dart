@@ -8,6 +8,7 @@ import 'package:phoebe/data/db/database.dart';
 import 'package:phoebe/data/repositories/transactions_repository.dart';
 import 'package:phoebe/domain/enums.dart';
 import 'package:phoebe/domain/time.dart';
+import 'package:phoebe/features/categories/category_form_screen.dart';
 import 'package:phoebe/features/groups/groups.dart';
 import 'package:phoebe/features/insights/insights_screen.dart';
 import 'package:phoebe/features/settings/settings_screen.dart';
@@ -564,6 +565,33 @@ void main() {
     expect(on('₹51,000'), findsWidgets);
     expect(on('Fridge'), findsOneWidget);
     expect(on('Landlord'), findsOneWidget);
+    await teardown(tester);
+  });
+
+  testWidgets('a category can be made from Insights and opens when saved', (WidgetTester tester) async {
+    await pumpApp(tester);
+    await settle(tester);
+    Future<void> wait() async {
+      for (int i = 0; i < 5; i++) {
+        await settle(tester);
+      }
+    }
+
+    await tester.tap(find.text('Insights'));
+    await wait();
+    await tester.tap(find.text('New category').hitTestable());
+    await wait();
+    await tester.enterText(find.byType(TextField).last, 'Pets');
+    await tester.testTextInput.receiveAction(TextInputAction.done); // the keyboard goes away
+    await wait();
+    final Finder save = find.text('Add category');
+    await tester.scrollUntilVisible(save, 300,
+        scrollable: find.descendant(of: find.byType(CategoryFormScreen), matching: find.byType(Scrollable)).first);
+    await tester.pumpAndSettle();
+    await tester.tap(save);
+    await wait();
+    expect(find.descendant(of: find.byType(CategoryScreen), matching: find.text('Pets')), findsOneWidget);
+    expect(find.descendant(of: find.byType(CategoryScreen), matching: find.text('Set a monthly budget')), findsOneWidget);
     await teardown(tester);
   });
 }

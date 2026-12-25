@@ -13,8 +13,10 @@ import '../../ui/theme/typography.dart';
 import '../../ui/widgets/amounts.dart';
 import '../../ui/widgets/charts.dart';
 import '../../ui/widgets/header.dart';
+import '../../ui/widgets/keys.dart';
 import '../../ui/widgets/rows.dart';
 import '../../ui/widgets/sheet.dart';
+import '../categories/category_form_screen.dart';
 import '../common/budget_line.dart';
 import '../common/month_pill.dart';
 import '../common/spend_months.dart';
@@ -31,6 +33,20 @@ class InsightsScreen extends ConsumerStatefulWidget {
 
 class _InsightsScreenState extends ConsumerState<InsightsScreen> {
   bool _groups = false;
+
+  /// A new category has no spending, so this list would not show it: open it
+  /// instead, where it can be given a budget.
+  Future<void> _newCategory() async {
+    final int? id = await Navigator.of(context).push<int>(
+      MaterialPageRoute<int>(builder: (_) => const CategoryFormScreen()),
+    );
+    if (id == null || !mounted) return;
+    final Category? c = (await ref.read(categoriesRepositoryProvider).all()).where((Category c) => c.id == id).firstOrNull;
+    if (c == null || !mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => CategoryScreen(categoryId: id, name: c.name)),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -102,6 +118,10 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
                               ),
                       ),
                     ),
+                  if (!_groups) ...<Widget>[
+                    const SizedBox(height: 12),
+                    GhostKey(label: 'New category', onTap: _newCategory),
+                  ],
                 ],
               ),
             ),
