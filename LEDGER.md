@@ -180,8 +180,14 @@ Why it matters: HDFC stops UPI SMS for payments up to Rs 500 on 1 Jan 2027
       and `email_cursor:<address>`; `EmailStatus.covered` is how far back it
       has read, `olderSince`/`olderBelow` an unfinished older read, which any
       later run (also background) carries on.
-- [ ] Then on the phone: `Phoebe: read N bank emails` in logcat, no payment
-      counted twice against its SMS, background poll works in release.
+- [x] On the phone (2026-12-25): 186 email alerts parsed, 185 merged with a
+      known payment, 1 new (Axis account), no suspected doubles; the old
+      single connection carried over. Not checked yet: an older read on the
+      real mailbox, and the background poll.
+- [ ] 46 emails from Oct to Dec are unread, already on the phone as samples:
+      about 20 "Rs.X debited via Debit Card", 7 forex markup fee, 8 other
+      "Account update", 2 HDFC and 3 Axis credits, 1 USD card spend, a few
+      single ones. Ask the user before pulling their text.
 - [ ] Samples needed for: money received, HDFC debit card swipe, HDFC credit
       card swipe, Axis UPI to a merchant (P2M), refunds, card bill payments.
       Until then these stay in the debug inbox.
