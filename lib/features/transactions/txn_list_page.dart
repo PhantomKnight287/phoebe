@@ -33,6 +33,26 @@ class IncomeScreen extends StatelessWidget {
       );
 }
 
+/// What one category's figure in Insights is made of.
+class CategoryScreen extends StatelessWidget {
+  const CategoryScreen({super.key, required this.categoryId, required this.name});
+
+  /// Null for uncategorised.
+  final int? categoryId;
+  final String name;
+
+  static const Set<TxnKind> _kinds = <TxnKind>{TxnKind.expense, TxnKind.fee, TxnKind.refund};
+
+  @override
+  Widget build(BuildContext context) => TxnListPage(
+        title: name,
+        totalLabel: 'Spent',
+        empty: 'Nothing here this month.',
+        where: (TxnView v) => v.category?.id == categoryId && _kinds.contains(v.txn.kind),
+        amount: (TxnView v) => v.spendPaise,
+      );
+}
+
 /// One account's payments in the selected month.
 class AccountScreen extends ConsumerWidget {
   const AccountScreen({super.key, required this.accountId});

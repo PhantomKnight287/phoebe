@@ -99,8 +99,8 @@ void main() {
     await pump(tester, (_) => const ReviewScreen());
     await tester.tap(find.text('Other…'));
     await settle(tester);
-    expect(find.text('New category…'), findsOneWidget);
-    expect(find.text('None'), findsNothing, reason: 'not an answer here');
+    expect(find.text('New category'), findsOneWidget);
+    expect(find.text('No category'), findsNothing, reason: 'not an answer here');
     await tester.tap(find.text('Transport'));
     await settle(tester);
     expect(find.text('Nothing to review.'), findsOneWidget);
@@ -111,7 +111,7 @@ void main() {
     late int id;
     await seed(tester, () async => id = await spend('XYZ', 24000));
     await pump(tester, (_) => ReviewScreen(askAbout: id));
-    expect(find.text('New category…'), findsOneWidget);
+    expect(find.text('New category'), findsOneWidget);
     await tester.tap(find.text('Transport'));
     await settle(tester);
     expect(find.text('Nothing to review.'), findsOneWidget);
@@ -120,7 +120,7 @@ void main() {
 
   testWidgets('a notification already answered opens no picker', (WidgetTester tester) async {
     await pump(tester, (_) => const ReviewScreen(askAbout: 99));
-    expect(find.text('New category…'), findsNothing);
+    expect(find.text('New category'), findsNothing);
     await teardown(tester);
   });
 

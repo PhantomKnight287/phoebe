@@ -8,6 +8,7 @@ import 'package:phoebe/data/db/database.dart';
 import 'package:phoebe/data/repositories/transactions_repository.dart';
 import 'package:phoebe/domain/enums.dart';
 import 'package:phoebe/domain/time.dart';
+import 'package:phoebe/features/insights/insights_screen.dart';
 import 'package:phoebe/features/settings/settings_screen.dart';
 import 'package:phoebe/features/transactions/activity_screen.dart';
 import 'package:phoebe/features/transactions/txn_list_page.dart';
@@ -417,5 +418,44 @@ void main() {
       expect(ModalRoute.of(tester.element(find.byType(SettingsScreen)))!.animation!.isCompleted, isTrue);
       await teardown(tester);
     });
+  });
+
+  testWidgets('a category in Insights opens its payments, and they add up to its figure', (WidgetTester tester) async {
+    await tester.runAsync(() async {
+      final int a = await db.into(db.accounts).insert(AccountsCompanion.insert(name: 'One', type: AccountType.bank));
+      final Map<String, int> c = <String, int>{for (final Category x in await db.select(db.categories).get()) x.name: x.id};
+      final int now = DateTime.now().millisecondsSinceEpoch;
+      Future<void> put(String m, int p, {String? cat, TxnKind k = TxnKind.expense}) => TransactionsRepository(db).add(NewTransaction(
+          accountId: a, direction: k == TxnKind.refund ? TxnDirection.credit : TxnDirection.debit, amountPaise: p, occurredAt: now, kind: k, merchant: m, categoryId: c[cat]));
+      await put('LANDLORD', 1900000, cat: 'Rent');
+      await put('DEPOSIT BACK', 100000, cat: 'Rent', k: TxnKind.refund);
+      await put('SHOP', 5000, cat: 'Shopping');
+      await put('MYSTERY', 7000);
+    });
+    await pumpApp(tester);
+    await settle(tester);
+    await tester.tap(find.text('Insights'));
+    await settle(tester);
+    Future<void> open(String name) async {
+      await tester.tap(find.descendant(of: find.byType(InsightsScreen), matching: find.text(name)));
+      for (int i = 0; i < 4; i++) {
+        await settle(tester);
+      }
+    }
+
+    Finder on(String t) => find.descendant(of: find.byType(TxnListPage), matching: find.text(t));
+    await open('Rent');
+    expect(on('Landlord'), findsOneWidget);
+    expect(on('Deposit Back'), findsOneWidget);
+    expect(on('Shop'), findsNothing);
+    expect(on('₹18,000'), findsWidgets, reason: 'the same figure as in Insights');
+    await tester.binding.handlePopRoute();
+    for (int i = 0; i < 4; i++) {
+      await settle(tester);
+    }
+    await open('Uncategorised');
+    expect(on('Mystery'), findsOneWidget);
+    expect(on('Landlord'), findsNothing);
+    await teardown(tester);
   });
 }

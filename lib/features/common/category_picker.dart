@@ -9,7 +9,7 @@ import '../../ui/widgets/picker.dart';
 import '../../ui/widgets/rows.dart';
 import '../categories/category_form_screen.dart';
 
-/// What the user picked. A null [id] is an explicit "None".
+/// What the user picked. A null [id] is an explicit "No category".
 class CategoryChoice {
   const CategoryChoice(this.id);
   final int? id;
@@ -18,8 +18,8 @@ class CategoryChoice {
 const int _none = -1;
 const int _new = -2;
 
-/// The category sheet, with "New category…". Null if dismissed. [allowNone]
-/// adds "None" for places where no category is a valid answer.
+/// The category sheet, with "New category". Null if dismissed. [allowNone]
+/// adds "No category" for places where no category is a valid answer.
 Future<CategoryChoice?> pickCategory(
   BuildContext context,
   WidgetRef ref, {
@@ -34,8 +34,18 @@ Future<CategoryChoice?> pickCategory(
     title: 'Category',
     selected: selected ?? (allowNone ? _none : null),
     options: <PickerOption<int>>[
-      if (allowNone) const PickerOption<int>(value: _none, label: 'None'),
-      const PickerOption<int>(value: _new, label: 'New category…'),
+      PickerOption<int>(
+        value: _new,
+        label: 'New category',
+        isAction: true,
+        leading: SizedBox.square(dimension: 36, child: Icon(LucideIcons.plus, size: 20, color: t.accent)),
+      ),
+      if (allowNone)
+        PickerOption<int>(
+          value: _none,
+          label: 'No category',
+          leading: CategoryIconButton(icon: LucideIcons.ban, color: t.textTertiary, size: 36),
+        ),
       for (final Category c in cats)
         PickerOption<int>(
           value: c.id,
