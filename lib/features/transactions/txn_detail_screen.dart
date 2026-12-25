@@ -465,6 +465,9 @@ class _Hero extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 4),
+              ] else if (!transfer && shopOf(view) != null) ...<Widget>[
+                VendorLogo(view, size: 40, fallback: CategoryIconButton(icon: txnIcon(view), color: colour, square: true)),
+                const SizedBox(width: 12),
               ],
               Flexible(
                 child: Semantics(

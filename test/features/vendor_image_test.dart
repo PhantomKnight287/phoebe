@@ -120,7 +120,10 @@ void main() {
     await choose('Automatic');
     expect(await logo(), '');
 
+    // Typed in by hand: no vendor, but the note names a shop.
+    await tester.runAsync(() => db.customStatement("UPDATE transactions SET note = 'KFC with friends' WHERE id = ?", <Object>[nobody]));
     await open(tester, nobody);
+    expect(tester.widgetList<BrandLogo>(find.byType(BrandLogo)).map((BrandLogo b) => b.brand?.id), contains('kfc'));
     expect(find.bySemanticsLabel('Choose image'), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await settle(tester);

@@ -44,11 +44,11 @@ void main() {
     expect(merchantBrand('Ravi Kumar', 'swiggy@axisbank'), isNull, reason: 'the name says who it is');
   });
 
-  test('every logo is a fixed https address on one of two hosts', () {
+  test('every logo is a fixed https address on one of three hosts', () {
     expect(allBrands, hasLength(allBrands.map((Brand b) => b.id).toSet().length), reason: 'ids are file names');
     for (final Brand b in allBrands) {
       expect(b.logo.scheme, 'https');
-      expect(<String>['cashfreelogo.cashfree.com', 'www.google.com'], contains(b.logo.host));
+      expect(<String>['cashfreelogo.cashfree.com', 'www.google.com', 'is1-ssl.mzstatic.com'], contains(b.logo.host));
       expect(b.id, matches(RegExp(r'^[a-z]+$')));
     }
     for (final CardNetwork n in CardNetwork.values) {
@@ -66,5 +66,22 @@ void main() {
     expect(pickerShops.length, greaterThan(50));
     expect(brandById('hamleys')?.name, 'Hamleys');
     expect(brandById('nobody'), isNull);
+  });
+
+  test('a distinctive name is known inside a longer one', () {
+    const Map<String, String> names = <String, String>{
+      'KFC': 'kfc', 'KFC SAPPHIRE FOODS': 'kfc', 'PAYTM*KFC 1123 GURGAON': 'kfc', 'JIO': 'jio', 'Reliance Jio Infocomm Ltd': 'jio',
+      'JIO PREPAID RECHARGE': 'jio', 'Bharti Airtel Limited': 'airtel', 'IKEA India Pvt Ltd': 'ikea', 'SPOTIFY SI': 'spotify',
+      'JioMart': 'jiomart', 'JioSaavn': 'jiosaavn', 'IRCTC E TICKETING': 'irctc',
+    };
+    names.forEach((String n, String id) => expect(merchantBrand(n, null)?.id, id, reason: n));
+    const Map<String, String> ids = <String, String>{
+      'jio@citibank': 'jio', 'jio.recharge@ybl': 'jio', 'airtelprepaid@icici': 'airtel', 'jiomart@hdfcbank': 'jiomart',
+    };
+    ids.forEach((String v, String id) => expect(merchantBrand('', v)?.id, id, reason: v));
+    // Everyday words stay strict.
+    for (final String s in <String>['Notion Interiors', 'Digit Computers', 'Porter Kumar', 'Subway Tiles', 'Jioti Devi', 'jioti@okaxis']) {
+      expect(merchantBrand(s, null), isNull, reason: s);
+    }
   });
 }

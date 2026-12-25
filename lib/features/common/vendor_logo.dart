@@ -10,6 +10,13 @@ import '../../domain/vendor_image.dart';
 import '../../providers.dart';
 import '../../ui/widgets/brand_logo.dart';
 
+/// The shop Phoebe recognises by itself. Entered by hand there is no vendor,
+/// and the note is all there is to go by.
+Brand? shopOf(TxnView v) {
+  final bool byHand = v.txn.merchantRaw.trim().isEmpty && v.txn.counterpartyVpa == null;
+  return merchantBrand(byHand ? v.txn.note : v.txn.merchantRaw, v.txn.counterpartyVpa);
+}
+
 /// Who a payment went to, as a picture: the user's choice for them, else the
 /// shop's logo, else [fallback]. Moving money between accounts is not a
 /// purchase, whoever carried it.
@@ -32,7 +39,7 @@ class VendorLogo extends ConsumerWidget {
       case NoImage():
         brand = null;
       case AutomaticImage():
-        brand = merchantBrand(view.txn.merchantRaw, view.txn.counterpartyVpa);
+        brand = shopOf(view);
     }
     return BrandLogo(brand: brand, size: size, fallback: fallback);
   }

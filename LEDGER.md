@@ -590,8 +590,12 @@ domain logic can be built against hand-written `ParsedTxn` objects).
 - **Vendor images** (user request): `merchants.logo`, read with `VendorImage`.
   Built-in logos or a photo (`PhotoStore`, `<filesDir>/vendor_images`). No
   typed websites: that would send what the user types to Google.
-- Not added because their icons are blurry (under 64 px): Spotify, Jio, Airtel,
-  IKEA, Meesho, Ajio, KFC, IRCTC and others. A photo covers them.
+- Most shops' logos are **App Store icons** (Apple's search API, no key,
+  about 20 searches a minute, then it blocks for a while). Used only while
+  developing: the app holds fixed `mzstatic.com` addresses. Look at each one:
+  the first result can be another app, and some are festive (Airtel's had snow
+  in December, so Airtel and Jio come from Cashfree).
+- `_Shop.anywhere`: a name nobody else has counts inside a longer one.
 
 ## Repo map
 
