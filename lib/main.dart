@@ -115,7 +115,13 @@ class _PhoebeAppState extends ConsumerState<PhoebeApp> with WidgetsBindingObserv
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     // Plan §11: process the inbox on start and on every resume.
-    processInboxNow(ref);
+    _refresh();
+  }
+
+  /// Reads new messages, then brings the home screen widgets up to date.
+  Future<void> _refresh() async {
+    await processInboxNow(ref);
+    if (mounted) await updateHomeWidgets(ref.read(databaseProvider));
   }
 
   @override
@@ -135,7 +141,7 @@ class _PhoebeAppState extends ConsumerState<PhoebeApp> with WidgetsBindingObserv
       _privacy.mask();
       if (state == AppLifecycleState.paused) updateHomeWidgets(ref.read(databaseProvider));
     }
-    if (state == AppLifecycleState.resumed) processInboxNow(ref);
+    if (state == AppLifecycleState.resumed) _refresh();
   }
 
   @override

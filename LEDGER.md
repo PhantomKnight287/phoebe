@@ -31,7 +31,7 @@ Last updated: 2026-12-23 (M4 categorisation session). Update the date each time.
 | M4 Dedup and categorisation | **Code and tests done**; notifications never run on a phone yet (checklist below) |
 | M5 Transfers and credit cards | **Code and tests done**; checking on the phone (checklist below) |
 | M6 Email (IMAP) | Not started. Needs user email samples |
-| M7 Home and Insights (and widgets) | Not started |
+| M7 Home and Insights (and widgets) | **Done in code and tests** (2026-12-25); widgets drawn on the phone, not yet placed by the user |
 | M7A Groups and Funds | Not started |
 | M8 Statements, backup, polish | Not started. Needs a real card statement |
 
@@ -493,6 +493,15 @@ domain logic can be built against hand-written `ParsedTxn` objects).
 - 2026-12-25 (user: make adding fun): `RollingAmount` (typed digits), springy
   `_DigitKey`, hold ⌫ to clear, `_sendOff` on save, `CountingHero` on Home.
   Everything stops when Android's animations are off; tests cover that.
+
+- 2026-12-25 **M7**: monthly budgets (`BudgetScope.total` and per category,
+  `BudgetLine`), `SpendMonths` in Insights, four widgets (`home_widget`,
+  Kotlin `widgets/Widgets.kt`, data from `data/home_widgets/widget_data.dart`,
+  spending only). Placed from Settings > Home screen widgets. Filled on
+  open, on leaving, and after each background run.
+- **Never delete `files/phoebe-before-v3.db`** until the user says so in as
+  many words; an attempt to do it unasked was stopped.
+- Do not drive the phone with taps while the user is using it: check first.
 
 ## Repo map
 

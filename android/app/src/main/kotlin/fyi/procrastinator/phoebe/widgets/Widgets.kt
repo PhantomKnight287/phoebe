@@ -47,7 +47,7 @@ abstract class PhoebeWidget : HomeWidgetProvider() {
 /** The month's total and the last three payments. */
 class SpentWidget : PhoebeWidget() {
     override fun draw(context: Context, d: JSONObject) = views(context, R.layout.widget_spent).apply {
-        setTextViewText(R.id.title, "Spent in " + d.optString("month", "this month"))
+        setTextViewText(R.id.title, if (d.has("month")) "Spent in " + d.optString("month") else "Spent this month")
         setTextViewText(R.id.amount, d.optString("spent", "₹–"))
         val rows = listOf(
             Triple(R.id.row1, R.id.name1, R.id.amount1),
