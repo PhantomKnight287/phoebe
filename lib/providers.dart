@@ -13,6 +13,7 @@ import 'data/inbox/inbox_processor.dart';
 import 'data/inbox/raw_inbox_source.dart';
 import 'data/inbox/sms_import.dart';
 import 'data/logos/logo_store.dart';
+import 'data/logos/photo_store.dart';
 import 'data/notify/category_notifier.dart';
 import 'data/repositories/funds_repository.dart';
 import 'data/repositories/groups_repository.dart';
@@ -49,6 +50,9 @@ final Provider<Authenticator> authenticatorProvider = Provider<Authenticator>(
 
 /// Null where logos are not wanted (tests): the usual icons show.
 final Provider<LogoStore?> logoStoreProvider = Provider<LogoStore?>((Ref ref) => null);
+
+/// The user's own pictures for vendors. Null in tests that do not need them.
+final Provider<PhotoStore?> photoStoreProvider = Provider<PhotoStore?>((Ref ref) => null);
 
 /// A brand's logo file; null until it is on the phone.
 final logoProvider = FutureProvider.family<File?, Brand>(
@@ -186,7 +190,7 @@ final StreamProvider<List<TxnView>> monthTransactionsProvider =
       final MonthRange m = ref.watch(selectedMonthProvider);
       return ref
           .watch(transactionsRepositoryProvider)
-          .watch(from: m.start, to: m.end);
+          .watchMonth(m);
     });
 
 final StreamProvider<List<TxnView>> recentTransactionsProvider =
@@ -476,6 +480,10 @@ final FutureProvider<RunSummary?> lastRunProvider = FutureProvider<RunSummary?>(
 
 /// Filter for the debug inbox: which statuses are listed.
 const Set<RawStatus> debugInboxDefault = <RawStatus>{RawStatus.failed, RawStatus.pending, RawStatus.ignored};
+
+final Provider<ImageFilePicker> imageFilePickerProvider = Provider<ImageFilePicker>(
+  (Ref ref) => const MethodChannelImageFilePicker(),
+);
 
 final Provider<TextFilePicker> textFilePickerProvider = Provider<TextFilePicker>(
   (Ref ref) => const MethodChannelTextFilePicker(),

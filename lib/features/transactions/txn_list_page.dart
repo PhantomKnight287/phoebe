@@ -53,7 +53,7 @@ class CategoryScreen extends StatelessWidget {
             ? null
             : (int total) => BudgetLine(categoryId: categoryId, name: name, spent: total),
         where: (TxnView v) => v.category?.id == categoryId && _kinds.contains(v.txn.kind),
-        amount: (TxnView v) => v.spendPaise,
+        amount: (TxnView v) => v.spendHere,
       );
 }
 
@@ -70,6 +70,7 @@ class AccountScreen extends ConsumerWidget {
       title: a == null ? '' : accountName(a),
       subtitle: (a?.last4 ?? '').isEmpty ? null : '••${a!.last4}',
       showAccount: false,
+      byPayment: true,
       totalLabel: 'Spent',
       empty: 'Nothing on this account this month.',
       where: (TxnView v) => v.txn.accountId == accountId,
@@ -100,7 +101,12 @@ class TxnListPage extends ConsumerWidget {
     this.onEdit,
     this.editLabel = 'Edit account',
     this.period,
+    this.byPayment = false,
   });
+
+  /// Lists what was paid in the month, in full, wherever it counts: an
+  /// account's money left when it left.
+  final bool byPayment;
   final String title;
   final String empty;
   final String? totalLabel;
@@ -129,6 +135,8 @@ class TxnListPage extends ConsumerWidget {
         .watch(period == null ? monthTransactionsProvider : allTransactionsProvider)
         .value
         ?.where(where)
+        .where((TxnView v) => !byPayment || v.month == null || v.paidIn(v.month!))
+        .map((TxnView v) => byPayment ? v.shownIn(null) : v)
         .toList();
     Widget key(IconData icon, String label, VoidCallback onTap) => Semantics(
           button: true,

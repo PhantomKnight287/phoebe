@@ -25,10 +25,14 @@ class MainActivity : FlutterFragmentActivity() {
 
     private var pendingFile: MethodChannel.Result? = null
 
+    /// The open picker is for a picture: hand back its bytes, not text.
+    private var pendingIsImage = false
+
     // Android's document picker; no storage permission or plugin needed.
     private val fileLauncher =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             val result = pendingFile ?: return@registerForActivityResult
+            val isImage = pendingIsImage
             pendingFile = null
             if (uri == null) {
                 result.success(null)
@@ -36,12 +40,12 @@ class MainActivity : FlutterFragmentActivity() {
             }
             Thread {
                 try {
-                    val text = contentResolver.openInputStream(uri)?.use { input ->
+                    val content: Any? = contentResolver.openInputStream(uri)?.use { input ->
                         val bytes = input.readBytes()
                         if (bytes.size > 20 * 1024 * 1024) throw IllegalStateException("File is larger than 20 MB")
-                        String(bytes, Charsets.UTF_8)
+                        if (isImage) bytes else String(bytes, Charsets.UTF_8)
                     }
-                    main.post { result.success(text) }
+                    main.post { result.success(content) }
                 } catch (e: Exception) {
                     main.post { result.error("read", e.message, null) }
                 }
@@ -71,9 +75,19 @@ class MainActivity : FlutterFragmentActivity() {
                             result.error("busy", "A file picker is already open", null)
                         } else {
                             pendingFile = result
+                            pendingIsImage = false
                             fileLauncher.launch(
                                 arrayOf("text/*", "application/csv", "application/vnd.ms-excel", "application/octet-stream"),
                             )
+                        }
+                    }
+                    "pickImageFile" -> {
+                        if (pendingFile != null) {
+                            result.error("busy", "A file picker is already open", null)
+                        } else {
+                            pendingFile = result
+                            pendingIsImage = true
+                            fileLauncher.launch(arrayOf("image/*"))
                         }
                     }
                     "setAllowScreenshots" -> {

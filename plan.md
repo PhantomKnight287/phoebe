@@ -137,7 +137,7 @@ All amounts are `int` paise. All timestamps are UTC epoch millis, displayed in I
 `id, source (notification|sms|email|statement|manual), origin (package name / SMS sender id / email from), received_at, title, body, content_hash UNIQUE, status (pending|parsed|ignored|failed), parser_id, error, processed_at`
 
 **transactions**
-`id, account_id, direction (debit|credit), amount_paise, occurred_at, kind (expense|income|transfer|refund|fee|cashback), merchant_raw, merchant_id (nullable), category_id (nullable), ref_no (UPI RRN / card auth code, nullable), counterparty_vpa (nullable), note, confidence (0–100), user_edited bool, is_hidden bool, created_at, updated_at`
+`id, account_id, direction (debit|credit), amount_paise, occurred_at, kind (expense|income|transfer|refund|fee|cashback), merchant_raw, merchant_id (nullable), category_id (nullable), ref_no (UPI RRN / card auth code, nullable), counterparty_vpa (nullable), note, confidence (0–100), user_edited bool, is_hidden bool, counts_from (nullable, start of the first month it counts in), counts_months (1 = one month), created_at, updated_at`
 
 **transaction_sources**: provenance and dedup
 `transaction_id, raw_event_id` (one transaction ← many raw events)
@@ -146,7 +146,7 @@ All amounts are `int` paise. All timestamps are UTC epoch millis, displayed in I
 `id, out_txn_id, in_txn_id (nullable, e.g. CC payment credit), type (cc_bill|self_transfer|wallet_topup|refund), matched_by (auto|user), created_at`
 
 **merchants**
-`id, normalized_key UNIQUE, display_name, default_category_id`
+`id, normalized_key UNIQUE, display_name, default_category_id, logo ('' automatic, none, brand:<id>, photo:<file>)`
 
 **merchant_rules**
 `id, match_type (exact|prefix|contains|regex|vpa), pattern, category_id, merchant_display_name, priority, origin (seed|user), created_at`. User rules always outrank seed rules.

@@ -56,4 +56,15 @@ void main() {
     }
     expect(pickerBanks.map((Brand b) => b.name), contains('HDFC Bank'));
   });
+
+  test('more shops to recognise or choose', () {
+    expect(merchantBrand('HAMLEYS', null)?.id, 'hamleys');
+    expect(merchantBrand("Haldiram's", null)?.id, 'haldirams');
+    expect(merchantBrand('PVR INOX Ltd', null)?.id, 'pvr');
+    expect(merchantBrand('Zara Khan', null), isNull);
+    expect(merchantBrand('Apple Dental Clinic', null), isNull);
+    expect(pickerShops.length, greaterThan(50));
+    expect(brandById('hamleys')?.name, 'Hamleys');
+    expect(brandById('nobody'), isNull);
+  });
 }

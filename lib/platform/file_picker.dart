@@ -14,3 +14,17 @@ class MethodChannelTextFilePicker implements TextFilePicker {
   @override
   Future<String?> pickText() => _channel.invokeMethod<String>('pickTextFile');
 }
+
+/// Lets the user pick one picture with the same system picker. Phoebe sees
+/// only that file. Null if the user backed out.
+abstract class ImageFilePicker {
+  Future<Uint8List?> pickImage();
+}
+
+class MethodChannelImageFilePicker implements ImageFilePicker {
+  const MethodChannelImageFilePicker();
+  static const MethodChannel _channel = MethodChannel('fyi.procrastinator.phoebe/app');
+
+  @override
+  Future<Uint8List?> pickImage() => _channel.invokeMethod<Uint8List>('pickImageFile');
+}

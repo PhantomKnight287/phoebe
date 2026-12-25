@@ -4,7 +4,7 @@ This file is the memory of the project. Whoever (human or agent) works next
 reads it **first**, does the next task, and updates it **last**. Conversation
 context does not survive; this file does.
 
-Last updated: 2026-12-25 (accounts and logos session). Update the date each time.
+Last updated: 2026-12-25 (counts-in and vendor images session). Update the date each time.
 
 ## How to resume (do this every session)
 
@@ -580,6 +580,18 @@ domain logic can be built against hand-written `ParsedTxn` objects).
 - Money fields are `PhoebeTextField.money` (commas while typing).
 - The form's opening figure is what was owed **before the first recorded
   transaction**, so it is only called "You owe right now" when adding.
+
+- 2026-12-25 **Counts in** (user request). A payment can count in another month
+  or be spread over 2 to 36 (`CountsIn`; `transactions.counts_from` and
+  `counts_months`, schema v10). Month totals, categories, budgets and groups
+  use `monthSpendRowsSql`; days, balances, accounts, funds and trips use
+  `spendRowsSql`, by payment date. In lists use `TxnView.spendHere`: a row
+  knows the month it is shown for.
+- **Vendor images** (user request): `merchants.logo`, read with `VendorImage`.
+  Built-in logos or a photo (`PhotoStore`, `<filesDir>/vendor_images`). No
+  typed websites: that would send what the user types to Google.
+- Not added because their icons are blurry (under 64 px): Spotify, Jio, Airtel,
+  IKEA, Meesho, Ajio, KFC, IRCTC and others. A photo covers them.
 
 ## Repo map
 

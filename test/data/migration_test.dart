@@ -137,4 +137,26 @@ void main() {
       await db.close();
     }
   });
+
+  test('v9 to v10: every payment still counts in its own month, every vendor image is automatic', () async {
+    final Directory tmp = Directory.systemTemp.createTempSync('phoebe_mig');
+    addTearDown(() => tmp.deleteSync(recursive: true));
+    final File f = File('${tmp.path}/db.sqlite');
+    final Database raw = sqlite3.open(f.path);
+    raw.execute(File('test/data/schemas/v9.sql').readAsStringSync());
+    raw.execute("INSERT INTO accounts (id, name, type) VALUES (1, 'HDFC', 'bank')");
+    raw.execute("INSERT INTO transactions (id, account_id, direction, amount_paise, occurred_at, kind, created_at, updated_at) "
+        "VALUES (7, 1, 'debit', 12345, 99, 'expense', 1, 1)");
+    raw.execute("INSERT INTO merchants (normalized_key, display_name) VALUES ('blinkit', 'Groceries app')");
+    raw.close();
+    for (int run = 0; run < 2; run++) {
+      final PhoebeDatabase db = PhoebeDatabase(NativeDatabase(f));
+      final Txn t = await db.select(db.transactions).getSingle();
+      expect((t.amountPaise, t.countsFrom, t.countsMonths), (12345, null, 1));
+      final Merchant m = await db.select(db.merchants).getSingle();
+      expect((m.displayName, m.logo), ('Groceries app', ''));
+      if (run == 0) await db.customStatement('PRAGMA user_version = 9');
+      await db.close();
+    }
+  });
 }

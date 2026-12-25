@@ -82,6 +82,9 @@ class Merchants extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get normalizedKey => text().unique()();
   TextColumn get displayName => text()();
+
+  /// The image the user chose, see `VendorImage`; empty is automatic (v10).
+  TextColumn get logo => text().withDefault(const Constant(''))();
   IntColumn get defaultCategoryId =>
       integer().nullable().references(Categories, #id)();
 }
@@ -118,6 +121,11 @@ class Transactions extends Table {
 
   /// The bank account's balance right after this, when the message said (v8).
   IntColumn get availableBalancePaise => integer().nullable()();
+
+  /// The first month it counts in as spending, by its start, when that is
+  /// not the month it was paid in; and over how many months (v10, `CountsIn`).
+  IntColumn get countsFrom => integer().nullable()();
+  IntColumn get countsMonths => integer().withDefault(const Constant(1))();
   BoolColumn get userEdited => boolean().withDefault(const Constant(false))();
   BoolColumn get isHidden => boolean().withDefault(const Constant(false))();
   IntColumn get createdAt => integer()();

@@ -2,13 +2,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/account_label.dart';
 import '../../data/repositories/transactions_repository.dart';
-import '../../domain/brands.dart';
 import '../../domain/enums.dart';
+import '../../domain/spend/counts_in.dart';
 import '../../domain/time.dart';
 import '../../ui/icons.dart';
 import '../../ui/theme/tokens.dart';
-import '../../ui/widgets/brand_logo.dart';
 import '../../ui/widgets/rows.dart';
+import 'vendor_logo.dart';
 
 export '../../data/account_label.dart';
 
@@ -35,11 +35,6 @@ IconData txnIcon(TxnView v) => v.category != null
 Color txnColor(PhoebeTokens t, TxnView v) =>
     t.category(v.category?.colorToken ?? 'slate');
 
-/// The shop a payment went to, when Phoebe knows its logo. Moving money
-/// between accounts is not a purchase, whoever carried it.
-Brand? txnBrand(TxnView v) =>
-    v.txn.kind == TxnKind.transfer ? null : merchantBrand(v.txn.merchantRaw, v.txn.counterpartyVpa);
-
 /// Private amounts (plan §8.11): income. Refunds, cashback and the user's
 /// own transfers say nothing about what they earn.
 bool isPrivateAmount(TxnView v) => v.txn.kind == TxnKind.income;
@@ -59,24 +54,37 @@ class TxnRowFor extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final PhoebeTokens t = context.tokens;
+    final CountsIn? counts = view.countsIn;
+    final int? part = view.month == null ? null : counts?.partOf(view.month!);
+    // Listed where it was paid, but counted somewhere else.
+    final bool elsewhere = counts != null && view.month != null && part == null;
+    final String? note = counts == null
+        ? null
+        : part == null
+            ? 'Counts in ${counts.label}'
+            : <String>[
+                if (!view.paidIn(view.month!)) 'Paid ${dayMonthLabel(view.txn.occurredAt)}',
+                if (counts.spread) '${part + 1} of ${counts.months}',
+              ].join(' · ');
     return TxnRow(
       title: txnTitle(view),
       caption: '${view.txn.kind == TxnKind.transfer ? 'Transfer · ' : ''}'
           '${<String>[
+            if (note != null && note.isNotEmpty) note,
             if (showAccount) accountLabel(view.account),
             if (!dated) timeLabel(view.txn.occurredAt),
           ].join(' · ')}',
       date: dated ? dayMonthLabel(view.txn.occurredAt) : null,
-      paise: view.txn.amountPaise,
+      paise: part == null ? view.txn.amountPaise : counts!.shareOf(view.txn.amountPaise, view.month!),
       icon: txnIcon(view),
       iconColor: txnColor(t, view),
-      leading: BrandLogo(
-        brand: txnBrand(view),
+      leading: VendorLogo(
+        view,
         fallback: CategoryIconButton(icon: txnIcon(view), color: txnColor(t, view), size: 36),
       ),
       credit: view.txn.direction == TxnDirection.credit,
       sensitive: isPrivateAmount(view),
-      transfer: view.txn.kind == TxnKind.transfer,
+      transfer: view.txn.kind == TxnKind.transfer || elsewhere,
       onTap: onTap,
     );
   }
@@ -103,7 +111,7 @@ List<DayGroup> groupDays(List<TxnView> rows, int nowMs) {
       group.add(rows[i]);
       i++;
     }
-    final int spent = group.fold<int>(0, (int s, TxnView v) => s + v.spendPaise);
+    final int spent = group.fold<int>(0, (int s, TxnView v) => s + v.spendHere);
     out.add(DayGroup(dayLabel(group.first.txn.occurredAt, nowMs), spent, group));
   }
   return out;

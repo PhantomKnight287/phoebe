@@ -153,7 +153,7 @@ class GroupScreen extends ConsumerWidget {
       totalLabel: 'Spent',
       empty: trip ? 'Nothing spent on these days yet.' : 'Nothing in this group this month.',
       where: (TxnView v) => book.contains(g, v),
-      amount: (TxnView v) => v.spendPaise,
+      amount: (TxnView v) => v.spendHere,
       under: (int total) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -188,8 +188,8 @@ class _Breakdown extends ConsumerWidget {
         .toList();
     final Map<int?, (Category?, int)> by = <int?, (Category?, int)>{};
     for (final TxnView v in rows) {
-      by.update(v.category?.id, ((Category?, int) x) => (x.$1, x.$2 + v.spendPaise),
-          ifAbsent: () => (v.category, v.spendPaise));
+      by.update(v.category?.id, ((Category?, int) x) => (x.$1, x.$2 + v.spendHere),
+          ifAbsent: () => (v.category, v.spendHere));
     }
     final List<(Category?, int)> parts = by.values.where(((Category?, int) x) => x.$2 > 0).toList()
       ..sort(((Category?, int) a, (Category?, int) b) => b.$2.compareTo(a.$2));

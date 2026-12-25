@@ -5,6 +5,7 @@ import '../../data/db/database.dart';
 import '../../data/repositories/transactions_repository.dart';
 import '../../domain/enums.dart';
 import '../../domain/money.dart';
+import '../../domain/spend/counts_in.dart';
 import '../../domain/time.dart';
 import '../../providers.dart';
 import 'note_sheet.dart';
@@ -20,6 +21,7 @@ import '../../ui/widgets/rows.dart';
 import '../../ui/widgets/sheet.dart';
 import '../accounts/account_form_screen.dart';
 import '../common/account_logo.dart';
+import '../common/counts_in_picker.dart';
 import '../common/txn_format.dart';
 
 /// Dime-style keypad entry (plan §9, mock add.html). With [existing] it edits
@@ -41,6 +43,9 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
 
   int _type = 0;
   String _amount = '';
+
+  /// Null: the month it is paid in.
+  CountsIn? _countsIn;
   String _note = '';
   int? _categoryId;
   int? _accountId;
@@ -70,6 +75,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
       _categoryId = e.txn.categoryId;
       _accountId = e.txn.accountId;
       _occurredAt = e.txn.occurredAt;
+      _countsIn = e.countsIn;
     }
   }
 
@@ -130,6 +136,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
           clearCategory: _categoryId == null,
           note: _note.trim(),
         );
+        if (_type == 0) await repo.setCountsIn(widget.existing!.txn.id, _countsIn);
       } else if (_type == 2) {
         await repo.addTransfer(
           fromId: _accountId!,
@@ -147,6 +154,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
           kind: _type == 1 ? TxnKind.income : TxnKind.expense,
           categoryId: _categoryId,
           note: _note.trim(),
+          countsIn: _type == 0 ? _countsIn : null,
         ));
       }
       if (mounted) refreshTransactions(ProviderScope.containerOf(context, listen: false));
@@ -224,6 +232,16 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
     );
     if (tod == null) return;
     setState(() => _occurredAt = fromIst(d.year, d.month, d.day, tod.hour, tod.minute));
+  }
+
+  Future<void> _pickCountsIn() async {
+    final CountsInChoice? c = await pickCountsIn(
+      context,
+      paid: MonthRange.containing(_occurredAt),
+      now: _countsIn,
+      paise: _paise,
+    );
+    if (c != null && mounted) setState(() => _countsIn = c.value);
   }
 
   Future<void> _editNote() async {
@@ -365,6 +383,12 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
                       label: whenLabel(_occurredAt, ref.read(clockProvider)()),
                       onTap: _pickTime,
                     ),
+                    if (_type == 0)
+                      RaisedPill(
+                        label: 'Counts in ${_countsIn?.label ?? MonthRange.containing(_occurredAt).label}',
+                        accent: _countsIn != null,
+                        onTap: _pickCountsIn,
+                      ),
                   ],
                 ),
                 const SizedBox(height: 12),

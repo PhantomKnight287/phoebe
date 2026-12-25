@@ -9,10 +9,10 @@ import '../../data/repositories/groups_repository.dart';
 import '../../data/repositories/transactions_repository.dart';
 import '../../data/repositories/transfers_repository.dart';
 import '../../domain/categorize/normalize.dart';
-import '../../domain/brands.dart';
 import '../../domain/enums.dart';
 import '../../domain/money.dart';
 import '../../domain/parsing/extract.dart';
+import '../../domain/spend/counts_in.dart';
 import '../../domain/time.dart';
 import '../../providers.dart';
 import '../../ui/haptics.dart';
@@ -20,13 +20,15 @@ import '../../ui/icons.dart';
 import '../../ui/theme/tokens.dart';
 import '../../ui/theme/typography.dart';
 import '../../ui/widgets/amounts.dart';
-import '../../ui/widgets/brand_logo.dart';
 import '../../ui/widgets/picker.dart';
 import '../../ui/widgets/privacy.dart';
 import '../../ui/widgets/raised.dart';
 import '../../ui/widgets/rows.dart';
 import '../categories/category_form_screen.dart';
 import '../common/account_logo.dart';
+import '../common/counts_in_picker.dart';
+import '../common/vendor_logo.dart';
+import 'vendor_image_sheet.dart';
 import '../common/category_picker.dart';
 import '../common/txn_format.dart';
 import '../funds/funds.dart';
@@ -52,6 +54,7 @@ class TxnDetailScreen extends ConsumerStatefulWidget {
 
 class _TxnDetailScreenState extends ConsumerState<TxnDetailScreen> {
   bool _closing = false;
+  String? _imageProblem;
 
   @override
   Widget build(BuildContext context) {
@@ -113,9 +116,24 @@ class _TxnDetailScreenState extends ConsumerState<TxnDetailScreen> {
                     onRename: merchantKey(v.txn.merchantRaw, v.txn.counterpartyVpa).isEmpty
                         ? null
                         : () => _rename(context, ref, v),
+                    onImage: transfer || merchantKey(v.txn.merchantRaw, v.txn.counterpartyVpa).isEmpty
+                        ? null
+                        : () async {
+                            final String? problem = await chooseVendorImage(context, ref, v);
+                            if (mounted) setState(() => _imageProblem = problem);
+                          },
                   ),
+                  if (_imageProblem != null) ...<Widget>[
+                    const SizedBox(height: 8),
+                    Text(_imageProblem!, style: PhoebeText.label(t).copyWith(color: t.caution)),
+                  ],
                   const SizedBox(height: 10),
                   _AccountCard(view: v, link: link, onKind: link != null ? null : () => _pickKind(context, ref, v)),
+                  if (v.txn.direction == TxnDirection.debit &&
+                      (v.txn.kind == TxnKind.expense || v.txn.kind == TxnKind.fee)) ...<Widget>[
+                    const SizedBox(height: 10),
+                    _CountsInCard(v),
+                  ],
                   if (link != null) ...<Widget>[
                     const SizedBox(height: 10),
                     RaisedCard(
@@ -397,8 +415,11 @@ class _RoundKey extends StatelessWidget {
 /// Who, how much, what for and when, all on one left edge, over the
 /// slightest tint of the category's colour (plan §8.1).
 class _Hero extends StatelessWidget {
-  const _Hero({required this.view, this.onCategory, this.onRename});
+  const _Hero({required this.view, this.onCategory, this.onRename, this.onImage});
   final TxnView view;
+
+  /// Null when there is no vendor to remember an image for.
+  final VoidCallback? onImage;
   final VoidCallback? onRename;
   final VoidCallback? onCategory;
 
@@ -418,26 +439,55 @@ class _Hero extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Semantics(
-            button: onRename != null,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTapDown: onRename == null ? null : (_) => Haptics.selection(),
-              onTap: onRename,
-              child: Row(
-                children: <Widget>[
-                  if (txnBrand(view) case final Brand b)
-                    BrandLogo(brand: b, size: 32, gap: 10, fallback: const SizedBox.shrink()),
-                  Flexible(
-                    child: Text(txnTitle(view), maxLines: 2, overflow: TextOverflow.ellipsis, style: PhoebeText.title(t)),
+          Row(
+            children: <Widget>[
+              if (onImage != null) ...<Widget>[
+                Semantics(
+                  button: true,
+                  label: 'Choose image',
+                  excludeSemantics: true,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTapDown: (_) => Haptics.selection(),
+                    onTap: onImage,
+                    child: SizedBox(
+                      width: Dim.minTouch,
+                      height: Dim.minTouch,
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: VendorLogo(
+                          view,
+                          size: 40,
+                          fallback: CategoryIconButton(icon: LucideIcons.imagePlus, color: t.textSecondary, square: true),
+                        ),
+                      ),
+                    ),
                   ),
-                  if (onRename != null) ...<Widget>[
-                    const SizedBox(width: 8),
-                    Icon(LucideIcons.pencil, size: 14, color: t.textTertiary),
-                  ],
-                ],
+                ),
+                const SizedBox(width: 4),
+              ],
+              Flexible(
+                child: Semantics(
+                  button: onRename != null,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTapDown: onRename == null ? null : (_) => Haptics.selection(),
+                    onTap: onRename,
+                    child: Row(
+                      children: <Widget>[
+                        Flexible(
+                          child: Text(txnTitle(view), maxLines: 2, overflow: TextOverflow.ellipsis, style: PhoebeText.title(t)),
+                        ),
+                        if (onRename != null) ...<Widget>[
+                          const SizedBox(width: 8),
+                          Icon(LucideIcons.pencil, size: 14, color: t.textTertiary),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
               ),
-            ),
+            ],
           ),
           if (view.givenName != null) Text(displayMerchant(txn.merchantRaw), style: PhoebeText.caption(t)),
           Text(
@@ -631,6 +681,53 @@ class _FundCard extends ConsumerWidget {
 }
 
 /// The groups this payment is in; tap to change them.
+/// The month, or months, this is part of as spending.
+class _CountsInCard extends ConsumerWidget {
+  const _CountsInCard(this.view);
+  final TxnView view;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final PhoebeTokens t = context.tokens;
+    final CountsIn? counts = view.countsIn;
+    final MonthRange paid = MonthRange.containing(view.txn.occurredAt);
+    return RaisedCard(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      onTap: () async {
+        final CountsInChoice? c = await pickCountsIn(context, paid: paid, now: counts, paise: view.txn.amountPaise);
+        if (c == null) return;
+        await ref.read(transactionsRepositoryProvider).setCountsIn(view.txn.id, c.value);
+        await Haptics.success();
+      },
+      child: _IconLine(
+        icon: LucideIcons.calendarRange,
+        child: Row(
+          children: <Widget>[
+            Text('Counts in', style: PhoebeText.body(t)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: <Widget>[
+                  Text(
+                    counts?.label ?? monthYear(paid),
+                    textAlign: TextAlign.right,
+                    style: PhoebeText.body(t).copyWith(color: counts == null ? t.textSecondary : null),
+                  ),
+                  if (counts != null && counts.spread)
+                    Text(perMonth(view.txn.amountPaise, counts.months), style: PhoebeText.caption(t)),
+                ],
+              ),
+            ),
+            const SizedBox(width: 4),
+            Icon(LucideIcons.chevronRight, size: 16, color: t.textTertiary),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _GroupsCard extends ConsumerWidget {
   const _GroupsCard(this.view);
   final TxnView view;

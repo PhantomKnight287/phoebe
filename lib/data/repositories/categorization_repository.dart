@@ -92,14 +92,14 @@ class CategorizationRepository {
         OrderingTerm.desc(_db.transactions.id),
       ]);
     return q.watch().asyncMap((List<TypedResult> rows) async {
-      final Map<String, String> names = await loadPayeeNames(_db);
+      final Map<String, Merchant> payees = await loadPayees(_db);
       return <TxnView>[
         for (final TypedResult r in rows)
-          TxnView(
-            txn: r.readTable(_db.transactions),
-            account: r.readTable(_db.accounts),
-            category: r.readTableOrNull(_db.categories),
-            givenName: names[merchantKey(r.readTable(_db.transactions).merchantRaw, r.readTable(_db.transactions).counterpartyVpa)],
+          TransactionsRepository.viewOf(
+            r.readTable(_db.transactions),
+            r.readTable(_db.accounts),
+            r.readTableOrNull(_db.categories),
+            payees,
           ),
       ];
     });
@@ -141,19 +141,31 @@ class CategorizationRepository {
 
   /// Calls this payment's payee [name] everywhere, from now on. An empty name
   /// goes back to the bank's. False when the payment names no payee.
-  Future<bool> rename(int txnId, String name) => _db.transaction(() async {
+  Future<bool> rename(int txnId, String name) {
+    final Value<String> n = Value<String>(name.trim().replaceAll(RegExp(r'\s+'), ' '));
+    return _setPayee(txnId, MerchantsCompanion(displayName: n));
+  }
+
+  /// Gives a transaction's payee an image everywhere, see `VendorImage`.
+  /// False when the message names nobody.
+  Future<bool> setLogo(int txnId, String logo) => _setPayee(txnId, MerchantsCompanion(logo: Value<String>(logo)));
+
+  Future<bool> _setPayee(int txnId, MerchantsCompanion what) => _db.transaction(() async {
         final Txn t = await (_db.select(_db.transactions)..where((Transactions x) => x.id.equals(txnId))).getSingle();
         final String key = merchantKey(t.merchantRaw, t.counterpartyVpa);
         if (key.isEmpty) return false;
-        final String n = name.trim().replaceAll(RegExp(r'\s+'), ' ');
         await _db.into(_db.merchants).insert(
-              MerchantsCompanion.insert(normalizedKey: key, displayName: n),
+              MerchantsCompanion.insert(
+                normalizedKey: key,
+                displayName: what.displayName.present ? what.displayName.value : '',
+                logo: what.logo,
+              ),
               onConflict: DoUpdate<$MerchantsTable, Merchant>(
-                (_) => MerchantsCompanion(displayName: Value<String>(n)),
+                (_) => what,
                 target: <Column<Object>>[_db.merchants.normalizedKey],
               ),
             );
-        // Lists read the names along with their transactions.
+        // Lists read these along with their transactions.
         _db.markTablesUpdated(<TableInfo<Table, dynamic>>{_db.transactions});
         return true;
       });

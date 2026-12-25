@@ -37,7 +37,7 @@ class GroupBook {
 
   /// Groups overlap, so these never add up to total spending.
   int total(Group g, Iterable<TxnView> all) =>
-      all.where((TxnView v) => contains(g, v)).fold<int>(0, (int s, TxnView v) => s + v.spendPaise);
+      all.where((TxnView v) => contains(g, v)).fold<int>(0, (int s, TxnView v) => s + v.spendHere);
 }
 
 class GroupsRepository {

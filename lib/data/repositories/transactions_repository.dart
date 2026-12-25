@@ -3,13 +3,14 @@ import 'package:drift/drift.dart';
 import '../../domain/categorize/normalize.dart';
 import '../../domain/enums.dart';
 import '../../domain/parsing/parsed_txn.dart';
+import '../../domain/spend/counts_in.dart';
 import '../../domain/time.dart';
 import '../db/database.dart';
 import '../db/tables.dart';
 
 /// A transaction row plus what the UI needs to draw it.
 class TxnView {
-  const TxnView({required this.txn, required this.account, this.category, this.spendPaise = 0, this.givenName});
+  const TxnView({required this.txn, required this.account, this.category, this.spendPaise = 0, this.givenName, this.logo = '', this.month});
   final Txn txn;
   final Account account;
   final Category? category;
@@ -24,34 +25,75 @@ class TxnView {
   /// amount for a refund whose purchase is unknown; 0 for everything else.
   /// Summed over a month's rows it equals the month's total.
   final int spendPaise;
+
+  /// The image the user chose for this payee, see `VendorImage`.
+  final String logo;
+
+  /// The month this row is shown for, in a list of a month. Kept with the row
+  /// so that a list and its total always speak of the same month.
+  final MonthRange? month;
+
+  TxnView shownIn(MonthRange? m) => TxnView(
+      txn: txn, account: account, category: category, spendPaise: spendPaise, givenName: givenName, logo: logo, month: m);
+
+  /// What this row adds to the list it is in: only [month]'s part of it, or
+  /// everything outside a month.
+  int get spendHere => month == null ? spendPaise : spendIn(month!);
+
+  static const Set<TxnKind> _countable = <TxnKind>{TxnKind.expense, TxnKind.fee};
+
+  /// The months the user made it count in; null for the month it was paid.
+  CountsIn? get countsIn => txn.direction == TxnDirection.debit && _countable.contains(txn.kind)
+      ? CountsIn.stored(txn.countsFrom, txn.countsMonths)
+      : null;
+
+  bool paidIn(MonthRange m) => txn.occurredAt >= m.start && txn.occurredAt < m.end;
+
+  /// Like [spendPaise], but only what counts in [m].
+  int spendIn(MonthRange m) => countsIn?.shareOf(spendPaise, m) ?? (paidIn(m) ? spendPaise : 0);
 }
 
-/// Names the user gave payees, by merchant key.
-Future<Map<String, String>> loadPayeeNames(PhoebeDatabase db) async => <String, String>{
+/// What the user chose for payees (a name, an image), by merchant key.
+Future<Map<String, Merchant>> loadPayees(PhoebeDatabase db) async => <String, Merchant>{
       for (final Merchant m in await db.select(db.merchants).get())
-        if (m.displayName.isNotEmpty) m.normalizedKey: m.displayName,
+        if (m.displayName.isNotEmpty || m.logo.isNotEmpty) m.normalizedKey: m,
     };
 
 /// The spend definition (plan §6), in one place: one row per thing that
-/// changes a spend figure, as (account_id, category_id, at, paise).
-/// Purchases count when made, card bills and transfers never, and a refund
-/// is taken off the day, category and account of its purchase.
+/// changes a spend figure, as (account_id, category_id, at, paise) with the
+/// months it counts in. Purchases count when made, card bills and transfers
+/// never, and a refund is taken off its purchase. Refunds are added up once,
+/// not once per purchase: there are thousands of rows, on a phone.
 const String spendRowsSql = '''
-  SELECT t.account_id, t.category_id, t.occurred_at AS at, t.amount_paise AS paise
+  SELECT t.account_id, t.category_id, t.occurred_at AS at,
+    t.amount_paise - COALESCE(b.back, 0) AS paise,
+    t.counts_from, t.counts_months
   FROM transactions t LEFT JOIN categories c ON c.id = t.category_id
+  LEFT JOIN (SELECT l.out_txn_id AS id, SUM(r.amount_paise) AS back FROM transfer_links l
+    JOIN transactions r ON r.id = l.in_txn_id
+    WHERE l.type = 'refund' AND r.is_hidden = 0 AND r.kind = 'refund' GROUP BY l.out_txn_id) b ON b.id = t.id
   WHERE t.is_hidden = 0 AND t.direction = 'debit' AND t.kind IN ('expense', 'fee')
     AND COALESCE(c.counts_as_spend, 1) = 1
   UNION ALL
-  SELECT COALESCE(o.account_id, r.account_id),
-    CASE WHEN o.id IS NULL THEN r.category_id ELSE o.category_id END,
-    COALESCE(o.occurred_at, r.occurred_at), -r.amount_paise
-  FROM transactions r
-  LEFT JOIN transfer_links l ON l.in_txn_id = r.id AND l.type = 'refund'
-  LEFT JOIN transactions o ON o.id = l.out_txn_id
-  LEFT JOIN categories c ON c.id = CASE WHEN o.id IS NULL THEN r.category_id ELSE o.category_id END
+  SELECT r.account_id, r.category_id, r.occurred_at, -r.amount_paise, NULL, 1
+  FROM transactions r LEFT JOIN categories c ON c.id = r.category_id
   WHERE r.is_hidden = 0 AND r.direction = 'credit' AND r.kind = 'refund'
-    AND (o.id IS NULL OR (o.is_hidden = 0 AND o.kind IN ('expense', 'fee')))
+    AND r.id NOT IN (SELECT in_txn_id FROM transfer_links WHERE type = 'refund' AND in_txn_id IS NOT NULL)
     AND COALESCE(c.counts_as_spend, 1) = 1
+''';
+
+/// [spendRowsSql] by the months things count in (`CountsIn`): `at` is the
+/// start of that month for a payment the user moved or spread, one row each.
+/// For totals of a month; days and accounts go by when it was paid.
+const String monthSpendRowsSql = '''
+  SELECT account_id, category_id,
+    CASE WHEN counts_from IS NULL THEN at ELSE CAST(strftime('%s', (counts_from + $istOffsetMs) / 1000, 'unixepoch',
+      '+' || k.i || ' months') AS INTEGER) * 1000 - $istOffsetMs END AS at,
+    CASE WHEN counts_from IS NULL THEN paise
+      ELSE paise * (k.i + 1) / counts_months - paise * k.i / counts_months END AS paise
+  FROM ($spendRowsSql) s
+  JOIN (WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < ${CountsIn.maxMonths} - 1) SELECT i FROM n) k
+    ON k.i < CASE WHEN counts_from IS NULL THEN 1 ELSE counts_months END
 ''';
 
 class NewTransaction {
@@ -64,7 +106,9 @@ class NewTransaction {
     this.merchant = '',
     this.categoryId,
     this.note = '',
+    this.countsIn,
   });
+  final CountsIn? countsIn;
   final int accountId;
   final TxnDirection direction;
   final int amountPaise;
@@ -98,6 +142,8 @@ class TransactionsRepository {
         merchantRaw: Value<String>(t.merchant),
         categoryId: Value<int?>(t.categoryId),
         note: Value<String>(t.note),
+        countsFrom: Value<int?>(t.countsIn?.from.start),
+        countsMonths: Value<int>(t.countsIn?.months ?? 1),
         userEdited: const Value<bool>(true),
         createdAt: n,
         updatedAt: n,
@@ -234,6 +280,17 @@ class TransactionsRepository {
         TransactionsCompanion(note: Value<String>(note.trim()), updatedAt: Value<int>(_now())),
       );
 
+  /// Makes it count in other months, or with null in the one it was paid in
+  /// again. Like a note, it does not freeze the rest.
+  Future<void> setCountsIn(int id, CountsIn? c) =>
+      (_db.update(_db.transactions)..where((Transactions t) => t.id.equals(id))).write(
+        TransactionsCompanion(
+          countsFrom: Value<int?>(c?.from.start),
+          countsMonths: Value<int>(c?.months ?? 1),
+          updatedAt: Value<int>(_now()),
+        ),
+      );
+
   /// Deletes the transaction, its links and sources. A transfer entered by
   /// hand is one thing with two legs, so both go, as does a wallet leg
   /// Phoebe made itself. A side captured from its own message stays:
@@ -285,7 +342,7 @@ class TransactionsRepository {
     watchedTables: <TableInfo<Table, dynamic>>[_db.transferLinks],
   );
 
-  TxnView _view(TypedResult r, Map<String, String> names) {
+  TxnView _view(TypedResult r, Map<String, Merchant> payees) {
     final Txn t = r.readTable(_db.transactions);
     final Category? c = r.readTableOrNull(_db.categories);
     int spend = 0;
@@ -296,23 +353,49 @@ class TransactionsRepository {
         spend = -t.amountPaise;
       }
     }
-    return TxnView(txn: t, account: r.readTable(_db.accounts), category: c, spendPaise: spend, givenName: names[merchantKey(t.merchantRaw, t.counterpartyVpa)]);
+    return viewOf(t, r.readTable(_db.accounts), c, payees, spendPaise: spend);
   }
 
+  static TxnView viewOf(Txn t, Account a, Category? c, Map<String, Merchant> payees, {int spendPaise = 0}) {
+    final Merchant? m = payees[merchantKey(t.merchantRaw, t.counterpartyVpa)];
+    return TxnView(
+      txn: t,
+      account: a,
+      category: c,
+      spendPaise: spendPaise,
+      givenName: (m?.displayName ?? '').isEmpty ? null : m!.displayName,
+      logo: m?.logo ?? '',
+    );
+  }
+
+  /// Everything paid in [m] and everything that counts in it, newest first.
+  Stream<List<TxnView>> watchMonth(MonthRange m) => _watch((Transactions t) =>
+          (t.occurredAt.isBiggerOrEqualValue(m.start) & t.occurredAt.isSmallerThanValue(m.end)) |
+          t.countsFrom.isSmallerThanValue(m.end))
+      .map((List<TxnView> l) => <TxnView>[
+            for (final TxnView v in l)
+              if (v.paidIn(m) || v.countsIn?.partOf(m) != null) v.shownIn(m),
+          ]);
+
   /// Newest first. [from] and [to] are UTC epoch millis (to exclusive).
-  Stream<List<TxnView>> watch({int? from, int? to, int? limit}) {
+  Stream<List<TxnView>> watch({int? from, int? to, int? limit}) => _watch(
+        (Transactions t) =>
+            (from == null ? const Constant<bool>(true) : t.occurredAt.isBiggerOrEqualValue(from)) &
+            (to == null ? const Constant<bool>(true) : t.occurredAt.isSmallerThanValue(to)),
+        limit: limit,
+      );
+
+  Stream<List<TxnView>> _watch(Expression<bool> Function(Transactions) where, {int? limit}) {
     final JoinedSelectStatement<HasResultSet, dynamic> q = _joined()
-      ..where(_db.transactions.isHidden.equals(false))
+      ..where(_db.transactions.isHidden.equals(false) & where(_db.transactions))
       ..orderBy(<OrderingTerm>[
         OrderingTerm.desc(_db.transactions.occurredAt),
         OrderingTerm.desc(_db.transactions.id),
       ]);
-    if (from != null) q.where(_db.transactions.occurredAt.isBiggerOrEqualValue(from));
-    if (to != null) q.where(_db.transactions.occurredAt.isSmallerThanValue(to));
     if (limit != null) q.limit(limit);
     return q.watch().asyncMap((List<TypedResult> rows) async {
-      final Map<String, String> names = await loadPayeeNames(_db);
-      return <TxnView>[for (final TypedResult r in rows) _view(r, names)];
+      final Map<String, Merchant> payees = await loadPayees(_db);
+      return <TxnView>[for (final TypedResult r in rows) _view(r, payees)];
     });
   }
 
@@ -321,7 +404,7 @@ class TransactionsRepository {
       ..where(_db.transactions.id.equals(id));
     return q
         .watch()
-        .asyncMap((List<TypedResult> rows) async => rows.isEmpty ? null : _view(rows.first, await loadPayeeNames(_db)));
+        .asyncMap((List<TypedResult> rows) async => rows.isEmpty ? null : _view(rows.first, await loadPayees(_db)));
   }
 
   Set<ResultSetImplementation<dynamic, dynamic>> get _spendTables =>
@@ -332,7 +415,7 @@ class TransactionsRepository {
   /// of unknown purchases outweigh it.
   Stream<List<CategorySpend>> watchSpendByCategory({required int from, required int to}) => _db
       .customSelect(
-        'SELECT category_id, SUM(paise) AS total FROM ($spendRowsSql) WHERE at >= ?1 AND at < ?2 '
+        'SELECT category_id, SUM(paise) AS total FROM ($monthSpendRowsSql) WHERE at >= ?1 AND at < ?2 '
         'GROUP BY category_id HAVING total <> 0 ORDER BY total DESC',
         variables: <Variable<Object>>[Variable<int>(from), Variable<int>(to)],
         readsFrom: _spendTables,
@@ -363,7 +446,7 @@ class TransactionsRepository {
   /// Net spend for each of [months], which must be in order, oldest first.
   Stream<List<int>> watchMonthlySpend(List<MonthRange> months) => _db
           .customSelect(
-        'SELECT at, paise FROM ($spendRowsSql) WHERE at >= ?1 AND at < ?2',
+        'SELECT at, paise FROM ($monthSpendRowsSql) WHERE at >= ?1 AND at < ?2',
         variables: <Variable<Object>>[Variable<int>(months.first.start), Variable<int>(months.last.end)],
         readsFrom: _spendTables,
       )

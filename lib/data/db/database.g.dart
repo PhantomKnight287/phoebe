@@ -2680,6 +2680,16 @@ class $MerchantsTable extends Merchants
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _logoMeta = const VerificationMeta('logo');
+  @override
+  late final GeneratedColumn<String> logo = GeneratedColumn<String>(
+    'logo',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
   static const VerificationMeta _defaultCategoryIdMeta = const VerificationMeta(
     'defaultCategoryId',
   );
@@ -2699,6 +2709,7 @@ class $MerchantsTable extends Merchants
     id,
     normalizedKey,
     displayName,
+    logo,
     defaultCategoryId,
   ];
   @override
@@ -2738,6 +2749,12 @@ class $MerchantsTable extends Merchants
     } else if (isInserting) {
       context.missing(_displayNameMeta);
     }
+    if (data.containsKey('logo')) {
+      context.handle(
+        _logoMeta,
+        logo.isAcceptableOrUnknown(data['logo']!, _logoMeta),
+      );
+    }
     if (data.containsKey('default_category_id')) {
       context.handle(
         _defaultCategoryIdMeta,
@@ -2768,6 +2785,10 @@ class $MerchantsTable extends Merchants
         DriftSqlType.string,
         data['${effectivePrefix}display_name'],
       )!,
+      logo: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}logo'],
+      )!,
       defaultCategoryId: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}default_category_id'],
@@ -2785,11 +2806,15 @@ class Merchant extends DataClass implements Insertable<Merchant> {
   final int id;
   final String normalizedKey;
   final String displayName;
+
+  /// The image the user chose, see `VendorImage`; empty is automatic (v10).
+  final String logo;
   final int? defaultCategoryId;
   const Merchant({
     required this.id,
     required this.normalizedKey,
     required this.displayName,
+    required this.logo,
     this.defaultCategoryId,
   });
   @override
@@ -2798,6 +2823,7 @@ class Merchant extends DataClass implements Insertable<Merchant> {
     map['id'] = Variable<int>(id);
     map['normalized_key'] = Variable<String>(normalizedKey);
     map['display_name'] = Variable<String>(displayName);
+    map['logo'] = Variable<String>(logo);
     if (!nullToAbsent || defaultCategoryId != null) {
       map['default_category_id'] = Variable<int>(defaultCategoryId);
     }
@@ -2809,6 +2835,7 @@ class Merchant extends DataClass implements Insertable<Merchant> {
       id: Value(id),
       normalizedKey: Value(normalizedKey),
       displayName: Value(displayName),
+      logo: Value(logo),
       defaultCategoryId: defaultCategoryId == null && nullToAbsent
           ? const Value.absent()
           : Value(defaultCategoryId),
@@ -2824,6 +2851,7 @@ class Merchant extends DataClass implements Insertable<Merchant> {
       id: serializer.fromJson<int>(json['id']),
       normalizedKey: serializer.fromJson<String>(json['normalizedKey']),
       displayName: serializer.fromJson<String>(json['displayName']),
+      logo: serializer.fromJson<String>(json['logo']),
       defaultCategoryId: serializer.fromJson<int?>(json['defaultCategoryId']),
     );
   }
@@ -2834,6 +2862,7 @@ class Merchant extends DataClass implements Insertable<Merchant> {
       'id': serializer.toJson<int>(id),
       'normalizedKey': serializer.toJson<String>(normalizedKey),
       'displayName': serializer.toJson<String>(displayName),
+      'logo': serializer.toJson<String>(logo),
       'defaultCategoryId': serializer.toJson<int?>(defaultCategoryId),
     };
   }
@@ -2842,11 +2871,13 @@ class Merchant extends DataClass implements Insertable<Merchant> {
     int? id,
     String? normalizedKey,
     String? displayName,
+    String? logo,
     Value<int?> defaultCategoryId = const Value.absent(),
   }) => Merchant(
     id: id ?? this.id,
     normalizedKey: normalizedKey ?? this.normalizedKey,
     displayName: displayName ?? this.displayName,
+    logo: logo ?? this.logo,
     defaultCategoryId: defaultCategoryId.present
         ? defaultCategoryId.value
         : this.defaultCategoryId,
@@ -2860,6 +2891,7 @@ class Merchant extends DataClass implements Insertable<Merchant> {
       displayName: data.displayName.present
           ? data.displayName.value
           : this.displayName,
+      logo: data.logo.present ? data.logo.value : this.logo,
       defaultCategoryId: data.defaultCategoryId.present
           ? data.defaultCategoryId.value
           : this.defaultCategoryId,
@@ -2872,6 +2904,7 @@ class Merchant extends DataClass implements Insertable<Merchant> {
           ..write('id: $id, ')
           ..write('normalizedKey: $normalizedKey, ')
           ..write('displayName: $displayName, ')
+          ..write('logo: $logo, ')
           ..write('defaultCategoryId: $defaultCategoryId')
           ..write(')'))
         .toString();
@@ -2879,7 +2912,7 @@ class Merchant extends DataClass implements Insertable<Merchant> {
 
   @override
   int get hashCode =>
-      Object.hash(id, normalizedKey, displayName, defaultCategoryId);
+      Object.hash(id, normalizedKey, displayName, logo, defaultCategoryId);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -2887,6 +2920,7 @@ class Merchant extends DataClass implements Insertable<Merchant> {
           other.id == this.id &&
           other.normalizedKey == this.normalizedKey &&
           other.displayName == this.displayName &&
+          other.logo == this.logo &&
           other.defaultCategoryId == this.defaultCategoryId);
 }
 
@@ -2894,17 +2928,20 @@ class MerchantsCompanion extends UpdateCompanion<Merchant> {
   final Value<int> id;
   final Value<String> normalizedKey;
   final Value<String> displayName;
+  final Value<String> logo;
   final Value<int?> defaultCategoryId;
   const MerchantsCompanion({
     this.id = const Value.absent(),
     this.normalizedKey = const Value.absent(),
     this.displayName = const Value.absent(),
+    this.logo = const Value.absent(),
     this.defaultCategoryId = const Value.absent(),
   });
   MerchantsCompanion.insert({
     this.id = const Value.absent(),
     required String normalizedKey,
     required String displayName,
+    this.logo = const Value.absent(),
     this.defaultCategoryId = const Value.absent(),
   }) : normalizedKey = Value(normalizedKey),
        displayName = Value(displayName);
@@ -2912,12 +2949,14 @@ class MerchantsCompanion extends UpdateCompanion<Merchant> {
     Expression<int>? id,
     Expression<String>? normalizedKey,
     Expression<String>? displayName,
+    Expression<String>? logo,
     Expression<int>? defaultCategoryId,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (normalizedKey != null) 'normalized_key': normalizedKey,
       if (displayName != null) 'display_name': displayName,
+      if (logo != null) 'logo': logo,
       if (defaultCategoryId != null) 'default_category_id': defaultCategoryId,
     });
   }
@@ -2926,12 +2965,14 @@ class MerchantsCompanion extends UpdateCompanion<Merchant> {
     Value<int>? id,
     Value<String>? normalizedKey,
     Value<String>? displayName,
+    Value<String>? logo,
     Value<int?>? defaultCategoryId,
   }) {
     return MerchantsCompanion(
       id: id ?? this.id,
       normalizedKey: normalizedKey ?? this.normalizedKey,
       displayName: displayName ?? this.displayName,
+      logo: logo ?? this.logo,
       defaultCategoryId: defaultCategoryId ?? this.defaultCategoryId,
     );
   }
@@ -2948,6 +2989,9 @@ class MerchantsCompanion extends UpdateCompanion<Merchant> {
     if (displayName.present) {
       map['display_name'] = Variable<String>(displayName.value);
     }
+    if (logo.present) {
+      map['logo'] = Variable<String>(logo.value);
+    }
     if (defaultCategoryId.present) {
       map['default_category_id'] = Variable<int>(defaultCategoryId.value);
     }
@@ -2960,6 +3004,7 @@ class MerchantsCompanion extends UpdateCompanion<Merchant> {
           ..write('id: $id, ')
           ..write('normalizedKey: $normalizedKey, ')
           ..write('displayName: $displayName, ')
+          ..write('logo: $logo, ')
           ..write('defaultCategoryId: $defaultCategoryId')
           ..write(')'))
         .toString();
@@ -3668,6 +3713,29 @@ class $TransactionsTable extends Transactions
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _countsFromMeta = const VerificationMeta(
+    'countsFrom',
+  );
+  @override
+  late final GeneratedColumn<int> countsFrom = GeneratedColumn<int>(
+    'counts_from',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _countsMonthsMeta = const VerificationMeta(
+    'countsMonths',
+  );
+  @override
+  late final GeneratedColumn<int> countsMonths = GeneratedColumn<int>(
+    'counts_months',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
   static const VerificationMeta _userEditedMeta = const VerificationMeta(
     'userEdited',
   );
@@ -3737,6 +3805,8 @@ class $TransactionsTable extends Transactions
     confidence,
     availableLimitPaise,
     availableBalancePaise,
+    countsFrom,
+    countsMonths,
     userEdited,
     isHidden,
     createdAt,
@@ -3850,6 +3920,21 @@ class $TransactionsTable extends Transactions
         ),
       );
     }
+    if (data.containsKey('counts_from')) {
+      context.handle(
+        _countsFromMeta,
+        countsFrom.isAcceptableOrUnknown(data['counts_from']!, _countsFromMeta),
+      );
+    }
+    if (data.containsKey('counts_months')) {
+      context.handle(
+        _countsMonthsMeta,
+        countsMonths.isAcceptableOrUnknown(
+          data['counts_months']!,
+          _countsMonthsMeta,
+        ),
+      );
+    }
     if (data.containsKey('user_edited')) {
       context.handle(
         _userEditedMeta,
@@ -3951,6 +4036,14 @@ class $TransactionsTable extends Transactions
         DriftSqlType.int,
         data['${effectivePrefix}available_balance_paise'],
       ),
+      countsFrom: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}counts_from'],
+      ),
+      countsMonths: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}counts_months'],
+      )!,
       userEdited: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}user_edited'],
@@ -4001,6 +4094,11 @@ class Txn extends DataClass implements Insertable<Txn> {
 
   /// The bank account's balance right after this, when the message said (v8).
   final int? availableBalancePaise;
+
+  /// The first month it counts in as spending, by its start, when that is
+  /// not the month it was paid in; and over how many months (v10, `CountsIn`).
+  final int? countsFrom;
+  final int countsMonths;
   final bool userEdited;
   final bool isHidden;
   final int createdAt;
@@ -4021,6 +4119,8 @@ class Txn extends DataClass implements Insertable<Txn> {
     required this.confidence,
     this.availableLimitPaise,
     this.availableBalancePaise,
+    this.countsFrom,
+    required this.countsMonths,
     required this.userEdited,
     required this.isHidden,
     required this.createdAt,
@@ -4064,6 +4164,10 @@ class Txn extends DataClass implements Insertable<Txn> {
     if (!nullToAbsent || availableBalancePaise != null) {
       map['available_balance_paise'] = Variable<int>(availableBalancePaise);
     }
+    if (!nullToAbsent || countsFrom != null) {
+      map['counts_from'] = Variable<int>(countsFrom);
+    }
+    map['counts_months'] = Variable<int>(countsMonths);
     map['user_edited'] = Variable<bool>(userEdited);
     map['is_hidden'] = Variable<bool>(isHidden);
     map['created_at'] = Variable<int>(createdAt);
@@ -4100,6 +4204,10 @@ class Txn extends DataClass implements Insertable<Txn> {
       availableBalancePaise: availableBalancePaise == null && nullToAbsent
           ? const Value.absent()
           : Value(availableBalancePaise),
+      countsFrom: countsFrom == null && nullToAbsent
+          ? const Value.absent()
+          : Value(countsFrom),
+      countsMonths: Value(countsMonths),
       userEdited: Value(userEdited),
       isHidden: Value(isHidden),
       createdAt: Value(createdAt),
@@ -4136,6 +4244,8 @@ class Txn extends DataClass implements Insertable<Txn> {
       availableBalancePaise: serializer.fromJson<int?>(
         json['availableBalancePaise'],
       ),
+      countsFrom: serializer.fromJson<int?>(json['countsFrom']),
+      countsMonths: serializer.fromJson<int>(json['countsMonths']),
       userEdited: serializer.fromJson<bool>(json['userEdited']),
       isHidden: serializer.fromJson<bool>(json['isHidden']),
       createdAt: serializer.fromJson<int>(json['createdAt']),
@@ -4165,6 +4275,8 @@ class Txn extends DataClass implements Insertable<Txn> {
       'confidence': serializer.toJson<int>(confidence),
       'availableLimitPaise': serializer.toJson<int?>(availableLimitPaise),
       'availableBalancePaise': serializer.toJson<int?>(availableBalancePaise),
+      'countsFrom': serializer.toJson<int?>(countsFrom),
+      'countsMonths': serializer.toJson<int>(countsMonths),
       'userEdited': serializer.toJson<bool>(userEdited),
       'isHidden': serializer.toJson<bool>(isHidden),
       'createdAt': serializer.toJson<int>(createdAt),
@@ -4188,6 +4300,8 @@ class Txn extends DataClass implements Insertable<Txn> {
     int? confidence,
     Value<int?> availableLimitPaise = const Value.absent(),
     Value<int?> availableBalancePaise = const Value.absent(),
+    Value<int?> countsFrom = const Value.absent(),
+    int? countsMonths,
     bool? userEdited,
     bool? isHidden,
     int? createdAt,
@@ -4214,6 +4328,8 @@ class Txn extends DataClass implements Insertable<Txn> {
     availableBalancePaise: availableBalancePaise.present
         ? availableBalancePaise.value
         : this.availableBalancePaise,
+    countsFrom: countsFrom.present ? countsFrom.value : this.countsFrom,
+    countsMonths: countsMonths ?? this.countsMonths,
     userEdited: userEdited ?? this.userEdited,
     isHidden: isHidden ?? this.isHidden,
     createdAt: createdAt ?? this.createdAt,
@@ -4254,6 +4370,12 @@ class Txn extends DataClass implements Insertable<Txn> {
       availableBalancePaise: data.availableBalancePaise.present
           ? data.availableBalancePaise.value
           : this.availableBalancePaise,
+      countsFrom: data.countsFrom.present
+          ? data.countsFrom.value
+          : this.countsFrom,
+      countsMonths: data.countsMonths.present
+          ? data.countsMonths.value
+          : this.countsMonths,
       userEdited: data.userEdited.present
           ? data.userEdited.value
           : this.userEdited,
@@ -4281,6 +4403,8 @@ class Txn extends DataClass implements Insertable<Txn> {
           ..write('confidence: $confidence, ')
           ..write('availableLimitPaise: $availableLimitPaise, ')
           ..write('availableBalancePaise: $availableBalancePaise, ')
+          ..write('countsFrom: $countsFrom, ')
+          ..write('countsMonths: $countsMonths, ')
           ..write('userEdited: $userEdited, ')
           ..write('isHidden: $isHidden, ')
           ..write('createdAt: $createdAt, ')
@@ -4290,7 +4414,7 @@ class Txn extends DataClass implements Insertable<Txn> {
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     id,
     accountId,
     direction,
@@ -4306,11 +4430,13 @@ class Txn extends DataClass implements Insertable<Txn> {
     confidence,
     availableLimitPaise,
     availableBalancePaise,
+    countsFrom,
+    countsMonths,
     userEdited,
     isHidden,
     createdAt,
     updatedAt,
-  );
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -4330,6 +4456,8 @@ class Txn extends DataClass implements Insertable<Txn> {
           other.confidence == this.confidence &&
           other.availableLimitPaise == this.availableLimitPaise &&
           other.availableBalancePaise == this.availableBalancePaise &&
+          other.countsFrom == this.countsFrom &&
+          other.countsMonths == this.countsMonths &&
           other.userEdited == this.userEdited &&
           other.isHidden == this.isHidden &&
           other.createdAt == this.createdAt &&
@@ -4352,6 +4480,8 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
   final Value<int> confidence;
   final Value<int?> availableLimitPaise;
   final Value<int?> availableBalancePaise;
+  final Value<int?> countsFrom;
+  final Value<int> countsMonths;
   final Value<bool> userEdited;
   final Value<bool> isHidden;
   final Value<int> createdAt;
@@ -4372,6 +4502,8 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
     this.confidence = const Value.absent(),
     this.availableLimitPaise = const Value.absent(),
     this.availableBalancePaise = const Value.absent(),
+    this.countsFrom = const Value.absent(),
+    this.countsMonths = const Value.absent(),
     this.userEdited = const Value.absent(),
     this.isHidden = const Value.absent(),
     this.createdAt = const Value.absent(),
@@ -4393,6 +4525,8 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
     this.confidence = const Value.absent(),
     this.availableLimitPaise = const Value.absent(),
     this.availableBalancePaise = const Value.absent(),
+    this.countsFrom = const Value.absent(),
+    this.countsMonths = const Value.absent(),
     this.userEdited = const Value.absent(),
     this.isHidden = const Value.absent(),
     required int createdAt,
@@ -4420,6 +4554,8 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
     Expression<int>? confidence,
     Expression<int>? availableLimitPaise,
     Expression<int>? availableBalancePaise,
+    Expression<int>? countsFrom,
+    Expression<int>? countsMonths,
     Expression<bool>? userEdited,
     Expression<bool>? isHidden,
     Expression<int>? createdAt,
@@ -4443,6 +4579,8 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
         'available_limit_paise': availableLimitPaise,
       if (availableBalancePaise != null)
         'available_balance_paise': availableBalancePaise,
+      if (countsFrom != null) 'counts_from': countsFrom,
+      if (countsMonths != null) 'counts_months': countsMonths,
       if (userEdited != null) 'user_edited': userEdited,
       if (isHidden != null) 'is_hidden': isHidden,
       if (createdAt != null) 'created_at': createdAt,
@@ -4466,6 +4604,8 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
     Value<int>? confidence,
     Value<int?>? availableLimitPaise,
     Value<int?>? availableBalancePaise,
+    Value<int?>? countsFrom,
+    Value<int>? countsMonths,
     Value<bool>? userEdited,
     Value<bool>? isHidden,
     Value<int>? createdAt,
@@ -4488,6 +4628,8 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
       availableLimitPaise: availableLimitPaise ?? this.availableLimitPaise,
       availableBalancePaise:
           availableBalancePaise ?? this.availableBalancePaise,
+      countsFrom: countsFrom ?? this.countsFrom,
+      countsMonths: countsMonths ?? this.countsMonths,
       userEdited: userEdited ?? this.userEdited,
       isHidden: isHidden ?? this.isHidden,
       createdAt: createdAt ?? this.createdAt,
@@ -4549,6 +4691,12 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
         availableBalancePaise.value,
       );
     }
+    if (countsFrom.present) {
+      map['counts_from'] = Variable<int>(countsFrom.value);
+    }
+    if (countsMonths.present) {
+      map['counts_months'] = Variable<int>(countsMonths.value);
+    }
     if (userEdited.present) {
       map['user_edited'] = Variable<bool>(userEdited.value);
     }
@@ -4582,6 +4730,8 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
           ..write('confidence: $confidence, ')
           ..write('availableLimitPaise: $availableLimitPaise, ')
           ..write('availableBalancePaise: $availableBalancePaise, ')
+          ..write('countsFrom: $countsFrom, ')
+          ..write('countsMonths: $countsMonths, ')
           ..write('userEdited: $userEdited, ')
           ..write('isHidden: $isHidden, ')
           ..write('createdAt: $createdAt, ')
@@ -10670,12 +10820,14 @@ typedef $$MerchantsTableCreateCompanionBuilder = MerchantsCompanion Function({
   Value<int> id,
   required String normalizedKey,
   required String displayName,
+  Value<String> logo,
   Value<int?> defaultCategoryId,
 });
 typedef $$MerchantsTableUpdateCompanionBuilder = MerchantsCompanion Function({
   Value<int> id,
   Value<String> normalizedKey,
   Value<String> displayName,
+  Value<String> logo,
   Value<int?> defaultCategoryId,
 });
 
@@ -10741,6 +10893,11 @@ class $$MerchantsTableFilterComposer
 
   ColumnFilters<String> get displayName => $composableBuilder(
     column: $table.displayName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get logo => $composableBuilder(
+    column: $table.logo,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -10817,6 +10974,11 @@ class $$MerchantsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get logo => $composableBuilder(
+    column: $table.logo,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$CategoriesTableOrderingComposer get defaultCategoryId {
     final $$CategoriesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -10862,6 +11024,9 @@ class $$MerchantsTableAnnotationComposer
     column: $table.displayName,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get logo =>
+      $composableBuilder(column: $table.logo, builder: (column) => column);
 
   $$CategoriesTableAnnotationComposer get defaultCategoryId {
     final $$CategoriesTableAnnotationComposer composer = $composerBuilder(
@@ -10946,11 +11111,13 @@ class $$MerchantsTableTableManager
                 Value<int> id = const Value.absent(),
                 Value<String> normalizedKey = const Value.absent(),
                 Value<String> displayName = const Value.absent(),
+                Value<String> logo = const Value.absent(),
                 Value<int?> defaultCategoryId = const Value.absent(),
               }) => MerchantsCompanion(
                 id: id,
                 normalizedKey: normalizedKey,
                 displayName: displayName,
+                logo: logo,
                 defaultCategoryId: defaultCategoryId,
               ),
           createCompanionCallback:
@@ -10958,11 +11125,13 @@ class $$MerchantsTableTableManager
                 Value<int> id = const Value.absent(),
                 required String normalizedKey,
                 required String displayName,
+                Value<String> logo = const Value.absent(),
                 Value<int?> defaultCategoryId = const Value.absent(),
               }) => MerchantsCompanion.insert(
                 id: id,
                 normalizedKey: normalizedKey,
                 displayName: displayName,
+                logo: logo,
                 defaultCategoryId: defaultCategoryId,
               ),
           withReferenceMapper: (p0) => p0
@@ -11448,6 +11617,8 @@ typedef $$TransactionsTableCreateCompanionBuilder =
       Value<int> confidence,
       Value<int?> availableLimitPaise,
       Value<int?> availableBalancePaise,
+      Value<int?> countsFrom,
+      Value<int> countsMonths,
       Value<bool> userEdited,
       Value<bool> isHidden,
       required int createdAt,
@@ -11470,6 +11641,8 @@ typedef $$TransactionsTableUpdateCompanionBuilder =
       Value<int> confidence,
       Value<int?> availableLimitPaise,
       Value<int?> availableBalancePaise,
+      Value<int?> countsFrom,
+      Value<int> countsMonths,
       Value<bool> userEdited,
       Value<bool> isHidden,
       Value<int> createdAt,
@@ -11658,6 +11831,16 @@ class $$TransactionsTableFilterComposer
 
   ColumnFilters<int> get availableBalancePaise => $composableBuilder(
     column: $table.availableBalancePaise,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get countsFrom => $composableBuilder(
+    column: $table.countsFrom,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get countsMonths => $composableBuilder(
+    column: $table.countsMonths,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -11895,6 +12078,16 @@ class $$TransactionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get countsFrom => $composableBuilder(
+    column: $table.countsFrom,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get countsMonths => $composableBuilder(
+    column: $table.countsMonths,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get userEdited => $composableBuilder(
     column: $table.userEdited,
     builder: (column) => ColumnOrderings(column),
@@ -12041,6 +12234,16 @@ class $$TransactionsTableAnnotationComposer
 
   GeneratedColumn<int> get availableBalancePaise => $composableBuilder(
     column: $table.availableBalancePaise,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get countsFrom => $composableBuilder(
+    column: $table.countsFrom,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get countsMonths => $composableBuilder(
+    column: $table.countsMonths,
     builder: (column) => column,
   );
 
@@ -12254,6 +12457,8 @@ class $$TransactionsTableTableManager
                 Value<int> confidence = const Value.absent(),
                 Value<int?> availableLimitPaise = const Value.absent(),
                 Value<int?> availableBalancePaise = const Value.absent(),
+                Value<int?> countsFrom = const Value.absent(),
+                Value<int> countsMonths = const Value.absent(),
                 Value<bool> userEdited = const Value.absent(),
                 Value<bool> isHidden = const Value.absent(),
                 Value<int> createdAt = const Value.absent(),
@@ -12274,6 +12479,8 @@ class $$TransactionsTableTableManager
                 confidence: confidence,
                 availableLimitPaise: availableLimitPaise,
                 availableBalancePaise: availableBalancePaise,
+                countsFrom: countsFrom,
+                countsMonths: countsMonths,
                 userEdited: userEdited,
                 isHidden: isHidden,
                 createdAt: createdAt,
@@ -12296,6 +12503,8 @@ class $$TransactionsTableTableManager
                 Value<int> confidence = const Value.absent(),
                 Value<int?> availableLimitPaise = const Value.absent(),
                 Value<int?> availableBalancePaise = const Value.absent(),
+                Value<int?> countsFrom = const Value.absent(),
+                Value<int> countsMonths = const Value.absent(),
                 Value<bool> userEdited = const Value.absent(),
                 Value<bool> isHidden = const Value.absent(),
                 required int createdAt,
@@ -12316,6 +12525,8 @@ class $$TransactionsTableTableManager
                 confidence: confidence,
                 availableLimitPaise: availableLimitPaise,
                 availableBalancePaise: availableBalancePaise,
+                countsFrom: countsFrom,
+                countsMonths: countsMonths,
                 userEdited: userEdited,
                 isHidden: isHidden,
                 createdAt: createdAt,
