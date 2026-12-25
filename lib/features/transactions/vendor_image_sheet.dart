@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/logos/logo_search.dart';
 import '../../data/logos/photo_store.dart';
 import '../../data/repositories/transactions_repository.dart';
 import '../../domain/brands.dart';
@@ -12,8 +13,12 @@ import '../../domain/vendor_image.dart';
 import '../../providers.dart';
 import '../../ui/haptics.dart';
 import '../../ui/icons.dart';
+import '../../ui/theme/tokens.dart';
+import '../../ui/theme/typography.dart';
 import '../../ui/widgets/brand_tile.dart';
 import '../../ui/widgets/fields.dart';
+import '../../ui/widgets/keys.dart';
+import '../../ui/widgets/rows.dart';
 import '../../ui/widgets/sheet.dart';
 import '../common/txn_format.dart';
 
@@ -25,17 +30,28 @@ Future<String?> chooseVendorImage(BuildContext context, WidgetRef ref, TxnView v
   // Taken now: the page may be gone by the time a picture is chosen.
   final repo = ref.read(categorizationRepositoryProvider);
   final picker = ref.read(imageFilePickerProvider);
+  final LogoSearch? search = photos == null ? null : ref.read(logoSearchProvider);
   final Object? picked = await showModalBottomSheet<Object>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
-    builder: (BuildContext ctx) => _Sheet(title: 'Image for ${txnTitle(v)}', now: before, photos: photos != null),
+    builder: (BuildContext ctx) => _Sheet(title: 'Image for ${txnTitle(v)}', now: before, photos: photos != null, search: search),
   );
   if (picked == null) return null;
   VendorImage image;
   if (picked is VendorImage) {
     image = picked;
+  } else if (picked is FoundLogo) {
+    // Kept like a photo, so it is there offline and Apple is not asked again.
+    try {
+      final List<int>? bytes = await search!.download(picked.url);
+      if (bytes == null) throw const LogoSearchFailed();
+      image = PhotoImage(await photos!.save(await squarePng(Uint8List.fromList(bytes))));
+    } catch (_) {
+      Haptics.heavy();
+      return 'Could not download that logo. Check your connection.';
+    }
   } else {
     try {
       final Uint8List? bytes = await picker.pickImage();
@@ -78,10 +94,11 @@ Future<Uint8List> squarePng(Uint8List bytes, {int side = 256}) async {
 }
 
 class _Sheet extends StatefulWidget {
-  const _Sheet({required this.title, required this.now, required this.photos});
+  const _Sheet({required this.title, required this.now, required this.photos, this.search});
   final String title;
   final VendorImage now;
   final bool photos;
+  final LogoSearch? search;
 
   @override
   State<_Sheet> createState() => _SheetState();
@@ -89,6 +106,52 @@ class _Sheet extends StatefulWidget {
 
 class _SheetState extends State<_Sheet> {
   final TextEditingController _search = TextEditingController();
+
+  /// What Apple's search gave for the words now typed; null before asking.
+  List<FoundLogo>? _found;
+  bool _busy = false;
+  String? _problem;
+
+  /// Each edit or search makes earlier answers out of date.
+  int _turn = 0;
+
+  void _typed() => setState(() {
+        _turn++;
+        _found = null;
+        _busy = false;
+        _problem = null;
+      });
+
+  Future<void> _more() async {
+    if (_busy || widget.search == null || _search.text.trim().isEmpty) return;
+    final int turn = ++_turn;
+    setState(() {
+      _busy = true;
+      _problem = null;
+    });
+    List<FoundLogo>? found;
+    String? problem;
+    try {
+      found = await widget.search!.find(_search.text);
+      if (found.isEmpty) problem = 'Nothing found. Try the name of its app.';
+    } on TooManySearches catch (e) {
+      problem = 'Too many searches. Try again in ${_wait(e.wait)}.';
+    } on LogoSearchFailed {
+      problem = 'Could not search. Check your connection.';
+    }
+    if (!mounted || turn != _turn) return;
+    setState(() {
+      _busy = false;
+      _found = found;
+      _problem = problem;
+    });
+  }
+
+  static String _wait(Duration d) {
+    final int s = (d.inMilliseconds / 1000).ceil();
+    if (s <= 90) return s == 1 ? '1 second' : '$s seconds';
+    return '${(s / 60).ceil()} minutes';
+  }
 
   @override
   void dispose() {
@@ -123,29 +186,106 @@ class _SheetState extends State<_Sheet> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              PhoebeTextField(controller: _search, hint: 'Search logos', onChanged: (_) => setState(() {})),
+              PhoebeTextField(
+                controller: _search,
+                hint: 'Search logos',
+                maxLength: 40,
+                textInputAction: TextInputAction.search,
+                onChanged: (_) => _typed(),
+                onSubmitted: (_) => _more(),
+              ),
               const SizedBox(height: 12),
               Flexible(
                 child: SizedBox(
                   height: 420,
                   // Built as it scrolls, so only logos that are seen are downloaded.
-                  child: GridView.builder(
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 4, mainAxisExtent: 86),
-                    itemCount: own.length + shops.length,
-                    itemBuilder: (BuildContext context, int i) {
-                      if (i < own.length) return own[i];
-                      final Brand b = shops[i - own.length];
-                      return BrandTile(
-                        label: b.name,
-                        brand: b,
-                        icon: LucideIcons.store,
-                        selected: now is BrandImage && now.brand == b,
-                        onTap: () => done(BrandImage(b)),
-                      );
-                    },
+                  child: CustomScrollView(
+                    slivers: <Widget>[
+                      SliverGrid.builder(
+                        gridDelegate: _grid,
+                        itemCount: own.length + shops.length,
+                        itemBuilder: (BuildContext context, int i) {
+                          if (i < own.length) return own[i];
+                          final Brand b = shops[i - own.length];
+                          return BrandTile(
+                            label: b.name,
+                            brand: b,
+                            icon: LucideIcons.store,
+                            selected: now is BrandImage && now.brand == b,
+                            onTap: () => done(BrandImage(b)),
+                          );
+                        },
+                      ),
+                      if (q.isNotEmpty && widget.search != null) ...<Widget>[
+                        if (_found == null || _found!.isEmpty)
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: <Widget>[
+                                  GhostKey(label: _busy ? 'Searching…' : 'Search more logos', onTap: _busy ? null : _more),
+                                  const SizedBox(height: 6),
+                                  Text(_problem ?? 'Sends only these words to Apple.', style: PhoebeText.caption(context.tokens)),
+                                ],
+                              ),
+                            ),
+                          )
+                        else
+                          SliverGrid.builder(
+                            gridDelegate: _grid,
+                            itemCount: _found!.length,
+                            itemBuilder: (BuildContext context, int i) => _FoundTile(_found![i], onTap: () => done(_found![i])),
+                          ),
+                      ],
+                    ],
                   ),
                 ),
               ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  static const SliverGridDelegate _grid =
+      SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 4, mainAxisExtent: 86);
+}
+
+class _FoundTile extends StatelessWidget {
+  const _FoundTile(this.logo, {required this.onTap});
+  final FoundLogo logo;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final PhoebeTokens t = context.tokens;
+    final Widget waiting = CategoryIconButton(icon: LucideIcons.store, color: t.textSecondary, square: true);
+    return Semantics(
+      button: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (_) => Haptics.selection(),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(4, 9, 4, 0),
+          child: Column(
+            children: <Widget>[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(11),
+                child: Image.network(
+                  '${logo.url}',
+                  width: 40,
+                  height: 40,
+                  fit: BoxFit.cover,
+                  excludeFromSemantics: true,
+                  errorBuilder: (_, _, _) => waiting,
+                  frameBuilder: (_, Widget image, int? frame, bool now) => frame == null && !now ? waiting : image,
+                ),
+              ),
+              const SizedBox(height: 7),
+              Text(logo.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: PhoebeText.caption(t)),
             ],
           ),
         ),

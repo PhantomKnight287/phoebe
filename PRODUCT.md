@@ -41,7 +41,7 @@ No server, no backend, no cloud, no analytics. Capture runs from the device's ow
 - Budgets on categories and groups. Review queue for uncategorised, low-confidence, unknown-account, unconfirmed bill-match and duplicate items. Sources screen surfaces silent capture failure. Debug inbox for unparsed messages.
 - Encrypted backup/restore, CSV export. Secrets live in the Android Keystore.
 - Parsers are built only from real user-provided message samples; never invent bank message formats.
-- Only network traffic allowed is IMAP to the user's own mailbox, and exchange rates from api.frankfurter.dev (the user asked for them, 2026-12-25; only a currency code and a date are sent), and brand logos from Cashfree's logo CDN, Google's icon service and Apple's app icon CDN (the user asked for them, 2026-12-25; each is downloaded once and kept, from a fixed list of addresses). No dependencies beyond `plan.md` §1 without asking.
+- Only network traffic allowed is IMAP to the user's own mailbox, and exchange rates from api.frankfurter.dev (the user asked for them, 2026-12-25; only a currency code and a date are sent), and brand logos from Cashfree's logo CDN, Google's icon service and Apple's app icon CDN (the user asked for them, 2026-12-25; each is downloaded once and kept, from a fixed list of addresses). When the user presses "Search more logos", the words they typed go to Apple's app search (approved 2026-12-25; at most 10 a minute). No dependencies beyond `plan.md` §1 without asking.
 - Open: the salary-nudge threshold, the user's bank/card apps, and own-VPA list are user-set at runtime.
 
 ## Brand Commitments

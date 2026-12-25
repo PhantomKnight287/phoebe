@@ -595,6 +595,9 @@ domain logic can be built against hand-written `ParsedTxn` objects).
   developing: the app holds fixed `mzstatic.com` addresses. Look at each one:
   the first result can be another app, and some are festive (Airtel's had snow
   in December, so Airtel and Jio come from Cashfree).
+- **"Search more logos"** (user approved): `LogoSearch`, at most 10 a minute, five
+  minutes off after a 403 or 429, answers remembered. The chosen icon is kept
+  as a photo. Never search by itself or with a payee's name.
 - `_Shop.anywhere`: a name nobody else has counts inside a longer one.
 
 ## Repo map

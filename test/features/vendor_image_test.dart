@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phoebe/data/db/database.dart';
+import 'package:phoebe/data/logos/logo_search.dart';
 import 'package:phoebe/data/logos/photo_store.dart';
 import 'package:phoebe/data/repositories/accounts_repository.dart';
 import 'package:phoebe/domain/enums.dart';
@@ -33,6 +34,17 @@ void main() {
   late Directory tmp;
   late PhotoStore photos;
   final _FakePicker picker = _FakePicker();
+  final List<Uri> asked = <Uri>[];
+  int status = 200;
+  List<int>? icon = pixel;
+  LogoSearch makeSearch() => LogoSearch(
+        ask: (Uri u) async {
+          asked.add(u);
+          return (status, '{"results":[{"trackName":"Taco Bell - Food","artworkUrl512":"https://is1-ssl.mzstatic.com/t/512x512bb.jpg"}]}');
+        },
+        download: (Uri u) async => icon,
+      );
+  LogoSearch search = makeSearch();
 
   Future<void> settle(WidgetTester tester) async {
     for (int i = 0; i < 12; i++) {
@@ -55,6 +67,7 @@ void main() {
         databaseProvider.overrideWithValue(db),
         photoStoreProvider.overrideWithValue(photos),
         imageFilePickerProvider.overrideWithValue(picker),
+        logoSearchProvider.overrideWithValue(search),
       ],
       child: PrivacyScope(
         controller: PrivacyController(),
@@ -125,6 +138,67 @@ void main() {
     await open(tester, nobody);
     expect(tester.widgetList<BrandLogo>(find.byType(BrandLogo)).map((BrandLogo b) => b.brand?.id), contains('kfc'));
     expect(find.bySemanticsLabel('Choose image'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+  });
+
+  testWidgets('a shop that is not built in is searched for only when asked to', (WidgetTester tester) async {
+    db = PhoebeDatabase(NativeDatabase.memory());
+    tmp = Directory.systemTemp.createTempSync('phoebe_photos');
+    addTearDown(() => tmp.deleteSync(recursive: true));
+    photos = PhotoStore(Directory('${tmp.path}/vendors'));
+    search = makeSearch();
+    late int id;
+    await tester.runAsync(() async {
+      await AccountsRepository(db).add(AccountsCompanion.insert(name: 'HDFC', type: AccountType.bank));
+      id = await pay('TB FOODS');
+    });
+    Future<String?> logo() async =>
+        (await tester.runAsync(() => db.select(db.merchants).get()))!.map((Merchant m) => m.logo).firstOrNull;
+    Future<void> look(String words) async {
+      await tester.tap(find.bySemanticsLabel('Choose image'));
+      await settle(tester);
+      expect(find.text('Search more logos'), findsNothing);
+      await tester.enterText(find.byType(TextField), words);
+      await settle(tester);
+    }
+
+    await open(tester, id);
+    await look('taco bell');
+    expect(asked, isEmpty, reason: 'typing sends nothing');
+    expect(find.text('Sends only these words to Apple.'), findsOneWidget);
+    await tester.tap(find.text('Search more logos'));
+    await settle(tester);
+    expect(asked, hasLength(1));
+    // Other words: the old results go.
+    await tester.enterText(find.byType(TextField), 'taco');
+    await settle(tester);
+    expect(find.text('Taco Bell'), findsNothing);
+    await tester.enterText(find.byType(TextField), 'taco bell');
+    await settle(tester);
+    await tester.tap(find.text('Search more logos'));
+    await settle(tester);
+
+    icon = null;
+    await tester.tap(find.text('Taco Bell'));
+    await settle(tester);
+    expect(await logo(), isNull);
+    expect(find.text('Could not download that logo. Check your connection.'), findsOneWidget);
+
+    icon = pixel;
+    await look('taco bell');
+    await tester.tap(find.text('Search more logos'));
+    await settle(tester);
+    await tester.tap(find.text('Taco Bell'));
+    await settle(tester);
+    expect(await logo(), startsWith('photo:'));
+    expect(asked, hasLength(1), reason: 'the answer was remembered');
+
+    status = 429;
+    await look('popeyes');
+    await tester.tap(find.text('Search more logos'));
+    await settle(tester);
+    expect(find.text('Too many searches. Try again in 5 minutes.'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await settle(tester);
   });

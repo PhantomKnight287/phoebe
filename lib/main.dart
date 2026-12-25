@@ -10,6 +10,7 @@ import 'background/tasks.dart';
 import 'data/db/database.dart';
 import 'data/db/open.dart';
 import 'data/fx/fx_rates.dart';
+import 'data/logos/logo_search.dart';
 import 'data/logos/logo_store.dart';
 import 'data/logos/photo_store.dart';
 import 'data/repositories/transactions_repository.dart';
@@ -62,6 +63,7 @@ Future<void> main() async {
     ProviderScope(
       overrides: [
         logoStoreProvider.overrideWithValue(LogoStore(Directory('$filesDir/logos'))),
+        logoSearchProvider.overrideWithValue(LogoSearch()),
         photoStoreProvider.overrideWithValue(PhotoStore(Directory('$filesDir/vendor_images'))),
         marketRateProvider.overrideWithValue(fetchMarketRate),
         mailPasswordProvider.overrideWithValue(const SecureMailPassword()),

@@ -12,6 +12,7 @@ import 'data/fx/reprice.dart';
 import 'data/inbox/inbox_processor.dart';
 import 'data/inbox/raw_inbox_source.dart';
 import 'data/inbox/sms_import.dart';
+import 'data/logos/logo_search.dart';
 import 'data/logos/logo_store.dart';
 import 'data/logos/photo_store.dart';
 import 'data/notify/category_notifier.dart';
@@ -53,6 +54,9 @@ final Provider<LogoStore?> logoStoreProvider = Provider<LogoStore?>((Ref ref) =>
 
 /// The user's own pictures for vendors. Null in tests that do not need them.
 final Provider<PhotoStore?> photoStoreProvider = Provider<PhotoStore?>((Ref ref) => null);
+
+/// Looks for logos that are not built in, when asked to. Null hides it.
+final Provider<LogoSearch?> logoSearchProvider = Provider<LogoSearch?>((Ref ref) => null);
 
 /// A brand's logo file; null until it is on the phone.
 final logoProvider = FutureProvider.family<File?, Brand>(

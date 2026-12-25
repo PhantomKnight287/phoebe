@@ -41,5 +41,7 @@ Storage (v10): `merchants.logo`: empty (automatic), `none`, `brand:<id>` or
 - Changing the payment date instead of adding a month: breaks balances,
   matching and duplicate detection. Rejected.
 - Splitting into several transactions: breaks the link to the bank's message.
+- Added later the same day, approved by the user: "Search more logos" sends
+  the typed words to Apple's app search, only when pressed, 10 a minute.
 - Letting the user type a website for a logo: would send typed text to Google.
   Not done; the list and photos cover it.
