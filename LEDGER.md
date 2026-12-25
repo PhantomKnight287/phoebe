@@ -429,6 +429,25 @@ domain logic can be built against hand-written `ParsedTxn` objects).
   **Render screens with the phone's real account names** ("HDFC Bank Card
   3453") at 360 dp and text scale 0.9; short made-up names hid the truncation.
 
+- 2026-12-25 (user: "laggy, jittery", "does not look good at all"):
+  - **Install only release builds on the phone** (`flutter build apk
+    --release`; same debug key, so data is kept). Debug froze 356 ms at start.
+    Release: no `run-as`, so `files/phoebe-before-v3.db` needs a debug build
+    to delete.
+  - Jitter was real: `asData?.value` is null while a provider reloads, so
+    every month switch flashed zeros. **Always use `.value`**, and
+    `skipLoadingOnReload: true` with `when`. Tests: "nothing flickers".
+  - Page transitions are 180 ms (`QuickPageTransitions`), not Android's 800.
+  - **A force-stopped app gets no SMS**, so every open and resume calls
+    `SmsHistoryImporter.catchUp()`. Verified: 16 missed SMS, no duplicates.
+  - Notifications: see the note in plan §7.4.
+  - Measured with a temporary `addTimingsCallback` logger and `adb input
+    swipe`; scrolling is about 2 ms a frame.
+- The cover screen is 948 x 1048 px (`dumpsys SurfaceFlinger --display-id`).
+- **Open: the look.** The user dislikes it overall. Get real screenshots
+  (Settings > Allow screenshots, then `adb exec-out screencap -d <id>`) and
+  agree a direction before restyling more screens.
+
 ## Repo map
 
 ```

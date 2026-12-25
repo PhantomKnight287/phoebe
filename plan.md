@@ -313,7 +313,9 @@ There's no LLM and no network categorisation.
 ### 7.3 Confidence
 User rule = 100, learned merchant = 95, VPA/BBPS = 90, seed exact/prefix = 85, seed contains = 70, seed regex = 65.
 
-### 7.4 Sticky categorisation notification (required)
+### 7.4 Categorisation notification
+
+> **Changed by user feedback, 2026-12-25.** The sticky version was annoying enough that the user force-stopped the app over it, which also stops SMS capture. Now: an ordinary notification, at most 3 at a time, each transaction announced **once**; a swipe or "Clear all" is final; no summary; a switch in Settings ("Ask about unknown payments"). Home's Review row remains. Buttons, wording, scope and the 48-hour limit below still apply; everything about being sticky, returning or a summary does not.
 
 Every expense must end up with a category. When §7.2 can't guess one (no category, or confidence under 60), the app **makes the user choose** through a sticky notification that stays until a category is picked.
 
