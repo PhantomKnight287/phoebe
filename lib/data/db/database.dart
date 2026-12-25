@@ -42,7 +42,11 @@ class PhoebeDatabase extends _$PhoebeDatabase {
     // v2 (M2): linked card numbers per account.
     2: (Migrator m, PhoebeDatabase db) => m.createTable(db.accountCards),
     // v9: whose rails a card runs on.
-    9: (Migrator m, PhoebeDatabase db) => db._addColumn(m, db.accounts, db.accounts.network),
+    // Shared limits get a name of their own; until now they held a card's.
+    9: (Migrator m, PhoebeDatabase db) async {
+      await db._addColumn(m, db.accounts, db.accounts.network);
+      await db.customStatement("UPDATE credit_lines SET name = ''");
+    },
     // v8 (M7A): balances stated by the bank, and when a fund was linked.
     8: (Migrator m, PhoebeDatabase db) async {
       await db._addColumn(m, db.transactions, db.transactions.availableBalancePaise);

@@ -50,6 +50,9 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
   final TextEditingController _opening = TextEditingController();
   final TextEditingController _limit = TextEditingController();
   String _institution = '';
+
+  /// The other of bank and wallet provider, kept while its type is not chosen.
+  String _otherInstitution = '';
   CardNetwork? _network;
   int? _statementDay;
   int? _dueDay;
@@ -62,6 +65,9 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
 
   /// A new card's limit is shared with this one when it is saved.
   Account? _with;
+
+  /// The limit and days given before sharing, to go back to.
+  (String, int?, int?)? _own;
   String _lineHint = '';
 
   bool get _shared => _isCard && (_line != null || _with != null);
@@ -115,9 +121,14 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
 
   /// Fills in the limit, days and name that [a] has, alone or on [l].
   void _showLine(Account a, CreditLine? l, List<Account> members) {
-    _limit.text = paiseToInput((l == null ? a.creditLimitPaise : l.limitPaise) ?? 0);
-    _statementDay = l == null ? a.statementDay : l.statementDay;
-    _dueDay = l == null ? a.dueDay : l.dueDay;
+    final int? limit = l == null ? a.creditLimitPaise : l.limitPaise;
+    final int? statement = l == null ? a.statementDay : l.statementDay;
+    final int? due = l == null ? a.dueDay : l.dueDay;
+    // On a new card, what was typed fills in what the other card lacks.
+    final (String, int?, int?)? own = _editing ? null : _own;
+    _limit.text = limit == null ? (own?.$1 ?? '') : paiseToInput(limit);
+    _statementDay = statement ?? own?.$2;
+    _dueDay = due ?? own?.$3;
     final CreditLine line = l ?? CreditLine(id: 0, name: '', institution: a.institution, createdAt: 0);
     _lineHint = lineName(line.copyWith(name: ''), members);
     final String name = lineName(line, members);
@@ -147,6 +158,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     if (other == null) return;
     if (id == null) {
       // Joined when the card is saved; until then only shown.
+      _own = (_limit.text, _statementDay, _dueDay);
       _with = others.firstWhere((Account a) => a.id == other);
       return _loadLine(other);
     }
@@ -158,7 +170,15 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
   }
 
   Future<void> _stopSharing() async {
-    if (!_editing) return setState(() => _with = null);
+    if (!_editing) {
+      return setState(() {
+        _with = null;
+        final (String limit, int? statement, int? due) = _own!;
+        _limit.text = limit;
+        _statementDay = statement;
+        _dueDay = due;
+      });
+    }
     await ref.read(creditLinesRepositoryProvider).leave(widget.existing!.id);
     await _loadLine(widget.existing!.id);
     await Haptics.success();
@@ -184,7 +204,13 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     final List<String>? cards =
         _type == AccountType.bank ? AccountsRepository.parseLast4List(_cards.text) : <String>[];
     if (cards == null) return _fail('Debit card numbers must be four digits each');
-    final String name = _name.text.trim().isNotEmpty ? _name.text.trim() : madeUpName(_type, inst, last4);
+    final Account? was = widget.existing;
+    // Still without a nickname, and nothing its name is made of changed.
+    final bool sameName = was != null &&
+        nicknameOf(was).isEmpty &&
+        (was.type, was.institution, was.last4 ?? '') == (_type, inst, last4);
+    final String typed = _name.text.trim();
+    final String name = typed.isNotEmpty ? typed : (sameName ? was.name : madeUpName(_type, inst, last4));
     if (name.isEmpty) {
       return _fail(_type == AccountType.cash ? 'Give the account a name' : 'Choose a bank or give the account a name');
     }
@@ -353,7 +379,11 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     final AccountType to = _typeOrder[i];
     setState(() {
       // A bank is not a wallet; a card and an account can be of one bank.
-      if ((to == AccountType.wallet) != (_type == AccountType.wallet)) _institution = '';
+      if ((to == AccountType.wallet) != (_type == AccountType.wallet)) {
+        final String left = _institution;
+        _institution = _otherInstitution;
+        _otherInstitution = left;
+      }
       _type = to;
       _error = null;
     });

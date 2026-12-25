@@ -31,7 +31,9 @@ class MoneyInputFormatter extends TextInputFormatter {
       raw = '0$raw';
       left++;
     }
-    while (raw.length > 1 && raw[0] == '0' && raw[1] != '.') {
+    // Not while deleting: the zeros of "1,00,000" wait for a new first digit.
+    final bool typed = newValue.text.length >= oldValue.text.length;
+    while (typed && raw.length > 1 && raw[0] == '0' && raw[1] != '.') {
       raw = raw.substring(1);
       if (left > 0) left--;
     }

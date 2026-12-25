@@ -149,6 +149,16 @@ void main() {
           txns: <MatchTxn>[d], accounts: <MatchAccount>[...accounts, const MatchAccount(id: 9, type: AccountType.cash, name: 'Cash')], links: const <MatchLink>[]);
       expect(r.topUps, <(int, int)>[(d.id, 9)]);
     });
+    test('a wallet with a nickname is known by its provider', () {
+      const List<MatchAccount> mine = <MatchAccount>[
+        MatchAccount(id: bank, type: AccountType.bank, name: 'HDFC'),
+        MatchAccount(id: wallet, type: AccountType.wallet, name: 'Daily', institution: 'Paytm'),
+      ];
+      for (final (String who, bool yes) in <(String, bool)>[('PAYTM', true), ('Paytm Add Money', true), ('PAYTM MALL', false)]) {
+        final MatchTxn d = debit(bank, 500, 0, who);
+        expect(matchTransfers(txns: <MatchTxn>[d], accounts: mine, links: const <MatchLink>[]).topUps, yes ? <(int, int)>[(d.id, wallet)] : isEmpty, reason: who);
+      }
+    });
     test('not when the user has no such wallet', () => expect(run(<MatchTxn>[debit(bank, 500, 0, 'AMAZON PAY')]).topUps, isEmpty));
   });
 

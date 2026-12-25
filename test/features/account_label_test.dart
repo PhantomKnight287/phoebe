@@ -36,9 +36,8 @@ void main() {
     expect(lineName(line('My HDFC cards'), cards), 'My HDFC cards');
     expect(lineName(line(''), cards), 'HDFC shared limit');
     expect(lineName(line('', inst: ''), cards), 'HDFC shared limit');
-    // What sharing used to store: the name of one of the cards.
-    expect(lineName(line('Regalia'), cards), 'HDFC shared limit');
-    expect(lineName(line('HDFC Bank Card 2809'), cards), 'HDFC shared limit');
+    expect(lineName(line('Regalia'), cards), 'Regalia', reason: 'also when a card is called that');
+    expect(lineName(line('HDFC'), cards), 'HDFC');
     expect(lineName(line('', inst: ''), <Account>[acc('A', AccountType.creditCard, null, inst: '')]), 'Shared limit');
   });
 }

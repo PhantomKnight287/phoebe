@@ -287,6 +287,15 @@ MatchResult matchTransfers({
         for (final (int id, String name) in wallets)
           if (name.isNotEmpty && (m == name || m.startsWith('$name '))) id,
       ];
+      // A nickname says nothing to the bank; the provider does.
+      if (w.isEmpty) {
+        for (final MatchAccount a in accounts) {
+          final String by = _plain(a.institution);
+          if (a.type == AccountType.wallet && by.isNotEmpty && (m == by || m == '$by wallet' || m.startsWith('$by add money'))) {
+            w.add(a.id);
+          }
+        }
+      }
       if (w.length == 1) {
         topUps.add((d.id, w.single));
         used.add(d.id);

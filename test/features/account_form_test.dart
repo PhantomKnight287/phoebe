@@ -264,4 +264,75 @@ void main() {
     await tester.runAsync(() async => expect(await repo.byId(a.id), a));
     await teardown(tester);
   });
+
+  Future<Account> stored(WidgetTester tester, AccountsCompanion c) async {
+    late Account a;
+    await tester.runAsync(() async {
+      final AccountsRepository repo = AccountsRepository(db);
+      a = (await repo.byId(await repo.add(c)))!;
+    });
+    return a;
+  }
+
+  testWidgets('saving without a change changes nothing, whatever the name', (WidgetTester tester) async {
+    for (final (String name, AccountType type, String inst) in <(String, AccountType, String)>[
+      ('Paytm', AccountType.wallet, 'Paytm'),
+      ('HDFC', AccountType.bank, 'HDFC Bank'),
+    ]) {
+      final Account a = await stored(tester,
+          AccountsCompanion.insert(name: name, type: type, institution: Value<String>(inst), last4: const Value<String?>('1234')));
+      await pumpForm(tester, a);
+      await tapOn(tester, 'Save changes');
+      await tester.runAsync(() async => expect(await AccountsRepository(db).byId(a.id), a));
+      await teardown(tester);
+    }
+  });
+
+  testWidgets('a wallet without a nickname is called what its top-ups are paid to', (WidgetTester tester) async {
+    await pumpForm(tester, null);
+    await tapOn(tester, 'Wallet');
+    await tapOn(tester, 'Paytm');
+    await type(tester, 'Last 4 digits (optional)', '1234');
+    await tapOn(tester, 'Add account');
+    await tester.runAsync(() async => expect((await db.select(db.accounts).getSingle()).name, 'Paytm'));
+    await teardown(tester);
+  });
+
+  testWidgets('looking at Wallet and coming back keeps the bank', (WidgetTester tester) async {
+    final Account a = await stored(tester,
+        AccountsCompanion.insert(name: 'Regalia', type: AccountType.creditCard, institution: const Value<String>('HDFC Bank')));
+    await pumpForm(tester, a);
+    await tapOn(tester, 'Wallet');
+    await tapOn(tester, 'Card');
+    await tapOn(tester, 'Save changes');
+    await tester.runAsync(() async => expect(await AccountsRepository(db).byId(a.id), a));
+    await teardown(tester);
+  });
+
+  testWidgets('sharing while adding never loses the limit and day already given', (WidgetTester tester) async {
+    await stored(tester, AccountsCompanion.insert(name: 'Bare', type: AccountType.creditCard));
+    await stored(tester, AccountsCompanion.insert(
+        name: 'Full', type: AccountType.creditCard, creditLimitPaise: const Value<int?>(50000000), dueDay: const Value<int?>(2)));
+    await pumpForm(tester, null);
+    await tapOn(tester, 'Card');
+    await type(tester, 'Nickname', 'New');
+    await type(tester, 'Credit limit', '300000');
+    await tapOn(tester, 'Shares a limit with…');
+    await tester.tap(find.text('Bare'));
+    await settle(tester);
+    expect(find.text('3,00,000'), findsOneWidget, reason: 'the other card has none');
+    await tapOn(tester, 'Stop sharing');
+    await tapOn(tester, 'Shares a limit with…');
+    await tester.tap(find.text('Full'));
+    await settle(tester);
+    expect((find.text('5,00,000').evaluate().length, find.text('2nd').evaluate().length), (1, 1));
+    await tapOn(tester, 'Stop sharing');
+    expect((find.text('3,00,000').evaluate().length, find.text('2nd').evaluate().length), (1, 0));
+    await tapOn(tester, 'Add account');
+    await tester.runAsync(() async {
+      final Account a = (await db.select(db.accounts).get()).last;
+      expect((a.name, a.creditLimitPaise, a.dueDay, a.creditLineId), ('New', 30000000, null, null));
+    });
+    await teardown(tester);
+  });
 }

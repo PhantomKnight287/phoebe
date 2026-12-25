@@ -22,13 +22,14 @@ String _ownName(Account a) {
 String nicknameOf(Account a) => _isGeneric(_ownName(a), _bank(a.institution)) ? '' : a.name;
 
 /// The name stored when the user gives none, as for accounts Phoebe adds:
-/// "HDFC Bank Card 3453". Empty without a bank.
+/// "HDFC Bank Card 3453". Empty without a bank. A wallet is only its provider:
+/// top-ups are recognised by that name (`matchTransfers`).
 String madeUpName(AccountType type, String institution, String last4) {
   if (institution.isEmpty || last4.isEmpty) return institution;
   return switch (type) {
     AccountType.creditCard => '$institution Card $last4',
     AccountType.bank => '$institution A/c $last4',
-    _ => '$institution $last4',
+    _ => institution,
   };
 }
 
@@ -55,16 +56,12 @@ String cardName(Account a) {
 }
 
 /// What a shared limit is called: the user's name for it, else its bank.
-/// Sharing used to store one card's name, which is not a name for them all.
 String lineName(CreditLine l, List<Account> members) {
+  if (l.name.trim().isNotEmpty) return l.name.trim();
   final String bank = _bank(l.institution.isNotEmpty
       ? l.institution
       : members.map((Account a) => a.institution).firstWhere((String i) => i.isNotEmpty, orElse: () => ''));
-  final String name = l.name.trim();
-  final bool chosen = name.isNotEmpty &&
-      !members.any((Account a) => a.name.trim() == name) &&
-      !_isGeneric(name.replaceFirst(RegExp(r'\s*\d{4}$'), ''), bank);
-  return chosen ? name : (bank.isEmpty ? 'Shared limit' : '$bank shared limit');
+  return bank.isEmpty ? 'Shared limit' : '$bank shared limit';
 }
 
 /// [accountName] with its number: "HDFC Credit Card ••3453".

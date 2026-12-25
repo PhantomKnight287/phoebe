@@ -52,4 +52,9 @@ void main() {
     expect(c.text, '3,00,000');
     expect(find.text('The most.'), findsOneWidget);
   });
+
+  test('correcting the first digit of a round amount keeps its zeros', () {
+    expect(edit('1|,00,000', '|,00,000'), '|00,000');
+    expect(edit('|00,000', '2|00,000'), '2|,00,000');
+  });
 }

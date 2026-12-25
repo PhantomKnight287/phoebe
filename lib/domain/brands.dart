@@ -54,26 +54,39 @@ const Map<CardNetwork, Brand> _networks = <CardNetwork, Brand>{
 };
 
 class _Shop {
-  const _Shop(this.brand, this.words, this.handles);
+  const _Shop(this.brand, this.names, this.handles);
   final Brand brand;
 
-  /// Whole words anywhere in the name.
-  final List<String> words;
+  /// How its name starts. Only [_shopWords] may follow.
+  final List<String> names;
 
-  /// How its UPI ids start. Never a word people's own ids start with.
+  /// How its UPI ids start. Only [_handleWords] may follow.
   final List<String> handles;
 }
 
+/// What companies add to their name. Anything else after a brand's name
+/// ("Amazon Traders", "Swiggy Kumar") is somebody else.
+const Set<String> _shopWords = <String>{
+  'india', 'pay', 'payments', 'instamart', 'marketplace', 'marketplaces', 'internet', 'systems', 'seller', 'services',
+  'service', 'retail', 'now', 'money', 'food', 'online', 'order', 'orders', 'technologies', 'technology', 'entertainment',
+  'private', 'limited', 'ltd', 'pvt', 'designs', 'commerce', 'media', 'com', 'in', 'co', 'www', 'dineout', 'genie',
+  'grocery', 'groceries', 'minutes', 'fresh', 'prime', 'web', 'upi', 'autopay', 'trip', 'trips', 'help', 'rides',
+};
+
+final RegExp _handleWords = RegExp(
+    r'^(?:[.\-_]|\d|upi|pay|orders?|online|food|india|systems|instamart|stores?|now|payu|rzp|razorpay|esbz|jkb|bbps|cf|payments?'
+    r'|com|in|grocery|retail|marketplace|internet|seller|services|autopay)*$');
+
 /// Look at an icon before adding its shop: some sites only have a blurry one.
 const List<_Shop> _shops = <_Shop>[
-  _Shop(Brand._('blinkit', 'Blinkit', '${_icons}blinkit.com'), <String>['blinkit', 'grofers'], <String>['blinkit', 'grofers']),
+  _Shop(Brand._('blinkit', 'Blinkit', '${_icons}blinkit.com'), <String>['blinkit', 'grofers', 'blink commerce'], <String>['blinkit', 'grofers']),
   _Shop(Brand._('zepto', 'Zepto', '${_icons}zeptonow.com'), <String>['zepto', 'zeptonow'], <String>['zepto']),
   _Shop(Brand._('swiggy', 'Swiggy', '${_icons}swiggy.com'), <String>['swiggy'], <String>['swiggy']),
   _Shop(Brand._('zomato', 'Zomato', '${_icons}zomato.com'), <String>['zomato'], <String>['zomato', 'payzomato']),
   _Shop(Brand._('flipkart', 'Flipkart', '${_icons}flipkart.com'), <String>['flipkart'], <String>['flipkart']),
   _Shop(Brand._('myntra', 'Myntra', '${_icons}myntra.com'), <String>['myntra'], <String>['myntra']),
   _Shop(Brand._('amazon', 'Amazon', '${_icons}amazon.in'), <String>['amazon', 'amazonpay'], <String>['amazon']),
-  _Shop(Brand._('uber', 'Uber', '${_icons}uber.com'), <String>['uber'], <String>['uberindia']),
+  _Shop(Brand._('uber', 'Uber', '${_icons}uber.com'), <String>['uber'], <String>['uber']),
   _Shop(Brand._('netflix', 'Netflix', '${_icons}netflix.com'), <String>['netflix'], <String>['netflix']),
   _Shop(Brand._('bigbasket', 'BigBasket', '${_icons}bigbasket.com'), <String>['bigbasket', 'big basket'], <String>['bigbasket']),
 ];
@@ -96,15 +109,29 @@ Brand? bankBrand(String institution) {
   return null;
 }
 
-/// The shop behind a payment, by its name or else its UPI id.
+/// The shop behind a payment. Its UPI id is only asked when there is no
+/// name: a name says who it is, brand or not.
 Brand? merchantBrand(String merchantRaw, String? vpa) {
-  final String name = merchantRaw.contains('@') ? '' : ' ${normalizeMerchant(merchantRaw)} ';
-  final String handle = vpaHandle(merchantRaw.contains('@') ? merchantRaw : vpa) ?? '';
-  for (final _Shop s in _shops) {
-    if (s.words.any((String w) => name.contains(' $w '))) return s.brand;
+  final bool isId = merchantRaw.contains('@');
+  if (!isId && displayMerchant(merchantRaw).isNotEmpty) {
+    final String name = normalizeMerchant(merchantRaw);
+    for (final _Shop s in _shops) {
+      for (final String n in s.names) {
+        if (name == n) return s.brand;
+        if (name.startsWith('$n ') &&
+            name.substring(n.length + 1).split(' ').every((String w) => w == n || _shopWords.contains(w))) {
+          return s.brand;
+        }
+      }
+    }
+    return null;
   }
+  final String? handle = vpaHandle(isId ? merchantRaw : vpa);
+  if (handle == null) return null;
   for (final _Shop s in _shops) {
-    if (s.handles.any(handle.startsWith)) return s.brand;
+    for (final String h in s.handles) {
+      if (handle.startsWith(h) && _handleWords.hasMatch(handle.substring(h.length))) return s.brand;
+    }
   }
   return null;
 }
