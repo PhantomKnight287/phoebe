@@ -558,8 +558,9 @@ domain logic can be built against hand-written `ParsedTxn` objects).
 - 2026-12-25 **Dates and times follow the phone** (user). `ClockStyle.current`
   in `domain/time.dart`, set by `DeviceClock` from the 12/24-hour setting and
   region. Always use the label functions there, never a bare `DateFormat`.
-  Flutter's calendar picker still uses its US layout: fixing that needs
-  `flutter_localizations` (not approved yet).
+  The pickers follow it through `phoebeLocales` and the
+  `GlobalMaterialLocalizations` that `material_ui` ships (no new dependency).
+  Weeks start on Sunday for India: that is the region's own standard.
 
 ## Repo map
 

@@ -33,4 +33,37 @@ void main() {
     await tester.pump();
     expect(find.text('21 Dec, 18:22'), findsOneWidget);
   });
+
+  for (final (String region, String header, String typed) in <(String, String, String)>[
+    ('IN', 'Mon, 21 Dec', '21/12/2026'),
+    ('US', 'Mon, Dec 21', '12/21/2026'),
+  ]) {
+    testWidgets('the calendar is written the way of $region', (WidgetTester tester) async {
+      addTearDown(() => ClockStyle.current = const ClockStyle());
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      tester.platformDispatcher.localesTestValue = <Locale>[Locale('en', region)];
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        supportedLocales: phoebeLocales,
+        home: Builder(
+          builder: (BuildContext context) => TextButton(
+            onPressed: () => showDatePicker(
+              context: context,
+              initialDate: DateTime(2026, 12, 21),
+              firstDate: DateTime(2020),
+              lastDate: DateTime(2027),
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(find.text(header), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.edit_outlined));
+      await tester.pumpAndSettle();
+      expect(find.text(typed), findsOneWidget);
+    });
+  }
 }

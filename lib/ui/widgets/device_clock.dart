@@ -4,6 +4,20 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/time.dart';
 
+/// The app is in English; these are the ways of writing dates it can follow.
+/// The first is for regions not listed.
+const List<Locale> phoebeLocales = <Locale>[
+  Locale('en', 'GB'),
+  Locale('en', 'IN'),
+  Locale('en', 'US'),
+  Locale('en', 'AU'),
+  Locale('en', 'CA'),
+  Locale('en', 'IE'),
+  Locale('en', 'NZ'),
+  Locale('en', 'SG'),
+  Locale('en', 'ZA'),
+];
+
 /// Makes every date and time below follow the phone: its 12- or 24-hour
 /// setting, and day or month first by its region.
 class DeviceClock extends StatefulWidget {

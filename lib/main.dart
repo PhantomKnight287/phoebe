@@ -160,6 +160,9 @@ class _PhoebeAppState extends ConsumerState<PhoebeApp> with WidgetsBindingObserv
       child: MaterialApp(
         title: 'Phoebe',
         navigatorKey: _navigator,
+        // For the calendar and clock pickers.
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        supportedLocales: phoebeLocales,
         debugShowCheckedModeBanner: false,
         theme: buildPhoebeTheme(),
         themeMode: ThemeMode.dark,
