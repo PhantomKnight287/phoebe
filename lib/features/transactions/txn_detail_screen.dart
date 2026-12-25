@@ -5,6 +5,7 @@ import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/db/database.dart';
+import '../../data/repositories/groups_repository.dart';
 import '../../data/repositories/transactions_repository.dart';
 import '../../data/repositories/transfers_repository.dart';
 import '../../domain/categorize/normalize.dart';
@@ -25,6 +26,7 @@ import '../../ui/widgets/rows.dart';
 import '../categories/category_form_screen.dart';
 import '../common/category_picker.dart';
 import '../common/txn_format.dart';
+import '../groups/groups.dart';
 import '../privacy/reveal.dart';
 import 'add_transaction_screen.dart';
 import 'note_sheet.dart';
@@ -124,6 +126,10 @@ class _TxnDetailScreenState extends ConsumerState<TxnDetailScreen> {
                     _AlwaysToggle(v),
                   ],
                   const SizedBox(height: 10),
+                  if (<TxnKind>{TxnKind.expense, TxnKind.fee, TxnKind.refund}.contains(v.txn.kind)) ...<Widget>[
+                    _GroupsCard(v),
+                    const SizedBox(height: 10),
+                  ],
                   _NoteCard(note: v.txn.note.trim(), onTap: () => _editNote(context, ref, v)),
                   const SizedBox(height: 10),
                   _InfoCard(view: v, messages: messages, shownPaise: shown),
@@ -580,6 +586,39 @@ class _IconLine extends StatelessWidget {
           ],
         ),
       );
+}
+
+/// The groups this payment is in; tap to change them.
+class _GroupsCard extends ConsumerWidget {
+  const _GroupsCard(this.view);
+  final TxnView view;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final PhoebeTokens t = context.tokens;
+    final GroupBook? book = ref.watch(groupsProvider).value;
+    final String names = book == null
+        ? ''
+        : book.groups.where((Group g) => book.contains(g, view)).map((Group g) => g.name).join(', ');
+    return RaisedCard(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      onTap: () => showGroupsFor(context, view),
+      child: _IconLine(
+        icon: LucideIcons.layers,
+        child: Row(
+          children: <Widget>[
+            Expanded(
+              child: Text(
+                names.isEmpty ? 'Add to a group' : names,
+                style: PhoebeText.body(t).copyWith(color: names.isEmpty ? t.textTertiary : null),
+              ),
+            ),
+            Icon(LucideIcons.chevronRight, size: 16, color: t.textTertiary),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _NoteCard extends StatelessWidget {

@@ -100,4 +100,18 @@ void main() {
     expect((await db.select(db.merchantRules).get()).single.pattern, '8051@ybl');
     expect(await db.select(db.merchants).get(), isNotEmpty);
   });
+
+  test('v6 to v7 adds the example groups with their categories', () async {
+    final Directory tmp = Directory.systemTemp.createTempSync('phoebe_mig');
+    addTearDown(() => tmp.deleteSync(recursive: true));
+    final File f = File('${tmp.path}/db.sqlite');
+    final Database raw = sqlite3.open(f.path);
+    raw.execute(File('test/data/schemas/v6.sql').readAsStringSync());
+    raw.execute("INSERT INTO categories (id, name, icon, color_token, seed_key) VALUES (1, 'My rent', 'x', 'sand', 'Rent')");
+    raw.close();
+    final PhoebeDatabase db = PhoebeDatabase(NativeDatabase(f));
+    addTearDown(db.close);
+    expect((await db.select(db.groups).get()).map((Group g) => g.name), <String>['House', 'Travel']);
+    expect((await db.select(db.groupCategories).get()).single.categoryId, 1);
+  });
 }

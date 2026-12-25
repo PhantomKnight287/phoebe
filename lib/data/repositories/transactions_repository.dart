@@ -252,6 +252,9 @@ class TransactionsRepository {
         await (_db.delete(_db.transactionSources)
               ..where((TransactionSources s) => s.transactionId.isIn(ids)))
             .go();
+        await (_db.delete(_db.groupOverrides)..where((GroupOverrides o) => o.transactionId.isIn(ids))).go();
+        // Money a fund paid for this goes back to the fund.
+        await (_db.delete(_db.fundEntries)..where((FundEntries f) => f.transactionId.isIn(ids))).go();
         await (_db.delete(_db.transactions)..where((Transactions t) => t.id.isIn(ids))).go();
       });
 

@@ -32,6 +32,7 @@ Future<void> eraseAllData(PhoebeDatabase db, RawInboxSource inbox) async {
       await db.delete(t).go();
     }
     await db.seedCategoriesIfEmpty();
+    await db.seedGroupsIfEmpty();
   });
   // Rewrite the file so deleted rows do not linger in free pages.
   await db.customStatement('VACUUM');

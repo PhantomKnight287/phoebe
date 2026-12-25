@@ -98,6 +98,8 @@ class TxnListPage extends ConsumerWidget {
     this.under,
     this.private = false,
     this.onEdit,
+    this.editLabel = 'Edit account',
+    this.period,
   });
   final String title;
   final String empty;
@@ -113,12 +115,21 @@ class TxnListPage extends ConsumerWidget {
   final bool Function(TxnView) where;
   final int Function(TxnView) amount;
   final VoidCallback? onEdit;
+  final String editLabel;
+
+  /// Named, it replaces the month: the page then covers all time and [where]
+  /// does the limiting (a trip's dates).
+  final String? period;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final PhoebeTokens t = context.tokens;
     final int now = ref.watch(clockProvider)();
-    final List<TxnView>? rows = ref.watch(monthTransactionsProvider).value?.where(where).toList();
+    final List<TxnView>? rows = ref
+        .watch(period == null ? monthTransactionsProvider : allTransactionsProvider)
+        .value
+        ?.where(where)
+        .toList();
     Widget key(IconData icon, String label, VoidCallback onTap) => Semantics(
           button: true,
           label: label,
@@ -153,12 +164,18 @@ class TxnListPage extends ConsumerWidget {
                 EyeButton(onRequestReveal: () => requestReveal(context, ref)),
                 if (onEdit != null) ...<Widget>[
                   const SizedBox(width: 8),
-                  key(LucideIcons.pencil, 'Edit account', onEdit!),
+                  key(LucideIcons.pencil, editLabel, onEdit!),
                 ],
               ],
             ),
             const SizedBox(height: 4),
-            const Align(alignment: Alignment.centerLeft, child: MonthPill(title: true)),
+            if (period == null)
+              const Align(alignment: Alignment.centerLeft, child: MonthPill(title: true))
+            else
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(period!, style: PhoebeText.title(t)),
+              ),
             if (rows != null) ...<Widget>[
               if (totalLabel != null) Text(totalLabel!, style: PhoebeText.label(t)),
               HeroAmount(rows.fold<int>(0, (int s, TxnView v) => s + amount(v)), sensitive: private),

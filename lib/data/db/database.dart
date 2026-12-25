@@ -33,13 +33,15 @@ class PhoebeDatabase extends _$PhoebeDatabase {
   /// Bump with every schema change and add a step to [_upgradeSteps].
   /// Migrations are additive: never drop or recreate user data.
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   /// `from -> to` steps, run in order.
   static final Map<int, Future<void> Function(Migrator, PhoebeDatabase)>
   _upgradeSteps = <int, Future<void> Function(Migrator, PhoebeDatabase)>{
     // v2 (M2): linked card numbers per account.
     2: (Migrator m, PhoebeDatabase db) => m.createTable(db.accountCards),
+    // v7 (M7A): the two example groups.
+    7: (Migrator m, PhoebeDatabase db) => db.seedGroupsIfEmpty(),
     // v6: a payee's key no longer includes the bank's mask star.
     6: (Migrator m, PhoebeDatabase db) async {
       await db.customStatement("UPDATE merchant_rules SET pattern = ltrim(pattern, '*') WHERE match_type = 'vpa'");
@@ -78,6 +80,7 @@ class PhoebeDatabase extends _$PhoebeDatabase {
     onCreate: (Migrator m) async {
       await m.createAll();
       await seedCategoriesIfEmpty();
+      await seedGroupsIfEmpty();
     },
     onUpgrade: (Migrator m, int from, int to) async {
       for (int v = from + 1; v <= to; v++) {
@@ -92,6 +95,27 @@ class PhoebeDatabase extends _$PhoebeDatabase {
       await customStatement('PRAGMA foreign_keys = ON');
     },
   );
+
+  /// House and Travel, to start from (plan M7A). Both can be changed or
+  /// deleted.
+  Future<void> seedGroupsIfEmpty() async {
+    if ((await select(groups).get()).isNotEmpty) return;
+    final Map<String?, int> byKey = <String?, int>{
+      for (final Category c in await select(categories).get()) c.seedKey: c.id,
+    };
+    for (final (String name, String icon, String colour, List<String> cats) in <(String, String, String, List<String>)>[
+      ('House', 'house', 'sand', <String>['Rent', 'Electricity', 'Gas (piped)', 'Water', 'Mobile & Internet']),
+      ('Travel', 'plane', 'teal', <String>['Travel']),
+    ]) {
+      final int id = await into(groups)
+          .insert(GroupsCompanion.insert(name: name, icon: icon, colorToken: colour, kind: GroupKind.ongoing));
+      for (final String c in cats) {
+        if (byKey[c] != null) {
+          await into(groupCategories).insert(GroupCategoriesCompanion.insert(groupId: id, categoryId: byKey[c]!));
+        }
+      }
+    }
+  }
 
   Future<void> seedCategoriesIfEmpty() async {
     final int existing = await (selectOnly(categories)

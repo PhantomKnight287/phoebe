@@ -8,9 +8,11 @@ import 'package:phoebe/data/db/database.dart';
 import 'package:phoebe/data/repositories/transactions_repository.dart';
 import 'package:phoebe/domain/enums.dart';
 import 'package:phoebe/domain/time.dart';
+import 'package:phoebe/features/groups/groups.dart';
 import 'package:phoebe/features/insights/insights_screen.dart';
 import 'package:phoebe/features/settings/settings_screen.dart';
 import 'package:phoebe/features/transactions/activity_screen.dart';
+import 'package:phoebe/features/transactions/txn_detail_screen.dart';
 import 'package:phoebe/features/transactions/txn_list_page.dart';
 import 'package:phoebe/main.dart';
 import 'package:phoebe/platform/auth.dart';
@@ -521,6 +523,47 @@ void main() {
     await tester.tap(find.text('Home'));
     await settle(tester);
     expect(find.text('₹7,000 left of ₹10,000').hitTestable(), findsOneWidget);
+    await teardown(tester);
+  });
+
+  testWidgets('a payment put into House by hand shows up in the group and its total', (WidgetTester tester) async {
+    await tester.runAsync(() async {
+      final int a = await db.into(db.accounts).insert(AccountsCompanion.insert(name: 'One', type: AccountType.bank));
+      final Map<String, int> c = <String, int>{for (final Category x in await db.select(db.categories).get()) x.name: x.id};
+      Future<void> put(String m, int p, String cat) => TransactionsRepository(db).add(NewTransaction(
+          accountId: a, direction: TxnDirection.debit, amountPaise: p, occurredAt: DateTime.now().millisecondsSinceEpoch, kind: TxnKind.expense, merchant: m, categoryId: c[cat]));
+      await put('LANDLORD', 1900000, 'Rent');
+      await put('FRIDGE', 3200000, 'Shopping');
+    });
+    await pumpApp(tester);
+    await settle(tester);
+    Future<void> wait() async {
+      for (int i = 0; i < 4; i++) {
+        await settle(tester);
+      }
+    }
+
+    await tester.tap(find.text('Fridge').hitTestable());
+    await wait();
+    await tester.tap(find.text('Add to a group'));
+    await wait();
+    await tester.tap(find.byType(Switch).hitTestable().first);
+    await wait();
+    await tester.binding.handlePopRoute();
+    await wait();
+    expect(find.descendant(of: find.byType(TxnDetailScreen), matching: find.text('House')), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await wait();
+    await tester.tap(find.text('Insights'));
+    await wait();
+    await tester.tap(find.text('Groups'));
+    await wait();
+    await tester.tap(find.text('House').hitTestable());
+    await wait();
+    Finder on(String t) => find.descendant(of: find.byType(GroupScreen), matching: find.text(t));
+    expect(on('₹51,000'), findsWidgets);
+    expect(on('Fridge'), findsOneWidget);
+    expect(on('Landlord'), findsOneWidget);
     await teardown(tester);
   });
 }

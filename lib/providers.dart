@@ -10,6 +10,7 @@ import 'data/inbox/inbox_processor.dart';
 import 'data/inbox/raw_inbox_source.dart';
 import 'data/inbox/sms_import.dart';
 import 'data/notify/category_notifier.dart';
+import 'data/repositories/groups_repository.dart';
 import 'data/repositories/raw_events_repository.dart';
 import 'data/repositories/accounts_repository.dart';
 import 'data/repositories/categories_repository.dart';
@@ -218,12 +219,24 @@ final Provider<BudgetsRepository> budgetsRepositoryProvider =
 final StreamProvider<MonthlyBudgets> budgetsProvider =
     StreamProvider<MonthlyBudgets>((Ref ref) => ref.watch(budgetsRepositoryProvider).watch());
 
+final Provider<GroupsRepository> groupsRepositoryProvider =
+    Provider<GroupsRepository>((Ref ref) => GroupsRepository(ref.watch(databaseProvider)));
+
+final StreamProvider<GroupBook> groupsProvider =
+    StreamProvider<GroupBook>((Ref ref) => ref.watch(groupsRepositoryProvider).watch());
+
+/// Every transaction, for a trip that spans months.
+final allTransactionsProvider = StreamProvider.autoDispose<List<TxnView>>(
+  (Ref ref) => ref.watch(transactionsRepositoryProvider).watch(),
+);
+
 /// Reloads every list and total built from transactions. They follow the
 /// database by themselves; screens call this after an edit as well, so a
 /// missed signal can never leave old figures on screen.
 void refreshTransactions(ProviderContainer c) {
   c
     ..invalidate(monthTransactionsProvider)
+    ..invalidate(allTransactionsProvider)
     ..invalidate(monthlySpendProvider)
     ..invalidate(recentTransactionsProvider)
     ..invalidate(spendByCategoryProvider)

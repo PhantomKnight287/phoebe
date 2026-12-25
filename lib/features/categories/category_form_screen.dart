@@ -11,6 +11,7 @@ import '../../ui/widgets/fields.dart';
 import '../../ui/widgets/keys.dart';
 import '../../ui/widgets/raised.dart';
 import '../../ui/widgets/rows.dart';
+import '../common/look_picker.dart';
 
 /// Add or edit a category: name, colour, icon, and whether it counts as
 /// spending. Pops with the category id when saved.
@@ -119,69 +120,11 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
             const SizedBox(height: 20),
             PhoebeTextField(controller: _name, label: 'Name', hint: 'e.g. Pets', maxLength: 30),
             const SizedBox(height: 14),
-            Text('Colour', style: PhoebeText.label(t)),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: <Widget>[
-                for (final String token in t.categories.keys)
-                  Semantics(
-                    button: true,
-                    selected: token == _color,
-                    label: token,
-                    child: GestureDetector(
-                      onTapDown: (_) => Haptics.selection(),
-                      onTap: () => setState(() => _color = token),
-                      child: Container(
-                        width: Dim.minTouch,
-                        height: Dim.minTouch,
-                        padding: const EdgeInsets.all(4),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(color: token == _color ? t.textPrimary : Colors.transparent, width: 2),
-                        ),
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(shape: BoxShape.circle, color: t.category(token)),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Text('Icon', style: PhoebeText.label(t)),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: <Widget>[
-                for (final String name in categoryIconChoices)
-                  Semantics(
-                    button: true,
-                    selected: name == _icon,
-                    label: name,
-                    child: GestureDetector(
-                      onTapDown: (_) => Haptics.selection(),
-                      onTap: () => setState(() => _icon = name),
-                      child: Container(
-                        width: Dim.minTouch,
-                        height: Dim.minTouch,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: name == _icon ? t.surfaceRaised : t.surfaceInset,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: name == _icon ? t.category(_color) : t.edge),
-                        ),
-                        child: Icon(
-                          categoryIcon(name),
-                          size: 20,
-                          color: name == _icon ? t.category(_color) : t.textSecondary,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
+            LookPicker(
+              icon: _icon,
+              color: _color,
+              onIcon: (String v) => setState(() => _icon = v),
+              onColor: (String v) => setState(() => _color = v),
             ),
             const SizedBox(height: 16),
             RaisedCard(

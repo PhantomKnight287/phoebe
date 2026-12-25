@@ -14,18 +14,26 @@ import '../../ui/widgets/amounts.dart';
 import '../../ui/widgets/charts.dart';
 import '../../ui/widgets/header.dart';
 import '../../ui/widgets/rows.dart';
+import '../../ui/widgets/sheet.dart';
 import '../common/budget_line.dart';
 import '../common/month_pill.dart';
 import '../common/spend_months.dart';
+import '../groups/groups.dart';
 import '../transactions/txn_list_page.dart';
 
-/// Tab 3: spending by month and by category, against budgets. Groups arrive
-/// with M7A.
-class InsightsScreen extends ConsumerWidget {
+/// Tab 3: spending by month, by category and by group, against budgets.
+class InsightsScreen extends ConsumerStatefulWidget {
   const InsightsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<InsightsScreen> createState() => _InsightsScreenState();
+}
+
+class _InsightsScreenState extends ConsumerState<InsightsScreen> {
+  bool _groups = false;
+
+  @override
+  Widget build(BuildContext context) {
     final PhoebeTokens t = context.tokens;
     final List<CategorySpend>? spendOrNull = ref.watch(spendByCategoryProvider).value;
     final List<Category> cats = ref.watch(categoriesProvider).value ?? const <Category>[];
@@ -57,8 +65,15 @@ class InsightsScreen extends ConsumerWidget {
                   HeroAmount(total),
                   BudgetLine(categoryId: null, name: 'everything', spent: total),
                   const SizedBox(height: 8),
-                  if (spend.isEmpty) const EmptyState(message: 'Nothing spent this month.'),
-                  for (final CategorySpend s in spend)
+                  PhoebeSegmented(
+                    labels: const <String>['Categories', 'Groups'],
+                    selected: _groups ? 1 : 0,
+                    onChanged: (int i) => setState(() => _groups = i == 1),
+                  ),
+                  const SizedBox(height: 8),
+                  if (_groups) const GroupList(),
+                  if (!_groups && spend.isEmpty) const EmptyState(message: 'Nothing spent this month.'),
+                  for (final CategorySpend s in _groups ? const <CategorySpend>[] : spend)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       child: _Row(

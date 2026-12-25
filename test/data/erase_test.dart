@@ -41,13 +41,15 @@ void main() {
     await eraseAllData(db, inbox);
 
     for (final TableInfo<Table, dynamic> table in db.allTables) {
-      if (table.actualTableName == 'categories') continue;
+      // These come back as they were on day one.
+      if (<String>['categories', 'groups', 'group_categories'].contains(table.actualTableName)) continue;
       final int n = (await db.customSelect('SELECT COUNT(*) AS n FROM ${table.actualTableName}').getSingle()).read<int>('n');
       expect(n, 0, reason: table.actualTableName);
     }
     final List<Category> cats = await CategoriesRepository(db).all();
     expect(cats, hasLength(21));
     expect(cats.any((Category c) => c.name == 'Pets'), isFalse);
+    expect((await db.select(db.groups).get()).map((Group g) => g.name), <String>['House', 'Travel']);
     expect(inbox.cleared, 1);
   });
 }

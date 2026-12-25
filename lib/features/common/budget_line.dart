@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/repositories/budgets_repository.dart';
 import '../../domain/budget/budget.dart';
 import '../../domain/money.dart';
 import '../../providers.dart';
@@ -18,7 +19,7 @@ String budgetLabel(BudgetStatus b) =>
 
 /// Asks for a monthly budget: a new amount, 0 to remove it, null if
 /// dismissed or not an amount.
-Future<void> editBudget(BuildContext context, WidgetRef ref, {required int? categoryId, required String name, int? now}) async {
+Future<void> editBudget(BuildContext context, WidgetRef ref, {int? categoryId, int? groupId, required String name, int? now}) async {
   final String? typed = await showNoteEditor(
     context,
     now == null ? '' : '${now ~/ 100}',
@@ -34,7 +35,7 @@ Future<void> editBudget(BuildContext context, WidgetRef ref, {required int? cate
     Haptics.heavy();
     return;
   }
-  await ref.read(budgetsRepositoryProvider).set(categoryId, paise == 0 ? null : paise);
+  await ref.read(budgetsRepositoryProvider).set(categoryId, paise == 0 ? null : paise, groupId: groupId);
   await Haptics.success();
 }
 
@@ -43,15 +44,17 @@ Future<void> editBudget(BuildContext context, WidgetRef ref, {required int? cate
 class BudgetLine extends ConsumerWidget {
   const BudgetLine({
     super.key,
-    required this.categoryId,
+    this.categoryId,
+    this.groupId,
     required this.name,
     required this.spent,
     this.color,
     this.prompt = true,
   });
 
-  /// Null for the whole month.
+  /// With neither, the whole month.
   final int? categoryId;
+  final int? groupId;
   final String name;
   final int spent;
   final Color? color;
@@ -60,11 +63,12 @@ class BudgetLine extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final PhoebeTokens t = context.tokens;
-    final int? budget = categoryId == null
-        ? ref.watch(budgetsProvider).value?.total
-        : ref.watch(budgetsProvider).value?.of(categoryId);
+    final MonthlyBudgets? all = ref.watch(budgetsProvider).value;
+    final int? budget = groupId != null
+        ? all?.ofGroup(groupId!)
+        : (categoryId == null ? all?.total : all?.of(categoryId));
     if (budget == null && !prompt) return const SizedBox.shrink();
-    void edit() => editBudget(context, ref, categoryId: categoryId, name: name, now: budget);
+    void edit() => editBudget(context, ref, categoryId: categoryId, groupId: groupId, name: name, now: budget);
     final Widget child;
     if (budget == null) {
       child = Align(
