@@ -93,9 +93,9 @@ class InboxProcessor {
   /// The seed dictionary version last applied to stored transactions.
   static const String seedRulesKey = 'seed_rules';
 
-  /// Set once transactions stored before available limits were read have
-  /// been looked at again.
-  static const String limitsReadKey = 'limits_read';
+  /// Set once transactions stored before available limits and balances were
+  /// kept have been looked at again.
+  static const String limitsReadKey = 'balances_read';
 
   /// Bump when account resolution changes, so failed events are retried.
   static const int resolverVersion = 6;
@@ -233,18 +233,22 @@ class InboxProcessor {
       innerJoin(_db.transactions, _db.transactions.id.equalsExp(_db.transactionSources.transactionId)),
     ])
           ..where(_db.transactions.availableLimitPaise.isNull() &
+              _db.transactions.availableBalancePaise.isNull() &
               _db.rawEvents.source.equals(RawSource.sms.name) &
-              _db.rawEvents.body.lower().like('%limit%')))
+              (_db.rawEvents.body.lower().like('%limit%') | _db.rawEvents.body.lower().like('%bal%'))))
         .get();
     await _db.transaction(() async {
       for (final TypedResult r in rows) {
         final RawEvent e = r.readTable(_db.rawEvents);
         final ParseOutcome o = _registry.run(RawMessage(
             source: e.source, origin: e.origin, receivedAt: e.receivedAt, title: e.title, body: e.body));
-        if (o is! Parsed || o.txn.availableLimitPaise == null) continue;
+        if (o is! Parsed || (o.txn.availableLimitPaise ?? o.txn.availableBalancePaise) == null) continue;
         await (_db.update(_db.transactions)
               ..where((Transactions t) => t.id.equals(r.read(_db.transactionSources.transactionId)!)))
-            .write(TransactionsCompanion(availableLimitPaise: Value<int?>(o.txn.availableLimitPaise)));
+            .write(TransactionsCompanion(
+          availableLimitPaise: Value<int?>(o.txn.availableLimitPaise),
+          availableBalancePaise: Value<int?>(o.txn.availableBalancePaise),
+        ));
       }
       await _db.into(_db.syncState).insertOnConflictUpdate(
             SyncStateCompanion.insert(key: limitsReadKey, value: 'true'),
@@ -548,6 +552,9 @@ class InboxProcessor {
         kind: t.kind != null ? Value<TxnKind>(t.kind!) : const Value<TxnKind>.absent(),
         availableLimitPaise: existing.availableLimitPaise == null && t.availableLimitPaise != null
             ? Value<int?>(t.availableLimitPaise)
+            : const Value<int?>.absent(),
+        availableBalancePaise: existing.availableBalancePaise == null && t.availableBalancePaise != null
+            ? Value<int?>(t.availableBalancePaise)
             : const Value<int?>.absent(),
         note: existing.note.isEmpty && t.note != null ? Value<String>(t.note!) : const Value<String>.absent(),
         updatedAt: Value<int>(_now()),

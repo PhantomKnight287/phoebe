@@ -26,7 +26,8 @@ class AccountSummary {
   /// The shared credit limit this card is on, if any.
   final CreditLine? line;
 
-  /// The latest available limit a message gave for this card or its line.
+  /// The latest available limit a message gave for this card or its line, or
+  /// the balance it gave for this bank account.
   final StatedLimit? stated;
 
   /// Bank/wallet/cash: money you have. Credit card: amount you owe
@@ -227,9 +228,7 @@ GROUP BY a.id
           final List<AccountSummary> out = <AccountSummary>[];
           for (final Account a in accounts) {
             final CreditLine? line = lines[a.creditLineId];
-            final StatedLimit? stated = a.type != AccountType.creditCard
-                ? null
-                : await _stated(line == null
+            final StatedLimit? stated = await _stated(a.type == AccountType.creditCard, line == null
                     ? <int>[a.id]
                     : <int>[for (final Account x in accounts) if (x.creditLineId == line.id) x.id]);
             out.add(_summary(a, byAccount[a.id], line, stated));
@@ -238,12 +237,15 @@ GROUP BY a.id
         });
   }
 
-  /// The latest available limit stated for any of [cards], and what moved on
-  /// all of them after that message.
-  Future<StatedLimit?> _stated(List<int> cards) async {
+  /// The latest available limit (or a bank account's balance) stated for any
+  /// of [cards], and what moved on all of them after that message.
+  Future<StatedLimit?> _stated(bool isCard, List<int> cards) async {
+    GeneratedColumn<int> said(Transactions t) => (isCard
+        ? _db.transactions.availableLimitPaise
+        : _db.transactions.availableBalancePaise);
     final Txn? last = await (_db.select(_db.transactions)
           ..where((Transactions t) =>
-              t.accountId.isIn(cards) & t.availableLimitPaise.isNotNull() & t.isHidden.equals(false))
+              t.accountId.isIn(cards) & said(t).isNotNull() & t.isHidden.equals(false))
           ..orderBy(<OrderClauseGenerator<Transactions>>[
             (Transactions t) => OrderingTerm.desc(t.occurredAt),
             (Transactions t) => OrderingTerm.desc(t.id),
@@ -260,7 +262,7 @@ GROUP BY a.id
         .get();
     int sum(TxnDirection d) =>
         since.where((Txn t) => t.direction == d).fold<int>(0, (int s, Txn t) => s + t.amountPaise);
-    return StatedLimit(last.availableLimitPaise!,
+    return StatedLimit((isCard ? last.availableLimitPaise : last.availableBalancePaise)!,
         debitsSince: sum(TxnDirection.debit), creditsSince: sum(TxnDirection.credit));
   }
 
@@ -270,7 +272,10 @@ GROUP BY a.id
     final int spent = r?.read<int>('spent') ?? 0;
     final int balance = a.type == AccountType.creditCard
         ? cardOutstanding(opening: a.openingBalancePaise, credits: credits, debits: debits)
-        : netBalance(opening: a.openingBalancePaise, credits: credits, debits: debits);
+        // What the bank last said beats adding everything up from the start.
+        : stated != null
+            ? stated.availablePaise + stated.creditsSince - stated.debitsSince
+            : netBalance(opening: a.openingBalancePaise, credits: credits, debits: debits);
     return AccountSummary(account: a, balancePaise: balance, spentThisMonthPaise: spent, line: line, stated: stated, lastUsedAt: r?.readNullable<int>('last_used'));
   }
 }

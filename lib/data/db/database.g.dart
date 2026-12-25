@@ -3601,6 +3601,16 @@ class $TransactionsTable extends Transactions
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _availableBalancePaiseMeta =
+      const VerificationMeta('availableBalancePaise');
+  @override
+  late final GeneratedColumn<int> availableBalancePaise = GeneratedColumn<int>(
+    'available_balance_paise',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _userEditedMeta = const VerificationMeta(
     'userEdited',
   );
@@ -3669,6 +3679,7 @@ class $TransactionsTable extends Transactions
     note,
     confidence,
     availableLimitPaise,
+    availableBalancePaise,
     userEdited,
     isHidden,
     createdAt,
@@ -3773,6 +3784,15 @@ class $TransactionsTable extends Transactions
         ),
       );
     }
+    if (data.containsKey('available_balance_paise')) {
+      context.handle(
+        _availableBalancePaiseMeta,
+        availableBalancePaise.isAcceptableOrUnknown(
+          data['available_balance_paise']!,
+          _availableBalancePaiseMeta,
+        ),
+      );
+    }
     if (data.containsKey('user_edited')) {
       context.handle(
         _userEditedMeta,
@@ -3870,6 +3890,10 @@ class $TransactionsTable extends Transactions
         DriftSqlType.int,
         data['${effectivePrefix}available_limit_paise'],
       ),
+      availableBalancePaise: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}available_balance_paise'],
+      ),
       userEdited: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}user_edited'],
@@ -3917,6 +3941,9 @@ class Txn extends DataClass implements Insertable<Txn> {
 
   /// The card's available limit right after this, when the message said (v3).
   final int? availableLimitPaise;
+
+  /// The bank account's balance right after this, when the message said (v8).
+  final int? availableBalancePaise;
   final bool userEdited;
   final bool isHidden;
   final int createdAt;
@@ -3936,6 +3963,7 @@ class Txn extends DataClass implements Insertable<Txn> {
     required this.note,
     required this.confidence,
     this.availableLimitPaise,
+    this.availableBalancePaise,
     required this.userEdited,
     required this.isHidden,
     required this.createdAt,
@@ -3976,6 +4004,9 @@ class Txn extends DataClass implements Insertable<Txn> {
     if (!nullToAbsent || availableLimitPaise != null) {
       map['available_limit_paise'] = Variable<int>(availableLimitPaise);
     }
+    if (!nullToAbsent || availableBalancePaise != null) {
+      map['available_balance_paise'] = Variable<int>(availableBalancePaise);
+    }
     map['user_edited'] = Variable<bool>(userEdited);
     map['is_hidden'] = Variable<bool>(isHidden);
     map['created_at'] = Variable<int>(createdAt);
@@ -4009,6 +4040,9 @@ class Txn extends DataClass implements Insertable<Txn> {
       availableLimitPaise: availableLimitPaise == null && nullToAbsent
           ? const Value.absent()
           : Value(availableLimitPaise),
+      availableBalancePaise: availableBalancePaise == null && nullToAbsent
+          ? const Value.absent()
+          : Value(availableBalancePaise),
       userEdited: Value(userEdited),
       isHidden: Value(isHidden),
       createdAt: Value(createdAt),
@@ -4042,6 +4076,9 @@ class Txn extends DataClass implements Insertable<Txn> {
       availableLimitPaise: serializer.fromJson<int?>(
         json['availableLimitPaise'],
       ),
+      availableBalancePaise: serializer.fromJson<int?>(
+        json['availableBalancePaise'],
+      ),
       userEdited: serializer.fromJson<bool>(json['userEdited']),
       isHidden: serializer.fromJson<bool>(json['isHidden']),
       createdAt: serializer.fromJson<int>(json['createdAt']),
@@ -4070,6 +4107,7 @@ class Txn extends DataClass implements Insertable<Txn> {
       'note': serializer.toJson<String>(note),
       'confidence': serializer.toJson<int>(confidence),
       'availableLimitPaise': serializer.toJson<int?>(availableLimitPaise),
+      'availableBalancePaise': serializer.toJson<int?>(availableBalancePaise),
       'userEdited': serializer.toJson<bool>(userEdited),
       'isHidden': serializer.toJson<bool>(isHidden),
       'createdAt': serializer.toJson<int>(createdAt),
@@ -4092,6 +4130,7 @@ class Txn extends DataClass implements Insertable<Txn> {
     String? note,
     int? confidence,
     Value<int?> availableLimitPaise = const Value.absent(),
+    Value<int?> availableBalancePaise = const Value.absent(),
     bool? userEdited,
     bool? isHidden,
     int? createdAt,
@@ -4115,6 +4154,9 @@ class Txn extends DataClass implements Insertable<Txn> {
     availableLimitPaise: availableLimitPaise.present
         ? availableLimitPaise.value
         : this.availableLimitPaise,
+    availableBalancePaise: availableBalancePaise.present
+        ? availableBalancePaise.value
+        : this.availableBalancePaise,
     userEdited: userEdited ?? this.userEdited,
     isHidden: isHidden ?? this.isHidden,
     createdAt: createdAt ?? this.createdAt,
@@ -4152,6 +4194,9 @@ class Txn extends DataClass implements Insertable<Txn> {
       availableLimitPaise: data.availableLimitPaise.present
           ? data.availableLimitPaise.value
           : this.availableLimitPaise,
+      availableBalancePaise: data.availableBalancePaise.present
+          ? data.availableBalancePaise.value
+          : this.availableBalancePaise,
       userEdited: data.userEdited.present
           ? data.userEdited.value
           : this.userEdited,
@@ -4178,6 +4223,7 @@ class Txn extends DataClass implements Insertable<Txn> {
           ..write('note: $note, ')
           ..write('confidence: $confidence, ')
           ..write('availableLimitPaise: $availableLimitPaise, ')
+          ..write('availableBalancePaise: $availableBalancePaise, ')
           ..write('userEdited: $userEdited, ')
           ..write('isHidden: $isHidden, ')
           ..write('createdAt: $createdAt, ')
@@ -4202,6 +4248,7 @@ class Txn extends DataClass implements Insertable<Txn> {
     note,
     confidence,
     availableLimitPaise,
+    availableBalancePaise,
     userEdited,
     isHidden,
     createdAt,
@@ -4225,6 +4272,7 @@ class Txn extends DataClass implements Insertable<Txn> {
           other.note == this.note &&
           other.confidence == this.confidence &&
           other.availableLimitPaise == this.availableLimitPaise &&
+          other.availableBalancePaise == this.availableBalancePaise &&
           other.userEdited == this.userEdited &&
           other.isHidden == this.isHidden &&
           other.createdAt == this.createdAt &&
@@ -4246,6 +4294,7 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
   final Value<String> note;
   final Value<int> confidence;
   final Value<int?> availableLimitPaise;
+  final Value<int?> availableBalancePaise;
   final Value<bool> userEdited;
   final Value<bool> isHidden;
   final Value<int> createdAt;
@@ -4265,6 +4314,7 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
     this.note = const Value.absent(),
     this.confidence = const Value.absent(),
     this.availableLimitPaise = const Value.absent(),
+    this.availableBalancePaise = const Value.absent(),
     this.userEdited = const Value.absent(),
     this.isHidden = const Value.absent(),
     this.createdAt = const Value.absent(),
@@ -4285,6 +4335,7 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
     this.note = const Value.absent(),
     this.confidence = const Value.absent(),
     this.availableLimitPaise = const Value.absent(),
+    this.availableBalancePaise = const Value.absent(),
     this.userEdited = const Value.absent(),
     this.isHidden = const Value.absent(),
     required int createdAt,
@@ -4311,6 +4362,7 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
     Expression<String>? note,
     Expression<int>? confidence,
     Expression<int>? availableLimitPaise,
+    Expression<int>? availableBalancePaise,
     Expression<bool>? userEdited,
     Expression<bool>? isHidden,
     Expression<int>? createdAt,
@@ -4332,6 +4384,8 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
       if (confidence != null) 'confidence': confidence,
       if (availableLimitPaise != null)
         'available_limit_paise': availableLimitPaise,
+      if (availableBalancePaise != null)
+        'available_balance_paise': availableBalancePaise,
       if (userEdited != null) 'user_edited': userEdited,
       if (isHidden != null) 'is_hidden': isHidden,
       if (createdAt != null) 'created_at': createdAt,
@@ -4354,6 +4408,7 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
     Value<String>? note,
     Value<int>? confidence,
     Value<int?>? availableLimitPaise,
+    Value<int?>? availableBalancePaise,
     Value<bool>? userEdited,
     Value<bool>? isHidden,
     Value<int>? createdAt,
@@ -4374,6 +4429,8 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
       note: note ?? this.note,
       confidence: confidence ?? this.confidence,
       availableLimitPaise: availableLimitPaise ?? this.availableLimitPaise,
+      availableBalancePaise:
+          availableBalancePaise ?? this.availableBalancePaise,
       userEdited: userEdited ?? this.userEdited,
       isHidden: isHidden ?? this.isHidden,
       createdAt: createdAt ?? this.createdAt,
@@ -4430,6 +4487,11 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
     if (availableLimitPaise.present) {
       map['available_limit_paise'] = Variable<int>(availableLimitPaise.value);
     }
+    if (availableBalancePaise.present) {
+      map['available_balance_paise'] = Variable<int>(
+        availableBalancePaise.value,
+      );
+    }
     if (userEdited.present) {
       map['user_edited'] = Variable<bool>(userEdited.value);
     }
@@ -4462,6 +4524,7 @@ class TransactionsCompanion extends UpdateCompanion<Txn> {
           ..write('note: $note, ')
           ..write('confidence: $confidence, ')
           ..write('availableLimitPaise: $availableLimitPaise, ')
+          ..write('availableBalancePaise: $availableBalancePaise, ')
           ..write('userEdited: $userEdited, ')
           ..write('isHidden: $isHidden, ')
           ..write('createdAt: $createdAt, ')
@@ -6695,6 +6758,17 @@ class $FundsTable extends Funds with TableInfo<$FundsTable, Fund> {
         requiredDuringInsert: false,
         defaultValue: Constant(SpendMode.ask.name),
       ).withConverter<SpendMode>($FundsTable.$converterspendMode);
+  static const VerificationMeta _linkedAtMeta = const VerificationMeta(
+    'linkedAt',
+  );
+  @override
+  late final GeneratedColumn<int> linkedAt = GeneratedColumn<int>(
+    'linked_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _isArchivedMeta = const VerificationMeta(
     'isArchived',
   );
@@ -6732,6 +6806,7 @@ class $FundsTable extends Funds with TableInfo<$FundsTable, Fund> {
     targetDate,
     linkedGroupId,
     spendMode,
+    linkedAt,
     isArchived,
     sortOrder,
   ];
@@ -6798,6 +6873,12 @@ class $FundsTable extends Funds with TableInfo<$FundsTable, Fund> {
         ),
       );
     }
+    if (data.containsKey('linked_at')) {
+      context.handle(
+        _linkedAtMeta,
+        linkedAt.isAcceptableOrUnknown(data['linked_at']!, _linkedAtMeta),
+      );
+    }
     if (data.containsKey('is_archived')) {
       context.handle(
         _isArchivedMeta,
@@ -6853,6 +6934,10 @@ class $FundsTable extends Funds with TableInfo<$FundsTable, Fund> {
           data['${effectivePrefix}spend_mode'],
         )!,
       ),
+      linkedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}linked_at'],
+      ),
       isArchived: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}is_archived'],
@@ -6882,6 +6967,9 @@ class Fund extends DataClass implements Insertable<Fund> {
   final int? targetDate;
   final int? linkedGroupId;
   final SpendMode spendMode;
+
+  /// Since when [linkedGroupId]'s payments may be paid from this fund (v8).
+  final int? linkedAt;
   final bool isArchived;
   final int sortOrder;
   const Fund({
@@ -6893,6 +6981,7 @@ class Fund extends DataClass implements Insertable<Fund> {
     this.targetDate,
     this.linkedGroupId,
     required this.spendMode,
+    this.linkedAt,
     required this.isArchived,
     required this.sortOrder,
   });
@@ -6917,6 +7006,9 @@ class Fund extends DataClass implements Insertable<Fund> {
         $FundsTable.$converterspendMode.toSql(spendMode),
       );
     }
+    if (!nullToAbsent || linkedAt != null) {
+      map['linked_at'] = Variable<int>(linkedAt);
+    }
     map['is_archived'] = Variable<bool>(isArchived);
     map['sort_order'] = Variable<int>(sortOrder);
     return map;
@@ -6938,6 +7030,9 @@ class Fund extends DataClass implements Insertable<Fund> {
           ? const Value.absent()
           : Value(linkedGroupId),
       spendMode: Value(spendMode),
+      linkedAt: linkedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(linkedAt),
       isArchived: Value(isArchived),
       sortOrder: Value(sortOrder),
     );
@@ -6959,6 +7054,7 @@ class Fund extends DataClass implements Insertable<Fund> {
       spendMode: $FundsTable.$converterspendMode.fromJson(
         serializer.fromJson<String>(json['spendMode']),
       ),
+      linkedAt: serializer.fromJson<int?>(json['linkedAt']),
       isArchived: serializer.fromJson<bool>(json['isArchived']),
       sortOrder: serializer.fromJson<int>(json['sortOrder']),
     );
@@ -6977,6 +7073,7 @@ class Fund extends DataClass implements Insertable<Fund> {
       'spendMode': serializer.toJson<String>(
         $FundsTable.$converterspendMode.toJson(spendMode),
       ),
+      'linkedAt': serializer.toJson<int?>(linkedAt),
       'isArchived': serializer.toJson<bool>(isArchived),
       'sortOrder': serializer.toJson<int>(sortOrder),
     };
@@ -6991,6 +7088,7 @@ class Fund extends DataClass implements Insertable<Fund> {
     Value<int?> targetDate = const Value.absent(),
     Value<int?> linkedGroupId = const Value.absent(),
     SpendMode? spendMode,
+    Value<int?> linkedAt = const Value.absent(),
     bool? isArchived,
     int? sortOrder,
   }) => Fund(
@@ -7004,6 +7102,7 @@ class Fund extends DataClass implements Insertable<Fund> {
         ? linkedGroupId.value
         : this.linkedGroupId,
     spendMode: spendMode ?? this.spendMode,
+    linkedAt: linkedAt.present ? linkedAt.value : this.linkedAt,
     isArchived: isArchived ?? this.isArchived,
     sortOrder: sortOrder ?? this.sortOrder,
   );
@@ -7025,6 +7124,7 @@ class Fund extends DataClass implements Insertable<Fund> {
           ? data.linkedGroupId.value
           : this.linkedGroupId,
       spendMode: data.spendMode.present ? data.spendMode.value : this.spendMode,
+      linkedAt: data.linkedAt.present ? data.linkedAt.value : this.linkedAt,
       isArchived: data.isArchived.present
           ? data.isArchived.value
           : this.isArchived,
@@ -7043,6 +7143,7 @@ class Fund extends DataClass implements Insertable<Fund> {
           ..write('targetDate: $targetDate, ')
           ..write('linkedGroupId: $linkedGroupId, ')
           ..write('spendMode: $spendMode, ')
+          ..write('linkedAt: $linkedAt, ')
           ..write('isArchived: $isArchived, ')
           ..write('sortOrder: $sortOrder')
           ..write(')'))
@@ -7059,6 +7160,7 @@ class Fund extends DataClass implements Insertable<Fund> {
     targetDate,
     linkedGroupId,
     spendMode,
+    linkedAt,
     isArchived,
     sortOrder,
   );
@@ -7074,6 +7176,7 @@ class Fund extends DataClass implements Insertable<Fund> {
           other.targetDate == this.targetDate &&
           other.linkedGroupId == this.linkedGroupId &&
           other.spendMode == this.spendMode &&
+          other.linkedAt == this.linkedAt &&
           other.isArchived == this.isArchived &&
           other.sortOrder == this.sortOrder);
 }
@@ -7087,6 +7190,7 @@ class FundsCompanion extends UpdateCompanion<Fund> {
   final Value<int?> targetDate;
   final Value<int?> linkedGroupId;
   final Value<SpendMode> spendMode;
+  final Value<int?> linkedAt;
   final Value<bool> isArchived;
   final Value<int> sortOrder;
   const FundsCompanion({
@@ -7098,6 +7202,7 @@ class FundsCompanion extends UpdateCompanion<Fund> {
     this.targetDate = const Value.absent(),
     this.linkedGroupId = const Value.absent(),
     this.spendMode = const Value.absent(),
+    this.linkedAt = const Value.absent(),
     this.isArchived = const Value.absent(),
     this.sortOrder = const Value.absent(),
   });
@@ -7110,6 +7215,7 @@ class FundsCompanion extends UpdateCompanion<Fund> {
     this.targetDate = const Value.absent(),
     this.linkedGroupId = const Value.absent(),
     this.spendMode = const Value.absent(),
+    this.linkedAt = const Value.absent(),
     this.isArchived = const Value.absent(),
     this.sortOrder = const Value.absent(),
   }) : name = Value(name),
@@ -7124,6 +7230,7 @@ class FundsCompanion extends UpdateCompanion<Fund> {
     Expression<int>? targetDate,
     Expression<int>? linkedGroupId,
     Expression<String>? spendMode,
+    Expression<int>? linkedAt,
     Expression<bool>? isArchived,
     Expression<int>? sortOrder,
   }) {
@@ -7136,6 +7243,7 @@ class FundsCompanion extends UpdateCompanion<Fund> {
       if (targetDate != null) 'target_date': targetDate,
       if (linkedGroupId != null) 'linked_group_id': linkedGroupId,
       if (spendMode != null) 'spend_mode': spendMode,
+      if (linkedAt != null) 'linked_at': linkedAt,
       if (isArchived != null) 'is_archived': isArchived,
       if (sortOrder != null) 'sort_order': sortOrder,
     });
@@ -7150,6 +7258,7 @@ class FundsCompanion extends UpdateCompanion<Fund> {
     Value<int?>? targetDate,
     Value<int?>? linkedGroupId,
     Value<SpendMode>? spendMode,
+    Value<int?>? linkedAt,
     Value<bool>? isArchived,
     Value<int>? sortOrder,
   }) {
@@ -7162,6 +7271,7 @@ class FundsCompanion extends UpdateCompanion<Fund> {
       targetDate: targetDate ?? this.targetDate,
       linkedGroupId: linkedGroupId ?? this.linkedGroupId,
       spendMode: spendMode ?? this.spendMode,
+      linkedAt: linkedAt ?? this.linkedAt,
       isArchived: isArchived ?? this.isArchived,
       sortOrder: sortOrder ?? this.sortOrder,
     );
@@ -7196,6 +7306,9 @@ class FundsCompanion extends UpdateCompanion<Fund> {
         $FundsTable.$converterspendMode.toSql(spendMode.value),
       );
     }
+    if (linkedAt.present) {
+      map['linked_at'] = Variable<int>(linkedAt.value);
+    }
     if (isArchived.present) {
       map['is_archived'] = Variable<bool>(isArchived.value);
     }
@@ -7216,6 +7329,7 @@ class FundsCompanion extends UpdateCompanion<Fund> {
           ..write('targetDate: $targetDate, ')
           ..write('linkedGroupId: $linkedGroupId, ')
           ..write('spendMode: $spendMode, ')
+          ..write('linkedAt: $linkedAt, ')
           ..write('isArchived: $isArchived, ')
           ..write('sortOrder: $sortOrder')
           ..write(')'))
@@ -11256,6 +11370,7 @@ typedef $$TransactionsTableCreateCompanionBuilder =
       Value<String> note,
       Value<int> confidence,
       Value<int?> availableLimitPaise,
+      Value<int?> availableBalancePaise,
       Value<bool> userEdited,
       Value<bool> isHidden,
       required int createdAt,
@@ -11277,6 +11392,7 @@ typedef $$TransactionsTableUpdateCompanionBuilder =
       Value<String> note,
       Value<int> confidence,
       Value<int?> availableLimitPaise,
+      Value<int?> availableBalancePaise,
       Value<bool> userEdited,
       Value<bool> isHidden,
       Value<int> createdAt,
@@ -11460,6 +11576,11 @@ class $$TransactionsTableFilterComposer
 
   ColumnFilters<int> get availableLimitPaise => $composableBuilder(
     column: $table.availableLimitPaise,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get availableBalancePaise => $composableBuilder(
+    column: $table.availableBalancePaise,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -11692,6 +11813,11 @@ class $$TransactionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get availableBalancePaise => $composableBuilder(
+    column: $table.availableBalancePaise,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get userEdited => $composableBuilder(
     column: $table.userEdited,
     builder: (column) => ColumnOrderings(column),
@@ -11833,6 +11959,11 @@ class $$TransactionsTableAnnotationComposer
 
   GeneratedColumn<int> get availableLimitPaise => $composableBuilder(
     column: $table.availableLimitPaise,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get availableBalancePaise => $composableBuilder(
+    column: $table.availableBalancePaise,
     builder: (column) => column,
   );
 
@@ -12045,6 +12176,7 @@ class $$TransactionsTableTableManager
                 Value<String> note = const Value.absent(),
                 Value<int> confidence = const Value.absent(),
                 Value<int?> availableLimitPaise = const Value.absent(),
+                Value<int?> availableBalancePaise = const Value.absent(),
                 Value<bool> userEdited = const Value.absent(),
                 Value<bool> isHidden = const Value.absent(),
                 Value<int> createdAt = const Value.absent(),
@@ -12064,6 +12196,7 @@ class $$TransactionsTableTableManager
                 note: note,
                 confidence: confidence,
                 availableLimitPaise: availableLimitPaise,
+                availableBalancePaise: availableBalancePaise,
                 userEdited: userEdited,
                 isHidden: isHidden,
                 createdAt: createdAt,
@@ -12085,6 +12218,7 @@ class $$TransactionsTableTableManager
                 Value<String> note = const Value.absent(),
                 Value<int> confidence = const Value.absent(),
                 Value<int?> availableLimitPaise = const Value.absent(),
+                Value<int?> availableBalancePaise = const Value.absent(),
                 Value<bool> userEdited = const Value.absent(),
                 Value<bool> isHidden = const Value.absent(),
                 required int createdAt,
@@ -12104,6 +12238,7 @@ class $$TransactionsTableTableManager
                 note: note,
                 confidence: confidence,
                 availableLimitPaise: availableLimitPaise,
+                availableBalancePaise: availableBalancePaise,
                 userEdited: userEdited,
                 isHidden: isHidden,
                 createdAt: createdAt,
@@ -14574,6 +14709,7 @@ typedef $$FundsTableCreateCompanionBuilder = FundsCompanion Function({
   Value<int?> targetDate,
   Value<int?> linkedGroupId,
   Value<SpendMode> spendMode,
+  Value<int?> linkedAt,
   Value<bool> isArchived,
   Value<int> sortOrder,
 });
@@ -14586,6 +14722,7 @@ typedef $$FundsTableUpdateCompanionBuilder = FundsCompanion Function({
   Value<int?> targetDate,
   Value<int?> linkedGroupId,
   Value<SpendMode> spendMode,
+  Value<int?> linkedAt,
   Value<bool> isArchived,
   Value<int> sortOrder,
 });
@@ -14656,6 +14793,11 @@ class $$FundsTableFilterComposer
         column: $table.spendMode,
         builder: (column) => ColumnWithTypeConverterFilters(column),
       );
+
+  ColumnFilters<int> get linkedAt => $composableBuilder(
+    column: $table.linkedAt,
+    builder: (column) => ColumnFilters(column),
+  );
 
   ColumnFilters<bool> get isArchived => $composableBuilder(
     column: $table.isArchived,
@@ -14735,6 +14877,11 @@ class $$FundsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get linkedAt => $composableBuilder(
+    column: $table.linkedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get isArchived => $composableBuilder(
     column: $table.isArchived,
     builder: (column) => ColumnOrderings(column),
@@ -14805,6 +14952,9 @@ class $$FundsTableAnnotationComposer
   GeneratedColumnWithTypeConverter<SpendMode, String> get spendMode =>
       $composableBuilder(column: $table.spendMode, builder: (column) => column);
 
+  GeneratedColumn<int> get linkedAt =>
+      $composableBuilder(column: $table.linkedAt, builder: (column) => column);
+
   GeneratedColumn<bool> get isArchived => $composableBuilder(
     column: $table.isArchived,
     builder: (column) => column,
@@ -14873,6 +15023,7 @@ class $$FundsTableTableManager
                 Value<int?> targetDate = const Value.absent(),
                 Value<int?> linkedGroupId = const Value.absent(),
                 Value<SpendMode> spendMode = const Value.absent(),
+                Value<int?> linkedAt = const Value.absent(),
                 Value<bool> isArchived = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
               }) => FundsCompanion(
@@ -14884,6 +15035,7 @@ class $$FundsTableTableManager
                 targetDate: targetDate,
                 linkedGroupId: linkedGroupId,
                 spendMode: spendMode,
+                linkedAt: linkedAt,
                 isArchived: isArchived,
                 sortOrder: sortOrder,
               ),
@@ -14897,6 +15049,7 @@ class $$FundsTableTableManager
                 Value<int?> targetDate = const Value.absent(),
                 Value<int?> linkedGroupId = const Value.absent(),
                 Value<SpendMode> spendMode = const Value.absent(),
+                Value<int?> linkedAt = const Value.absent(),
                 Value<bool> isArchived = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
               }) => FundsCompanion.insert(
@@ -14908,6 +15061,7 @@ class $$FundsTableTableManager
                 targetDate: targetDate,
                 linkedGroupId: linkedGroupId,
                 spendMode: spendMode,
+                linkedAt: linkedAt,
                 isArchived: isArchived,
                 sortOrder: sortOrder,
               ),

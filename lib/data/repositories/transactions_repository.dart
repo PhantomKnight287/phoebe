@@ -130,6 +130,7 @@ class TransactionsRepository {
         createdAt: n,
         updatedAt: n,
         availableLimitPaise: Value<int?>(t.availableLimitPaise),
+        availableBalancePaise: Value<int?>(t.availableBalancePaise),
       ),
     );
     await _db.into(_db.transactionSources).insert(

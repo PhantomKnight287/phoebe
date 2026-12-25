@@ -187,4 +187,15 @@ void main() {
       expect((await last()).amountPaise, 217875);
     });
   });
+
+  test("a bank's stated balance is the balance, moved on by what came after", () async {
+    final int a = await db.into(db.accounts).insert(AccountsCompanion.insert(name: 'HDFC', type: AccountType.bank, last4: const Value<String?>('1270')));
+    Future<void> put(int p, int when, TxnDirection d, {int? bal}) => db.into(db.transactions).insert(TransactionsCompanion.insert(
+        accountId: a, direction: d, amountPaise: p, occurredAt: when, kind: TxnKind.expense, availableBalancePaise: Value<int?>(bal), createdAt: 1, updatedAt: 1));
+    await put(999999, 1, TxnDirection.debit); // history before Phoebe knew the balance
+    await put(3800000, 2, TxnDirection.credit, bal: 12345678);
+    await put(20000, 3, TxnDirection.debit);
+    await put(5000, 4, TxnDirection.credit);
+    expect((await entries()).single.first.balancePaise, 12345678 - 20000 + 5000);
+  });
 }

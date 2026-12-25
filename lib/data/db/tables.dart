@@ -111,6 +111,9 @@ class Transactions extends Table {
 
   /// The card's available limit right after this, when the message said (v3).
   IntColumn get availableLimitPaise => integer().nullable()();
+
+  /// The bank account's balance right after this, when the message said (v8).
+  IntColumn get availableBalancePaise => integer().nullable()();
   BoolColumn get userEdited => boolean().withDefault(const Constant(false))();
   BoolColumn get isHidden => boolean().withDefault(const Constant(false))();
   IntColumn get createdAt => integer()();
@@ -184,6 +187,9 @@ class Funds extends Table {
   IntColumn get linkedGroupId => integer().nullable().references(Groups, #id)();
   TextColumn get spendMode =>
       textEnum<SpendMode>().withDefault(Constant(SpendMode.ask.name))();
+
+  /// Since when [linkedGroupId]'s payments may be paid from this fund (v8).
+  IntColumn get linkedAt => integer().nullable()();
   BoolColumn get isArchived => boolean().withDefault(const Constant(false))();
   IntColumn get sortOrder => integer().withDefault(const Constant(0))();
 }
