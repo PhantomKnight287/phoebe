@@ -28,4 +28,24 @@ void main() {
     await pump(tester, const DailyBars(values: <int>[-500, 1000]));
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('every column of the daily bars can be tapped and is named', (WidgetTester tester) async {
+    final List<int> hit = <int>[];
+    await tester.pumpWidget(MaterialApp(
+      theme: buildPhoebeTheme(),
+      home: Center(
+        child: SizedBox(
+          width: 300,
+          child: DailyBars(values: List<int>.filled(30, 0), height: 40, onDay: hit.add, dayLabel: (int i) => 'day $i'),
+        ),
+      ),
+    ));
+    final Rect r = tester.getRect(find.byType(DailyBars));
+    expect(r.height, 48);
+    await tester.tapAt(r.topLeft + const Offset(1, 1));
+    await tester.tapAt(r.topRight + const Offset(-1, 1));
+    await tester.tapAt(r.topLeft + const Offset(159, 47));
+    expect(hit, <int>[0, 29, 15]);
+    expect(find.bySemanticsLabel('day 7'), findsOneWidget);
+  });
 }

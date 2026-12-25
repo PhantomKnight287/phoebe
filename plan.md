@@ -126,7 +126,7 @@ test/
 All amounts are `int` paise. All timestamps are UTC epoch millis, displayed in IST.
 
 **accounts**
-`id, name, type (bank|credit_card|wallet|cash), institution, last4 (nullable), opening_balance_paise, credit_limit_paise (cc only), statement_day (cc), due_day (cc), credit_line_id (nullable, cc only), is_archived, sort_order`
+`id, name, type (bank|credit_card|wallet|cash), institution, last4 (nullable), opening_balance_paise, credit_limit_paise (cc only), statement_day (cc), due_day (cc), credit_line_id (nullable, cc only), network (visa|mastercard|rupay|amex|diners, nullable, cc only), is_archived, sort_order`
 
 **account_cards**: extra card numbers that draw on an account, e.g. a debit card on a bank account (schema v2): `account_id, last4`
 
@@ -449,7 +449,7 @@ Define tokens in `ui/theme/tokens.dart` as a `ThemeExtension`. **No hex literals
 - Day headers inside the card (Home, Income): "Today" with the day's total right-aligned in `textSecondary`. **Activity** (user request, 2026-12-23, after Axio) has a scrolling row of monthly columns on top instead, and one flat card of rows with the date and a direction mark at the right.
 - Home leads with a month pill (top right), the big **spent this month** number with income and net underneath (masked by default, §8.11), a daily bar strip, a stacked category colour bar with legend, then lists.
 - Bottom navigation: **4 tabs plus a centred add key**, two tabs on each side so the bar is symmetric: Home, Activity, [add], Insights, Accounts. The add key is a raised lime key, slightly proud of the bar. Active tab in `accent`. Funds is reached from the Accounts tab (segmented control **Accounts | Funds**).
-- **Account cards (Axio/CRED style):** bank, wallet and cash accounts are split cards: a muted bank-tint panel on the left with a monogram tile, the account name and last 4 digits, and a light panel on the right with the balance in dark ink, an open-account arrow chip, the last-updated time and a refresh icon. Credit cards are full blue card visuals with a chip, masked number `XXXX XXXX XXXX 2809`, outstanding amount, a limit-used bar, and "Due in N days" (coral). Use a monogram, never a real bank logo. Cards swipe horizontally on Home and stack vertically on Accounts.
+- **Account cards (Axio/CRED style):** bank, wallet and cash accounts are split cards: a muted bank-tint panel on the left with a monogram tile, the account name and last 4 digits, and a light panel on the right with the balance in dark ink, an open-account arrow chip, the last-updated time and a refresh icon. Credit cards are full blue card visuals with a chip, masked number `XXXX XXXX XXXX 2809`, outstanding amount, a limit-used bar, and "Due in N days" (coral). Real bank, network and shop logos are used wherever there is one (user, 2026-12-25; it used to say monograms only), see `lib/domain/brands.dart`. Cards swipe horizontally on Home and stack vertically on Accounts.
 - Accounts (cards for bank, savings, credit card with due date) sit one tab away and as a compact strip further down Home; they are never hidden from the first scroll.
 
 ### 8.5 Motion

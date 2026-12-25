@@ -310,8 +310,14 @@ void refreshTransactions(ProviderContainer c) {
     ..invalidate(spendByCategoryProvider)
     ..invalidate(monthIncomeProvider)
     ..invalidate(last30DaysProvider)
+    ..invalidate(dayTransactionsProvider)
     ..invalidate(accountSummariesProvider);
 }
+
+/// One day's transactions, newest first, by the day's start (IST).
+final dayTransactionsProvider = StreamProvider.autoDispose.family<List<TxnView>, int>(
+  (Ref ref, int day) => ref.watch(transactionsRepositoryProvider).watch(from: day, to: day + dayMs),
+);
 
 /// Last 30 days ending today (IST), oldest first, for the Home bars.
 final StreamProvider<List<int>> last30DaysProvider =

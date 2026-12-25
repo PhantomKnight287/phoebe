@@ -11,7 +11,16 @@ class DailyBars extends StatelessWidget {
     required this.values,
     this.height = 52,
     this.semanticsLabel,
+    this.onDay,
+    this.dayLabel,
   });
+
+  /// Called with the index of the tapped day. The whole column counts, at
+  /// least [Dim.minTouch] high, since a bar is far too thin to hit.
+  final ValueChanged<int>? onDay;
+
+  /// Names a day for a screen reader.
+  final String Function(int)? dayLabel;
 
   /// Spend per day, oldest first. The last entry is today.
   final List<int> values;
@@ -22,7 +31,7 @@ class DailyBars extends StatelessWidget {
   Widget build(BuildContext context) {
     final PhoebeTokens t = context.tokens;
     final int max = values.fold<int>(1, (int m, int v) => v > m ? v : m);
-    return Semantics(
+    final Widget bars = Semantics(
       label: semanticsLabel ?? 'Daily spend for the last ${values.length} days',
       child: SizedBox(
         height: height,
@@ -42,6 +51,35 @@ class DailyBars extends StatelessWidget {
               ),
           ],
         ),
+      ),
+    );
+    if (onDay == null) return bars;
+    return SizedBox(
+      height: height < Dim.minTouch ? Dim.minTouch : height,
+      child: Stack(
+        alignment: Alignment.bottomCenter,
+        children: <Widget>[
+          bars,
+          Positioned.fill(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                for (int i = 0; i < values.length; i++)
+                  Expanded(
+                    child: Semantics(
+                      button: true,
+                      label: dayLabel?.call(i),
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTapDown: (_) => Haptics.selection(),
+                        onTap: () => onDay!(i),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

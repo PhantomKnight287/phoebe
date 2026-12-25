@@ -4,7 +4,7 @@ This file is the memory of the project. Whoever (human or agent) works next
 reads it **first**, does the next task, and updates it **last**. Conversation
 context does not survive; this file does.
 
-Last updated: 2026-12-25 (M6 email session). Update the date each time.
+Last updated: 2026-12-25 (accounts and logos session). Update the date each time.
 
 ## How to resume (do this every session)
 
@@ -568,6 +568,19 @@ domain logic can be built against hand-written `ParsedTxn` objects).
   letters, a rupee sign, animals, an eclipse, flat clip-art, glossy metal and
   many colours. References: CRED, Dime, Axio.
 
+- 2026-12-25 **Accounts and logos** (user request; spec and plan in
+  `docs/superpowers/`). Schema v9: `accounts.network`. Logos are **downloaded
+  on demand and kept** in `<filesDir>/logos` (the user chose this over
+  bundling), full colour only (they rejected Simple Icons). Banks and networks
+  come from Cashfree, shops from Google, whose bank icons are 16 px. A new
+  shop: look at its icon first, then one line in `domain/brands.dart`.
+- A shared limit is one row that opens into its cards. `credit_lines.name` is
+  now the user's name for it, empty by default; `lineName` ignores the card
+  names that sharing used to store there.
+- Money fields are `PhoebeTextField.money` (commas while typing).
+- The form's opening figure is what was owed **before the first recorded
+  transaction**, so it is only called "You owe right now" when adding.
+
 ## Repo map
 
 ```
@@ -584,6 +597,7 @@ lib/domain/        pure Dart (no Flutter imports): money, time, enums,
                    parsing/ (contract, extract, ignore, registry, hash, parsers/all.dart)
 lib/data/inbox/    InboxProcessor, RawInboxSource, SmsHistoryImporter
 lib/domain/email/, lib/data/email/   alert email rules, IMAP reader, sync
+lib/domain/brands.dart, lib/data/logos/   which logos there are, and the store
 lib/platform/      method channels, raw_inbox_sqlite.dart, sms_bridge.dart
 lib/background/    workmanager entrypoint + tasks
 android/.../capture/  Kotlin SMS receiver, raw inbox, history import, InboxWork
