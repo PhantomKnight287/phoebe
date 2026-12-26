@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/drift.dart' hide isNull, isNotNull;
@@ -7,6 +8,7 @@ import 'package:phoebe/data/backup/backup_service.dart';
 import 'package:phoebe/data/db/database.dart';
 import 'package:phoebe/data/db/db_key.dart';
 import 'package:phoebe/data/db/open.dart';
+import 'package:phoebe/data/repositories/accounts_repository.dart';
 import 'package:phoebe/domain/enums.dart';
 import 'package:phoebe/domain/time.dart';
 
@@ -125,6 +127,43 @@ void main() {
     expect(await db.select(db.transactions).get(), hasLength(2));
     expect((await service.state()).canGoBack, isTrue);
     await service.goBack();
+    finishRestore(tmp.path);
+    db = open();
+    expect(await db.select(db.transactions).get(), hasLength(7));
+  });
+
+  test('restoring and going back work with the app\'s screens open', () async {
+    await setUpBackup();
+    await pay(2);
+    await service.now();
+    await pay(5);
+    // What screens do: listen, some of them paused behind another page, some
+    // in the middle of working out what to show.
+    final List<StreamSubscription<Object?>> screens = <StreamSubscription<Object?>>[
+      db.select(db.transactions).watch().listen((_) {}),
+      db.select(db.accounts).watch().asyncMap((List<Account> a) => db.select(db.categories).get()).listen((_) {}),
+      AccountsRepository(db).watchSummaries(monthStart: 0, monthEnd: 1).listen((_) {}),
+      db.select(db.categories).watch().listen((_) {}),
+    ];
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    screens.last.pause();
+    await service.pick();
+    await service.restore('long enough').timeout(const Duration(seconds: 10));
+    expect(bridge.restarts, 1);
+    // The app is gone at this point; here its connection has to be let go.
+    for (final StreamSubscription<Object?> s in screens) {
+      s.cancel().ignore();
+    }
+    finishRestore(tmp.path);
+    db = open();
+    service = make();
+    expect(await db.select(db.transactions).get(), hasLength(2));
+    final StreamSubscription<Object?> again = db.select(db.transactions).watch().listen((_) {});
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    again.pause();
+    await service.goBack().timeout(const Duration(seconds: 10));
+    expect(bridge.restarts, 2);
+    again.cancel().ignore();
     finishRestore(tmp.path);
     db = open();
     expect(await db.select(db.transactions).get(), hasLength(7));

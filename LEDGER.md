@@ -729,6 +729,11 @@ domain logic can be built against hand-written `ParsedTxn` objects).
   (backup, uninstall, install, restore), build for it with
   `PHOEBE_DEBUG_SIGNED=1 flutter build apk --release --target-platform android-arm64`.
   Never uninstall it for them.
+- 2026-12-26 **Restore froze in 0.1.0** on the user's phone: `PhoebeDatabase.close()`
+  never finishes while screens listen. Fixed in 0.1.1: never close it; copy the
+  file under a write lock, prepare the swap, restart. A test keeps streams open.
+  The phone now runs the release-signed Phoebe, so build for it normally
+  (`--split-per-abi`, arm64) and no longer with `PHOEBE_DEBUG_SIGNED`.
 - Never run several `flutter test` processes at once: they break each other's
   native libraries. One process with `-j 12` is as fast.
 

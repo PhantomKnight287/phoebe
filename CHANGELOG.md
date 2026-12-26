@@ -1,5 +1,7 @@
 # Changelog
 
+**0.1.1** (2026-12-26): restoring a backup no longer freezes before the restart.
+
 **0.1.0** (2026-12-26) is the first release, with everything below.
 
 ## Cards, metro, email and backup (2026-12-26)
