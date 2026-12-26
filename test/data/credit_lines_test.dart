@@ -96,6 +96,26 @@ void main() {
       expect((a.creditLimitPaise, a.statementDay, a.dueDay), (8600000, 20, 5));
     });
 
+    test('one bill by SMS and email, and again a day later, never undoes a payment', () async {
+      RawMessage px(RawSource s, String from, int when, String body) => RawMessage(source: s, origin: from, receivedAt: when, body: body);
+      final int day = fromIst(2026, 12, 18, 9);
+      const String mail = 'Your Pixel Play Credit Card E-Statement generated\nDear Customer,\nTotal Amount Due\n₹4501.45\n'
+          'Minimum Amount Due\n₹394.69\nPayment Due Date\n06-01-2027\nKindly be informed';
+      await db.into(db.accounts).insert(AccountsCompanion.insert(
+          name: 'Pixel Play', type: AccountType.creditCard, last4: const Value<String?>('2809'), creditLimitPaise: const Value<int?>(1000000)));
+      await proc.importMessages(<RawMessage>[
+        px(RawSource.sms, 'JM-PAYZAP-S', day, 'HDFC Bank Pixel Credit Card xx2809 \nStatement Total Amount Due Rs 4501.45.\n'
+            'Min Amount Due Rs 394.69\nDue By: 06-01-2027\nNet CashPoints Earned: 42\nView statement: https://x'),
+        px(RawSource.email, 'alerts@hdfcbank.net', day + 60000, mail),
+        px(RawSource.email, 'alerts@hdfcbank.net', day + 7200000,
+            'Dear Customer,\nWe have received payment of INR 4501.45 on your Pixel Play credit card on 18/12/26 11:00.\nSincerely,'),
+        px(RawSource.email, 'alerts@hdfcbank.net', day + dayMs, mail),
+      ]);
+      expect(await db.select(db.owedMarks).get(), hasLength(1));
+      final AccountEntry e = (await entries()).single;
+      expect((e.standing.owed, e.standing.left), (0, 1000000));
+    });
+
     test('a limit the user types later is theirs until newer proof', () async {
       await spend('6478', '1598.00', '53690.35');
       await proc.importMessages(<RawMessage>[bill('32309.65')]);

@@ -68,7 +68,7 @@ class ParserRegistry {
       body: original.body.trimRight(),
     );
     // Before the ignore list, which drops every other statement notice.
-    if (m.source == RawSource.sms) {
+    if (m.source == RawSource.sms || m.source == RawSource.email) {
       for (final BillParser b in _bills) {
         final CardBill? bill = b.parse(m);
         if (bill != null) return Billed(bill, b.id);

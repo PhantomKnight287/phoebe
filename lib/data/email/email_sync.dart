@@ -5,6 +5,7 @@ import '../../domain/parsing/raw_message.dart';
 import '../../domain/time.dart';
 import '../inbox/inbox_processor.dart';
 import '../repositories/settings_repository.dart';
+import '../../domain/email/alert_email.dart';
 import 'mail_source.dart';
 
 /// Mailbox passwords, kept in the Android Keystore, never in the database.
@@ -148,6 +149,11 @@ class EmailSync {
   /// `generation:last id`, per mailbox.
   static const String _cursorPrefix = 'email_cursor:';
 
+  /// Whose emails were asked for so far, per mailbox. An app update can add a
+  /// sender, whose older emails were then passed over.
+  static const String _sendersPrefix = 'email_senders:';
+  static const List<String> _firstSenders = <String>['alerts@hdfcbank.bank.in', 'alerts@axis.bank.in'];
+
   /// From when there was only one mailbox.
   static const String _oldStatusKey = 'email_status';
   static const String _oldCursorKey = 'email_cursor';
@@ -204,6 +210,7 @@ class EmailSync {
     await _password.write(a, p);
     if (known != null && await _edit(a, (EmailStatus b) => b.went())) return;
     await _settings.set('$_cursorPrefix$a', '');
+    await _settings.remove('$_sendersPrefix$a');
     await _settings.set('$_boxPrefix$a', EmailStatus(address: a, host: h).toJson());
   }
 
@@ -211,6 +218,7 @@ class EmailSync {
   Future<void> disconnect(String address) async {
     await _settings.remove('$_boxPrefix$address');
     await _settings.remove('$_cursorPrefix$address');
+    await _settings.remove('$_sendersPrefix$address');
     await _password.clear(address);
   }
 
@@ -267,10 +275,20 @@ class EmailSync {
       final bool known = cursor.length == 2;
       final bool same = known && cursor[0] == '$generation';
       final int since = b.covered ?? _now() - firstReadMs;
+      if (same) {
+        final List<String> asked = (await _settings.get('$_sendersPrefix$a'))?.split(',') ?? _firstSenders;
+        final List<String> added = alertSenders.where((String x) => !asked.contains(x)).toList();
+        if (added.isNotEmpty) {
+          final List<int> missed =
+              await s.find(MailQuery(belowUid: int.parse(cursor[1]) + 1, since: since, senders: added));
+          if (!await readAll(missed, (_) async => true)) return (read, true);
+        }
+      }
       final List<int> fresh =
           await s.find(same ? MailQuery(afterUid: int.parse(cursor[1])) : MailQuery(since: since));
       if (!await readAll(fresh, (int last) => _settings.edit(cursorKey, (_) => '$generation:$last'))) return (read, true);
       if (!await _edit(a, (EmailStatus x) => x.covering(since))) return (read, true);
+      await _settings.set('$_sendersPrefix$a', alertSenders.join(','));
 
       final int? wanted = b.olderSince;
       if (wanted != null) {

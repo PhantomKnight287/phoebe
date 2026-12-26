@@ -2,7 +2,7 @@
 library;
 
 /// The only senders ever read.
-const List<String> alertSenders = <String>['alerts@hdfcbank.bank.in', 'alerts@axis.bank.in'];
+const List<String> alertSenders = <String>['alerts@hdfcbank.bank.in', 'alerts@axis.bank.in', 'alerts@hdfcbank.net'];
 
 /// Whether [from] is one of [alertSenders] and the receiving server found the
 /// bank's own valid signature ([authResults] is its `Authentication-Results`

@@ -400,10 +400,11 @@ class InboxProcessor {
 
   /// Keeps what a bill says is owed, on its card.
   Future<void> _storeBill(RawEvent e, CardBill bill, String parserId, int at) async {
-    final bool closed = (await (_db.select(_db.accounts)..where((Accounts a) => a.last4.equals(bill.last4))).get())
+    final String? last4 = bill.last4;
+    final bool closed = last4 != null && ((await (_db.select(_db.accounts)..where((Accounts a) => a.last4.equals(last4))).get())
         .where((Account a) => a.type == AccountType.creditCard)
         .fold<bool?>(null, (bool? all, Account a) => (all ?? true) && a.isArchived) ??
-        false;
+        false);
     if (closed) {
       await _raw.mark(e.id, RawStatus.ignored, parserId: parserId, at: at);
       return;
@@ -413,14 +414,41 @@ class InboxProcessor {
         direction: TxnDirection.debit,
         amountPaise: bill.totalPaise,
         occurredAt: e.receivedAt,
-        accountLast4: bill.last4,
+        accountLast4: last4,
+        cardProduct: bill.cardProduct,
         instrument: InstrumentHint.creditCard,
         institution: bill.institution,
       ),
       parserId,
     );
     if (card == null) {
+      if (last4 == null) _unplaced.add(e);
       await _raw.mark(e.id, RawStatus.failed, parserId: parserId, error: why, at: at);
+      return;
+    }
+    // The same bill comes by SMS and email, and sometimes again a day later.
+    // It says what was owed the first time; a payment since still counts.
+    final List<int> cards = card.creditLineId == null
+        ? <int>[card.id]
+        : (await (_db.select(_db.accounts)..where((Accounts a) => a.creditLineId.equals(card.creditLineId!))).get())
+            .map((Account a) => a.id)
+            .toList();
+    final OwedMarkRow? same = bill.dueAt == null
+        ? null
+        : await (_db.select(_db.owedMarks)
+              ..where((OwedMarks m) =>
+                  m.accountId.isIn(cards) &
+                  m.rawEventId.isNotNull() &
+                  m.owedPaise.equals(bill.totalPaise) &
+                  m.dueAt.equals(bill.dueAt!))
+              ..limit(1))
+            .getSingleOrNull();
+    if (same != null) {
+      if (e.receivedAt < same.at) {
+        await (_db.update(_db.owedMarks)..where((OwedMarks m) => m.id.equals(same.id)))
+            .write(OwedMarksCompanion(at: Value<int>(e.receivedAt)));
+      }
+      await _raw.mark(e.id, RawStatus.parsed, parserId: parserId, at: at);
       return;
     }
     await _db.into(_db.owedMarks).insert(
@@ -691,7 +719,7 @@ FROM raw_events r
 JOIN transaction_sources s ON s.raw_event_id = r.id
 JOIN transactions t ON t.id = s.transaction_id
 JOIN accounts a ON a.id = t.account_id
-WHERE r.source = 'sms' AND r.body LIKE ?1 AND a.type = 'creditCard' AND a.is_archived = 0
+WHERE r.source IN ('sms', 'email') AND r.body LIKE ?1 AND a.type = 'creditCard' AND a.is_archived = 0
 GROUP BY t.account_id ORDER BY uses DESC LIMIT 1
 ''',
       variables: <Variable<Object>>[Variable<String>('%HDFC Bank $product %card%')],

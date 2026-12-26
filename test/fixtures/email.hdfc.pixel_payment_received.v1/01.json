@@ -1,0 +1,15 @@
+{
+  "source": "email",
+  "origin": "alerts@hdfcbank.net",
+  "receivedAt": "2026-09-27T14:25:16+05:30",
+  "title": "Pixel Credit Card Payment received!",
+  "expect": {
+    "direction": "credit",
+    "amountPaise": 769574,
+    "occurredAt": "2026-09-27T14:25:00+05:30",
+    "accountLast4": null,
+    "instrument": "creditCard",
+    "looksLikeCardBillPayment": true,
+    "cardProduct": "Pixel Play"
+  }
+}

@@ -53,7 +53,8 @@ class FakeMail implements MailSource {
     asked.add(q);
     return <int>[
       for (final MapEntry<int, AlertMail> e in box.entries)
-        if (e.key > q.afterUid &&
+        if (q.senders.contains(e.value.from) &&
+            e.key > q.afterUid &&
             (q.belowUid == null || e.key < q.belowUid!) &&
             (q.since == null || e.value.sentAt >= q.since!) &&
             (q.before == null || e.value.sentAt < q.before!))
@@ -141,6 +142,22 @@ void main() {
     expect(mail.asked.last.afterUid, 5);
     expect((await only()).read, 1);
     expect(mail.closed, 3);
+  });
+
+  test('a sender added by an app update has its earlier emails read too, once', () async {
+    AlertMail pixel(int uid, int at) => AlertMail(
+        uid: uid, from: 'alerts@hdfcbank.net', subject: 's', sentAt: at, text: fixture('email.hdfc.pixel_card_used.v1'));
+    await sync.connect(address: 'me@gmail.com', password: 'x');
+    mail.box[5] = bus(5);
+    await sync.run();
+    // As the version before left it: past uid 5, never having asked for Pixel.
+    await SettingsRepository(db).remove('email_senders:me@gmail.com');
+    mail.box[3] = pixel(3, fromIst(2026, 10, 11, 10, 44));
+    mail.fetched.clear();
+    expect(await sync.run(), 1);
+    expect(mail.fetched, <int>[3], reason: 'nothing already read is read again');
+    expect(await sync.run(), 0);
+    expect((await txns()).map((Txn t) => t.amountPaise).toSet(), <int>{2000, 128550});
   });
 
   test('a small payment the SMS already told us about is the same payment, with two sources', () async {
@@ -364,7 +381,7 @@ void main() {
     expect(all, contains('EXAMINE "[Gmail]/All Mail"'));
     expect(all, contains('BODY.PEEK[]'));
     final List<String> asked = said.where((String l) => l.contains('SEARCH')).map((String l) => l.split('SEARCH ').last).toList();
-    const String from = 'OR FROM "alerts@hdfcbank.bank.in" FROM "alerts@axis.bank.in"';
+    const String from = 'OR FROM "alerts@hdfcbank.bank.in" OR FROM "alerts@axis.bank.in" FROM "alerts@hdfcbank.net"';
     expect(asked, <String>['UID 12:* $from', 'UID 1:10 SINCE 1-Mar-2026 BEFORE 5-Sep-2026 $from', from]);
     for (final String touch in <String>['SELECT', 'STORE', 'EXPUNGE', 'MOVE', 'COPY', 'APPEND']) {
       expect(all, isNot(contains(' $touch ')), reason: touch);

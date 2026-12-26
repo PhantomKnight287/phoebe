@@ -212,7 +212,7 @@ class _EmailScreenState extends ConsumerState<EmailScreen> {
             ),
             const SizedBox(height: 12),
             Text(
-              'Reads only alerts from ${alertSenders.join(' and ')}, and only when the bank signed them. '
+              'Reads only alerts from ${alertSenders.join(', ')}, and only when the bank signed them. '
               'Nothing in your mailbox is changed, not even marked as read.',
               style: small,
             ),

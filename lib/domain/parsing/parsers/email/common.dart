@@ -22,6 +22,8 @@ abstract class AlertEmailParser extends TxnParser {
 }
 
 const String hdfcAlerts = 'alerts@hdfcbank.bank.in';
+/// HDFC's Pixel cards write from the bank's older domain.
+const String pixelAlerts = 'alerts@hdfcbank.net';
 const String axisAlerts = 'alerts@axis.bank.in';
 
 /// "************5325@hdfcbank" the way HDFC's SMS writes it: "*5325@hdfcbank".

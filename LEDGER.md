@@ -188,7 +188,7 @@ Why it matters: HDFC stops UPI SMS for payments up to Rs 500 on 1 Jan 2027
       x2, credit card, UPI in, NEFT in, UPI to an account; Axis UPI in,
       credited, charged, USD card spend) and two ignore rules (forex fee
       notice, e-mandate registered). Fixtures anonymised.
-- [ ] Still no samples of: refunds, card bill payments, Axis UPI to a
+- [ ] Still no samples of: refunds, Axis UPI to a
       merchant (P2M).
 - [ ] `CHANGELOG.md` entry once checked.
 
@@ -664,6 +664,21 @@ domain logic can be built against hand-written `ParsedTxn` objects).
   always exact.** Other totals and balances drop paise only from 1,000 rupees up
   (`withoutNoise`). This replaces "whole rupees in lists" of 2026-12-25.
   The first tap of the real metro card in the finished app worked.
+- 2026-12-26 **Email checked before SMS alerts up to Rs 500 stop** (HDFC 1 Jan,
+  Axis 15 Jan 2027). Since 27 Sep every HDFC UPI payment had an email: 57 of 57
+  small ones from the account, 46 of 46 small ones on 3453, all larger ones too.
+  - With the app closed, the background poll reads mail (seen 12:44:32). With the
+    phone locked and asleep one run did not get through; opening the app or the
+    next run catches up. WorkManager's quick start-stop-start of a job when the
+    process starts cold is normal.
+  - Pixel cards write from **alerts@hdfcbank.net** (added): spends, payments and
+    bills. When `alertSenders` grows, `EmailSync` reads the new sender's older
+    emails once (`email_senders:<address>`).
+  - One bill arrives by SMS and email and sometimes again a day later: only the
+    first counts (same total and due date).
+  - No emails exist for IMPS received or for payments to 3453: SMS only. Bills of
+    3453 and Axis come as PDF attachments (M8).
+  - Not tried: "Read older emails" on the real mailbox. Do it after backup exists.
 - Never run several `flutter test` processes at once: they break each other's
   native libraries. One process with `-j 12` is as fast.
 

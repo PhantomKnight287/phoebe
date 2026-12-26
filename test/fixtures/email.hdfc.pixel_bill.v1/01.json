@@ -1,0 +1,13 @@
+{
+  "source": "email",
+  "origin": "alerts@hdfcbank.net",
+  "receivedAt": "2026-12-18T09:03:59+05:30",
+  "title": "Your HDFC Bank Pixel Play Credit Card Statement for Nov 2026",
+  "expect": {
+    "last4": null,
+    "cardProduct": "Pixel Play",
+    "totalPaise": 450145,
+    "institution": "HDFC Bank",
+    "dueAt": "2027-01-06T00:00:00+05:30"
+  }
+}

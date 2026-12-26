@@ -9,6 +9,7 @@ import 'email/hdfc_upi_card.dart';
 import 'email/hdfc_debit_card.dart';
 import 'email/hdfc_debit_card_used.dart';
 import 'email/hdfc_credit_card.dart';
+import 'email/hdfc_pixel_card.dart';
 import 'email/hdfc_upi_credit.dart';
 import 'email/hdfc_deposit.dart';
 import 'email/hdfc_upi_to_account.dart';
@@ -93,6 +94,8 @@ final List<TxnParser> allParsers = <TxnParser>[
   HdfcEmailDebitCard(),
   HdfcEmailDebitCardUsed(),
   HdfcEmailCreditCard(),
+  HdfcEmailPixelCard(),
+  HdfcEmailPixelPayment(),
   HdfcEmailUpiCredit(),
   HdfcEmailDeposit(),
   HdfcEmailUpiToAccount(),

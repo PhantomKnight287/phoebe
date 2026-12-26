@@ -5,15 +5,18 @@ import 'raw_message.dart';
 /// A credit card's monthly bill: what was owed when it was made. No money
 /// moves, so it is never a transaction.
 class CardBill {
-  const CardBill({required this.last4, required this.totalPaise, required this.institution, this.dueAt});
-  final String last4;
+  const CardBill({this.last4, this.cardProduct, required this.totalPaise, required this.institution, this.dueAt});
+  final String? last4;
+
+  /// "Pixel Play", from a bill that gives no number.
+  final String? cardProduct;
   final int totalPaise;
   final String institution;
   final int? dueAt;
 
   /// The shape fixture files use.
   Map<String, Object?> toJson() =>
-      <String, Object?>{'last4': last4, 'totalPaise': totalPaise, 'institution': institution, 'dueAt': dueAt};
+      <String, Object?>{'last4': last4, 'cardProduct': cardProduct, 'totalPaise': totalPaise, 'institution': institution, 'dueAt': dueAt};
 }
 
 /// One bill format from one sender. The same rules as for `TxnParser`: strict,
@@ -26,7 +29,7 @@ class BillParser {
   final String sender;
   final String institution;
 
-  /// Has the named groups `card`, `total`, `d`, `m` and `y`.
+  /// Has the named groups `card` or `product`, `total`, `d`, `m` and `y`.
   final RegExp _pattern;
 
   CardBill? parse(RawMessage m) {
@@ -35,13 +38,16 @@ class BillParser {
     final int? total = x == null ? null : parseAmountToken(x.namedGroup('total')!);
     if (total == null) return null;
     return CardBill(
-      last4: x!.namedGroup('card')!,
+      last4: _group(x!, 'card'),
+      cardProduct: _group(x, 'product'),
       totalPaise: total,
       institution: institution,
       dueAt: istFrom(day: x.namedGroup('d')!, month: x.namedGroup('m')!, year: x.namedGroup('y')!),
     );
   }
 }
+
+String? _group(RegExpMatch x, String name) => x.groupNames.contains(name) ? x.namedGroup(name) : null;
 
 const String _total = '(?<total>$amt)';
 const String _due = r'(?<d>\d{2})-(?<m>\d{2})-(?<y>\d{4}|\d{2})';
@@ -59,6 +65,10 @@ final List<BillParser> allBillParsers = <BillParser>[
       sender: 'PAYZAP',
       institution: 'HDFC Bank',
       pattern: '^HDFC Bank Pixel Credit Card xx(?<card>\\d{4}) Statement Total Amount Due Rs $_total\\. Min Amount Due Rs $amt\\.? Due By: $_due '),
+  BillParser('email.hdfc.pixel_bill.v1',
+      sender: 'ALERTS@HDFCBANK.NET',
+      institution: 'HDFC Bank',
+      pattern: '^Your (?<product>Pixel Play|Pixel) Credit Card E-Statement generated .*?Total Amount Due ₹ ?$_total Minimum Amount Due ₹ ?$amt Payment Due Date $_due '),
   // "Dr." only: a bill in the customer's favour says otherwise, unseen so far.
   BillParser('sms.axis.card_bill.v1',
       sender: 'AXISBK',

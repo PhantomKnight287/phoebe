@@ -1,0 +1,14 @@
+{
+  "source": "email",
+  "origin": "alerts@hdfcbank.net",
+  "receivedAt": "2026-10-19T10:24:02+05:30",
+  "title": "Recent activity update on your Pixel Play Credit Card!",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 139183,
+    "occurredAt": "2026-10-19T10:24:00+05:30",
+    "accountLast4": "2809",
+    "instrument": "creditCard",
+    "merchantRaw": "PROTON AG* PROTON AG"
+  }
+}

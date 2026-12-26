@@ -1,0 +1,14 @@
+{
+  "source": "email",
+  "origin": "alerts@hdfcbank.net",
+  "receivedAt": "2026-10-11T10:44:40+05:30",
+  "title": "Recent activity update on your Pixel Play Credit Card!",
+  "expect": {
+    "direction": "debit",
+    "amountPaise": 128550,
+    "occurredAt": "2026-10-11T10:44:00+05:30",
+    "accountLast4": "2809",
+    "instrument": "creditCard",
+    "merchantRaw": "VERCEL DOMAINS"
+  }
+}

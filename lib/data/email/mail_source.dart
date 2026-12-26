@@ -39,7 +39,10 @@ class MailLogin {
 
 /// Which alerts to look for. Times are compared by day, as IMAP does.
 class MailQuery {
-  const MailQuery({this.afterUid = 0, this.belowUid, this.since, this.before});
+  const MailQuery({this.afterUid = 0, this.belowUid, this.since, this.before, this.senders = alertSenders});
+
+  /// Whose emails, among [alertSenders].
+  final List<String> senders;
   final int afterUid;
   final int? belowUid;
 
@@ -122,6 +125,11 @@ class ImapMailSource implements MailSource {
     return '${d.day}-${_months[d.month - 1]}-${d.year}';
   }
 
+  /// IMAP's OR takes exactly two.
+  static String fromAny(List<String> senders) => senders.length == 1
+      ? 'FROM "${senders.single}"'
+      : 'OR FROM "${senders.first}" ${fromAny(senders.sublist(1))}';
+
   @override
   Future<List<int>> find(MailQuery q) => _guard(() async {
         final int? below = q.belowUid;
@@ -130,7 +138,7 @@ class ImapMailSource implements MailSource {
           if (q.afterUid > 0 || below != null) 'UID ${q.afterUid + 1}:${below == null ? '*' : below - 1}',
           if ((q.since ?? 0) > 0) 'SINCE ${_day(q.since!)}',
           if (q.before != null) 'BEFORE ${_day(q.before!)}',
-          'OR FROM "${alertSenders[0]}" FROM "${alertSenders[1]}"',
+          fromAny(q.senders),
         ].join(' ');
         final SearchImapResult r = await _client.uidSearchMessages(searchCriteria: criteria);
         // "n:*" always includes the newest message, even an old one.
