@@ -4,6 +4,7 @@ import '../../domain/credit/limits.dart';
 import '../../domain/enums.dart';
 import '../db/database.dart';
 import '../db/tables.dart';
+import 'card_facts.dart';
 import 'credit_lines_repository.dart';
 import 'transactions_repository.dart';
 
@@ -14,7 +15,7 @@ class AccountSummary {
     required this.balancePaise,
     required this.spentThisMonthPaise,
     this.line,
-    this.stated,
+    this.standing,
     this.lastUsedAt,
   });
 
@@ -26,23 +27,16 @@ class AccountSummary {
   /// The shared credit limit this card is on, if any.
   final CreditLine? line;
 
-  /// The latest available limit a message gave for this card or its line, or
-  /// the balance it gave for this bank account.
-  final StatedLimit? stated;
+  /// Credit cards only: what is owed and left on its limit, together with
+  /// every card sharing that limit.
+  final CardStanding? standing;
 
-  /// Bank/wallet/cash: money you have. Credit card: amount you owe
-  /// (outstanding), because that is what a card balance means to the user.
+  /// Bank/wallet/cash: money you have. Credit card: what is owed on its
+  /// limit, 0 when unknown; see [standing].
   final int balancePaise;
   final int spentThisMonthPaise;
 
   bool get isCard => account.type == AccountType.creditCard;
-}
-
-class StatedLimit {
-  const StatedLimit(this.availablePaise, {required this.debitsSince, required this.creditsSince});
-  final int availablePaise;
-  final int debitsSince;
-  final int creditsSince;
 }
 
 /// What the account lists show: one account, or all the cards on one
@@ -54,15 +48,10 @@ class AccountEntry {
   AccountSummary get first => members.first;
   CreditLine? get line => first.line;
   bool get isCard => first.isCard;
-  int get outstandingPaise => members.fold<int>(0, (int s, AccountSummary m) => s + m.balancePaise);
   int? get dueDay => line == null ? first.account.dueDay : line!.dueDay;
-  LimitStatus get status => limitStatus(
-        outstanding: outstandingPaise,
-        limit: line == null ? first.account.creditLimitPaise : line!.limitPaise,
-        stated: first.stated?.availablePaise,
-        debitsSince: first.stated?.debitsSince ?? 0,
-        creditsSince: first.stated?.creditsSince ?? 0,
-      );
+
+  /// Credit cards only.
+  CardStanding get standing => first.standing ?? const CardStanding();
 }
 
 /// Cards on one line collapse into the place of the first of them.
@@ -77,11 +66,6 @@ List<AccountEntry> groupEntries(List<AccountSummary> all) {
 /// Net signed movement for an account: credits minus debits.
 int netBalance({required int opening, required int credits, required int debits}) =>
     opening + credits - debits;
-
-/// For a credit card the opening figure is what was already owed, debits grow
-/// the debt and credits (payments, refunds) shrink it.
-int cardOutstanding({required int opening, required int credits, required int debits}) =>
-    opening + debits - credits;
 
 class AccountsRepository {
   AccountsRepository(this._db);
@@ -109,6 +93,36 @@ class AccountsRepository {
   }
 
   Future<void> update(Account account) => _db.update(_db.accounts).replace(account);
+
+  /// Records what the user says is owed on [cardId] (and the cards sharing its
+  /// limit) at this moment. Everything after it is added to that.
+  Future<void> setOwedNow(int cardId, int paise, {int? at}) => _db.into(_db.owedMarks).insert(
+        OwedMarksCompanion.insert(accountId: cardId, at: at ?? DateTime.now().millisecondsSinceEpoch, owedPaise: paise),
+      );
+
+  /// What is owed on [cardId]'s limit, null when it is not known.
+  Future<CardStanding?> standingOf(int cardId) async => (await loadCardFacts(_db))[cardId]?.standing;
+
+  /// The active account of [type] ending [last4], such as one Phoebe added
+  /// itself.
+  Future<Account?> ending(String last4, AccountType type) async {
+    final List<Account> found = await (_db.select(_db.accounts)
+          ..where((Accounts a) =>
+              a.last4.equals(last4) & a.type.equals(type.name) & a.isArchived.equals(false)))
+        .get();
+    return found.length == 1 ? found.single : null;
+  }
+
+  /// Links a debit card to [bankId]. If its messages already made Phoebe add
+  /// it as a card, that card's payments move to the bank account.
+  Future<void> addDebitCard({required String last4, required int bankId}) async {
+    final Account? card = await ending(last4, AccountType.creditCard);
+    if (card != null) return makeDebitCardOf(cardId: card.id, bankId: bankId);
+    await _db.into(_db.accountCards).insert(
+          AccountCardsCompanion.insert(accountId: bankId, last4: last4),
+          mode: InsertMode.insertOrIgnore,
+        );
+  }
 
   /// "9473, 9977" -> ['9473', '9977'] (duplicates dropped). Null if any
   /// group is not exactly four digits.
@@ -152,6 +166,7 @@ class AccountsRepository {
             .write(TransactionsCompanion(accountId: Value<int>(bankId)));
         await (_db.update(_db.accountCards)..where((AccountCards c) => c.accountId.equals(cardId)))
             .write(AccountCardsCompanion(accountId: Value<int>(bankId)));
+        await (_db.delete(_db.owedMarks)..where((OwedMarks m) => m.accountId.equals(cardId))).go();
         await (_db.delete(_db.accounts)..where((Accounts a) => a.id.equals(cardId))).go();
         await pruneCreditLines(_db);
       });
@@ -208,6 +223,7 @@ GROUP BY a.id
             _db.categories,
             _db.transferLinks,
             _db.creditLines,
+            _db.owedMarks,
           },
         )
         .watch()
@@ -225,57 +241,59 @@ GROUP BY a.id
           final Map<int, CreditLine> lines = <int, CreditLine>{
             for (final CreditLine l in await _db.select(_db.creditLines).get()) l.id: l,
           };
+          final Map<int, CardFacts> facts = await loadCardFacts(_db);
+          final Map<CardFacts, CardStanding> standings = <CardFacts, CardStanding>{};
           final List<AccountSummary> out = <AccountSummary>[];
           for (final Account a in accounts) {
             final CreditLine? line = lines[a.creditLineId];
-            final StatedLimit? stated = await _stated(a.type == AccountType.creditCard, line == null
-                    ? <int>[a.id]
-                    : <int>[for (final Account x in accounts) if (x.creditLineId == line.id) x.id]);
-            out.add(_summary(a, byAccount[a.id], line, stated));
+            final CardFacts? f = facts[a.id];
+            out.add(f == null
+                ? _summary(a, byAccount[a.id], await _balance(a, byAccount[a.id]))
+                : _card(a, byAccount[a.id], line, standings.putIfAbsent(f, () => f.standing)));
           }
           return out;
         });
   }
 
-  /// The latest available limit (or a bank account's balance) stated for any
-  /// of [cards], and what moved on all of them after that message.
-  Future<StatedLimit?> _stated(bool isCard, List<int> cards) async {
-    GeneratedColumn<int> said(Transactions t) => (isCard
-        ? _db.transactions.availableLimitPaise
-        : _db.transactions.availableBalancePaise);
+  /// What the bank last said beats adding everything up from the start.
+  Future<int> _balance(Account a, QueryRow? r) async {
     final Txn? last = await (_db.select(_db.transactions)
           ..where((Transactions t) =>
-              t.accountId.isIn(cards) & said(t).isNotNull() & t.isHidden.equals(false))
+              t.accountId.equals(a.id) & t.availableBalancePaise.isNotNull() & t.isHidden.equals(false))
           ..orderBy(<OrderClauseGenerator<Transactions>>[
             (Transactions t) => OrderingTerm.desc(t.occurredAt),
             (Transactions t) => OrderingTerm.desc(t.id),
           ])
           ..limit(1))
         .getSingleOrNull();
-    if (last == null) return null;
+    if (last == null) {
+      return netBalance(
+          opening: a.openingBalancePaise, credits: r?.read<int>('credits') ?? 0, debits: r?.read<int>('debits') ?? 0);
+    }
     final List<Txn> since = await (_db.select(_db.transactions)
           ..where((Transactions t) =>
-              t.accountId.isIn(cards) &
+              t.accountId.equals(a.id) &
               t.isHidden.equals(false) &
               (t.occurredAt.isBiggerThanValue(last.occurredAt) |
                   (t.occurredAt.equals(last.occurredAt) & t.id.isBiggerThanValue(last.id)))))
         .get();
-    int sum(TxnDirection d) =>
-        since.where((Txn t) => t.direction == d).fold<int>(0, (int s, Txn t) => s + t.amountPaise);
-    return StatedLimit((isCard ? last.availableLimitPaise : last.availableBalancePaise)!,
-        debitsSince: sum(TxnDirection.debit), creditsSince: sum(TxnDirection.credit));
+    return since.fold<int>(last.availableBalancePaise!,
+        (int s, Txn t) => t.direction == TxnDirection.credit ? s + t.amountPaise : s - t.amountPaise);
   }
 
-  AccountSummary _summary(Account a, QueryRow? r, CreditLine? line, StatedLimit? stated) {
-    final int credits = r?.read<int>('credits') ?? 0;
-    final int debits = r?.read<int>('debits') ?? 0;
-    final int spent = r?.read<int>('spent') ?? 0;
-    final int balance = a.type == AccountType.creditCard
-        ? cardOutstanding(opening: a.openingBalancePaise, credits: credits, debits: debits)
-        // What the bank last said beats adding everything up from the start.
-        : stated != null
-            ? stated.availablePaise + stated.creditsSince - stated.debitsSince
-            : netBalance(opening: a.openingBalancePaise, credits: credits, debits: debits);
-    return AccountSummary(account: a, balancePaise: balance, spentThisMonthPaise: spent, line: line, stated: stated, lastUsedAt: r?.readNullable<int>('last_used'));
-  }
+  AccountSummary _summary(Account a, QueryRow? r, int balance) => AccountSummary(
+        account: a,
+        balancePaise: balance,
+        spentThisMonthPaise: r?.read<int>('spent') ?? 0,
+        lastUsedAt: r?.readNullable<int>('last_used'),
+      );
+
+  AccountSummary _card(Account a, QueryRow? r, CreditLine? line, CardStanding standing) => AccountSummary(
+        account: a,
+        balancePaise: standing.owed ?? 0,
+        spentThisMonthPaise: r?.read<int>('spent') ?? 0,
+        line: line,
+        standing: standing,
+        lastUsedAt: r?.readNullable<int>('last_used'),
+      );
 }

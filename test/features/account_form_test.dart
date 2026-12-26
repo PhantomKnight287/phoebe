@@ -8,9 +8,11 @@ import 'package:phoebe/data/repositories/accounts_repository.dart';
 import 'package:phoebe/domain/brands.dart';
 import 'package:phoebe/domain/enums.dart';
 import 'package:phoebe/features/accounts/account_form_screen.dart';
+import 'package:phoebe/features/accounts/add_account_screen.dart';
 import 'package:phoebe/providers.dart';
 import 'package:phoebe/ui/theme/theme.dart';
 import 'package:phoebe/ui/widgets/fields.dart';
+import 'package:phoebe/ui/widgets/privacy.dart';
 
 void main() {
   late PhoebeDatabase db;
@@ -23,25 +25,25 @@ void main() {
     }
   }
 
-  Future<void> pumpForm(WidgetTester tester, Account? a) async {
+  Future<void> pumpForm(WidgetTester tester, Account? a, {AccountType type = AccountType.bank, Widget? page}) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(ProviderScope(
       overrides: [databaseProvider.overrideWithValue(db)],
-      child: MaterialApp(
+      child: PrivacyScope(controller: PrivacyController(), child: MaterialApp(
         theme: buildPhoebeTheme(),
         home: Builder(
           builder: (BuildContext c) => Center(
             child: TextButton(
               onPressed: () => Navigator.of(c).push(
-                MaterialPageRoute<void>(builder: (_) => AccountFormScreen(existing: a)),
+                MaterialPageRoute<void>(builder: (_) => page ?? AccountFormScreen(existing: a, type: type)),
               ),
               child: const Text('open'),
             ),
           ),
         ),
-      ),
+      )),
     ));
     await tester.tap(find.text('open'));
     await settle(tester);
@@ -117,6 +119,8 @@ void main() {
     await tapText('Shares a limit with…');
     await tester.tap(find.text('Axis ••3101'));
     await settle(tester);
+    await tester.drag(list, const Offset(0, 3000));
+    await settle(tester);
     expect(find.text('Shared credit limit'), findsOneWidget);
     expect(find.text('1,00,000'), findsOneWidget, reason: 'taken from the other card');
     await tester.enterText(find.widgetWithText(TextField, '1,00,000'), '150000');
@@ -153,48 +157,115 @@ void main() {
     await tester.pump();
   }
 
-  const List<String> cardHelp = <String>[
-    'What you call it. Shown everywhere in Phoebe.',
-    'Matches bank messages to this card.',
-    'The most the bank lets you owe.',
-    'Unbilled spends count too.',
-    'The day each month your statement is made.',
-    'The day each month the payment is due.',
-  ];
-
-  testWidgets('each type asks only for its own fields, and a card explains every one', (WidgetTester tester) async {
-    await pumpForm(tester, null);
-    // Tall enough to build the whole list.
-    tester.view.physicalSize = const Size(1080, 6000);
-    await tester.pump();
-    bool has(String s) => find.text(s).evaluate().isNotEmpty;
-    expect((has('Bank'), has('HDFC'), has('Debit card last 4 (optional)'), has('Credit limit')), (true, false, true, false),
-        reason: 'the user says which bank, there is no wall of logos');
-    await tapOn(tester, 'Card');
-    for (final String h in cardHelp) {
-      expect(find.text(h), findsOneWidget);
+  testWidgets('each kind asks only for its own fields; a card starts with four', (WidgetTester tester) async {
+    bool has(String x) => find.text(x).evaluate().isNotEmpty;
+    Future<void> choose(String kind) async {
+      await pumpForm(tester, null, page: const AddAccountScreen());
+      await tester.tap(find.text(kind));
+      await settle(tester);
+      tester.view.physicalSize = const Size(1080, 6000);
+      await tester.pump(const Duration(milliseconds: 400));
     }
-    expect((has('RuPay'), has('Debit card last 4 (optional)')), (true, false));
-    await tapOn(tester, 'Wallet');
+
+    await choose('Bank account');
+    expect((has('Bank'), has('HDFC'), has('Debit card last 4 (optional)'), has('Credit limit')), (true, false, false, false));
+    await teardown(tester);
+    await choose('Credit card');
+    expect(tester.widgetList<PhoebeTextField>(find.byType(PhoebeTextField)).map((PhoebeTextField f) => f.label),
+        <String>['Bank', 'Last 4 digits', 'Credit limit', 'You owe now (optional)']);
+    await tapOn(tester, 'More');
+    expect((has('RuPay'), has('Nickname'), has('Bill made on'), has('Shares a limit with…')), (true, true, true, true));
+    await teardown(tester);
+    await choose('Wallet');
     expect((has('Wallet provider'), has('Credit limit')), (true, false));
-    await tapOn(tester, 'Cash');
+    await teardown(tester);
+    await choose('Cash');
     expect((has('Wallet provider'), has('Last 4 digits (optional)'), has('Balance today')), (false, false, true));
     await teardown(tester);
   });
 
+  Future<int> put(WidgetTester tester, AccountsCompanion c) async {
+    late int id;
+    await tester.runAsync(() async => id = await AccountsRepository(db).add(c));
+    return id;
+  }
+
+  testWidgets('a debit card is a number and a bank account, nothing else', (WidgetTester tester) async {
+    final int bank = await put(tester, AccountsCompanion.insert(name: 'Salary', type: AccountType.bank));
+    // Phoebe had taken it for a credit card.
+    final int card = await put(tester, AccountsCompanion.insert(
+        name: 'HDFC Bank Card 9473', type: AccountType.creditCard, last4: const Value<String?>('9473')));
+    await pumpForm(tester, null, page: const AddAccountScreen());
+    await tester.tap(find.text('Debit card'));
+    await settle(tester);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(PhoebeTextField), findsOneWidget);
+    await tapOn(tester, 'Add card');
+    expect(find.text('Enter the last 4 digits on the card'), findsOneWidget);
+    await type(tester, 'Last 4 digits', '9473');
+    await tapOn(tester, 'Add card');
+    await tester.runAsync(() async {
+      expect(await AccountsRepository(db).linkedCards(bank), <String>['9473']);
+      expect(await AccountsRepository(db).byId(card), isNull);
+    });
+    await teardown(tester);
+  });
+
+  testWidgets('without a bank account, a debit card says what to do first', (WidgetTester tester) async {
+    await pumpForm(tester, null, page: const DebitCardScreen());
+    expect(find.text('Add bank account'), findsOneWidget);
+    await teardown(tester);
+  });
+
+  testWidgets('adding a card Phoebe already has updates it', (WidgetTester tester) async {
+    final int id = await put(tester, AccountsCompanion.insert(
+        name: 'HDFC Bank Card 3453', type: AccountType.creditCard, institution: const Value<String>('HDFC Bank'),
+        last4: const Value<String?>('3453'), creditLimitPaise: const Value<int?>(3000000), dueDay: const Value<int?>(5)));
+    await tester.runAsync(() => AccountsRepository(db).setOwedNow(id, 694850, at: 5));
+    await pumpForm(tester, null, type: AccountType.creditCard);
+    await type(tester, 'Last 4 digits', '3453');
+    await settle(tester);
+    expect(find.text('Phoebe already has this one from your messages. Its payments stay.'), findsOneWidget);
+    expect((find.text('30,000').evaluate().length, find.text('HDFC Bank').evaluate().length), (1, 1));
+    expect(find.text('6,948.50'), findsNothing, reason: 'owed is private');
+    await tapOn(tester, 'Add card');
+    await tester.runAsync(() async {
+      final Account a = await db.select(db.accounts).getSingle();
+      expect((a.id, a.name, a.creditLimitPaise, a.dueDay), (id, 'HDFC Bank Card 3453', 3000000, 5));
+      expect(await db.select(db.owedMarks).get(), hasLength(1), reason: 'nothing typed, nothing changed');
+    });
+    await teardown(tester);
+  });
+
+  testWidgets('what the user owes now is kept as of now', (WidgetTester tester) async {
+    await pumpForm(tester, null, type: AccountType.creditCard);
+    await type(tester, 'Bank', 'HDFC');
+    await type(tester, 'Credit limit', '10000');
+    await type(tester, 'You owe now (optional)', '1291.45');
+    await tapOn(tester, 'Add card');
+    await tester.runAsync(() async {
+      final AccountsRepository repo = AccountsRepository(db);
+      final Account a = await db.select(db.accounts).getSingle();
+      final s = (await repo.standingOf(a.id))!;
+      expect((s.owed, s.left, s.limit), (129145, 870855, 1000000));
+      expect((a.openingBalancePaise, a.limitAt == null), (0, false));
+    });
+    await teardown(tester);
+  });
+
   testWidgets('a card with no nickname: bank, network and days are chosen by tapping', (WidgetTester tester) async {
-    await pumpForm(tester, null);
-    await tapOn(tester, 'Card');
+    await pumpForm(tester, null, type: AccountType.creditCard);
+    await tapOn(tester, 'More');
     // As people type it; stored the way the bank's messages are matched.
     await type(tester, 'Bank', ' hdfc ');
-    await type(tester, 'Last 4 digits (optional)', '3453');
+    await type(tester, 'Last 4 digits', '3453');
     await tapOn(tester, 'RuPay');
     await type(tester, 'Credit limit', '300000');
     await tapOn(tester, 'Bill made on');
     await tester.tap(find.text('12'));
     await settle(tester);
     expect(find.text('12th'), findsOneWidget);
-    await tapOn(tester, 'Add account');
+    await tapOn(tester, 'Add card');
     await tester.runAsync(() async {
       final Account a = await db.select(db.accounts).getSingle();
       expect((a.name, a.institution, a.last4, a.network, a.creditLimitPaise, a.statementDay, a.dueDay),
@@ -226,8 +297,8 @@ void main() {
         last4: const Value<String?>('2809'),
         creditLimitPaise: const Value<int?>(30000000),
         dueDay: const Value<int?>(2))));
-    await pumpForm(tester, null);
-    await tapOn(tester, 'Card');
+    await pumpForm(tester, null, type: AccountType.creditCard);
+    await tapOn(tester, 'More');
     await type(tester, 'Bank', 'HDFC');
     await type(tester, 'Nickname', 'Pixel');
     await tapOn(tester, 'Shares a limit with…');
@@ -236,7 +307,7 @@ void main() {
     expect(find.text('3,00,000'), findsOneWidget, reason: 'the limit they share');
     expect(find.text('2nd'), findsOneWidget);
     await type(tester, 'Name of the shared limit', 'My HDFC cards');
-    await tapOn(tester, 'Add account');
+    await tapOn(tester, 'Add card');
     await tester.runAsync(() async {
       final CreditLine l = await db.select(db.creditLines).getSingle();
       expect((l.name, l.limitPaise, l.dueDay), ('My HDFC cards', 30000000, 2));
@@ -290,8 +361,7 @@ void main() {
   });
 
   testWidgets('a wallet without a nickname is called what its top-ups are paid to', (WidgetTester tester) async {
-    await pumpForm(tester, null);
-    await tapOn(tester, 'Wallet');
+    await pumpForm(tester, null, type: AccountType.wallet);
     await type(tester, 'Wallet provider', 'paytm');
     await type(tester, 'Last 4 digits (optional)', '1234');
     await tapOn(tester, 'Add account');
@@ -299,23 +369,12 @@ void main() {
     await teardown(tester);
   });
 
-  testWidgets('looking at Wallet and coming back keeps the bank', (WidgetTester tester) async {
-    final Account a = await stored(tester,
-        AccountsCompanion.insert(name: 'Regalia', type: AccountType.creditCard, institution: const Value<String>('HDFC Bank')));
-    await pumpForm(tester, a);
-    await tapOn(tester, 'Wallet');
-    await tapOn(tester, 'Card');
-    await tapOn(tester, 'Save changes');
-    await tester.runAsync(() async => expect(await AccountsRepository(db).byId(a.id), a));
-    await teardown(tester);
-  });
-
   testWidgets('sharing while adding never loses the limit and day already given', (WidgetTester tester) async {
     await stored(tester, AccountsCompanion.insert(name: 'Bare', type: AccountType.creditCard));
     await stored(tester, AccountsCompanion.insert(
         name: 'Full', type: AccountType.creditCard, creditLimitPaise: const Value<int?>(50000000), dueDay: const Value<int?>(2)));
-    await pumpForm(tester, null);
-    await tapOn(tester, 'Card');
+    await pumpForm(tester, null, type: AccountType.creditCard);
+    await tapOn(tester, 'More');
     await type(tester, 'Nickname', 'New');
     await type(tester, 'Credit limit', '300000');
     await tapOn(tester, 'Shares a limit with…');
@@ -329,7 +388,7 @@ void main() {
     expect((find.text('5,00,000').evaluate().length, find.text('2nd').evaluate().length), (1, 1));
     await tapOn(tester, 'Stop sharing');
     expect((find.text('3,00,000').evaluate().length, find.text('2nd').evaluate().length), (1, 0));
-    await tapOn(tester, 'Add account');
+    await tapOn(tester, 'Add card');
     await tester.runAsync(() async {
       final Account a = (await db.select(db.accounts).get()).last;
       expect((a.name, a.creditLimitPaise, a.dueDay, a.creditLineId), ('New', 30000000, null, null));

@@ -13,6 +13,7 @@ part 'database.g.dart';
     Accounts,
     AccountCards,
     RawEvents,
+    OwedMarks,
     Categories,
     Merchants,
     MerchantRules,
@@ -34,13 +35,19 @@ class PhoebeDatabase extends _$PhoebeDatabase {
   /// Bump with every schema change and add a step to [_upgradeSteps].
   /// Migrations are additive: never drop or recreate user data.
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   /// `from -> to` steps, run in order.
   static final Map<int, Future<void> Function(Migrator, PhoebeDatabase)>
   _upgradeSteps = <int, Future<void> Function(Migrator, PhoebeDatabase)>{
     // v2 (M2): linked card numbers per account.
     2: (Migrator m, PhoebeDatabase db) => m.createTable(db.accountCards),
+    // v11: bills, and when a credit limit was last known to be right.
+    11: (Migrator m, PhoebeDatabase db) async {
+      await m.createTable(db.owedMarks);
+      await db._addColumn(m, db.accounts, db.accounts.limitAt);
+      await db._addColumn(m, db.creditLines, db.creditLines.limitAt);
+    },
     // v10: months a payment counts in, and images chosen for vendors.
     10: (Migrator m, PhoebeDatabase db) async {
       await db._addColumn(m, db.transactions, db.transactions.countsFrom);

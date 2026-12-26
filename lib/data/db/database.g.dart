@@ -54,6 +54,17 @@ class $CreditLinesTable extends CreditLines
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _limitAtMeta = const VerificationMeta(
+    'limitAt',
+  );
+  @override
+  late final GeneratedColumn<int> limitAt = GeneratedColumn<int>(
+    'limit_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _statementDayMeta = const VerificationMeta(
     'statementDay',
   );
@@ -91,6 +102,7 @@ class $CreditLinesTable extends CreditLines
     name,
     institution,
     limitPaise,
+    limitAt,
     statementDay,
     dueDay,
     createdAt,
@@ -131,6 +143,12 @@ class $CreditLinesTable extends CreditLines
       context.handle(
         _limitPaiseMeta,
         limitPaise.isAcceptableOrUnknown(data['limit_paise']!, _limitPaiseMeta),
+      );
+    }
+    if (data.containsKey('limit_at')) {
+      context.handle(
+        _limitAtMeta,
+        limitAt.isAcceptableOrUnknown(data['limit_at']!, _limitAtMeta),
       );
     }
     if (data.containsKey('statement_day')) {
@@ -181,6 +199,10 @@ class $CreditLinesTable extends CreditLines
         DriftSqlType.int,
         data['${effectivePrefix}limit_paise'],
       ),
+      limitAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}limit_at'],
+      ),
       statementDay: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}statement_day'],
@@ -207,6 +229,9 @@ class CreditLine extends DataClass implements Insertable<CreditLine> {
   final String name;
   final String institution;
   final int? limitPaise;
+
+  /// When the limit was set or proven, see `Accounts.limitAt` (v11).
+  final int? limitAt;
   final int? statementDay;
   final int? dueDay;
   final int createdAt;
@@ -215,6 +240,7 @@ class CreditLine extends DataClass implements Insertable<CreditLine> {
     required this.name,
     required this.institution,
     this.limitPaise,
+    this.limitAt,
     this.statementDay,
     this.dueDay,
     required this.createdAt,
@@ -227,6 +253,9 @@ class CreditLine extends DataClass implements Insertable<CreditLine> {
     map['institution'] = Variable<String>(institution);
     if (!nullToAbsent || limitPaise != null) {
       map['limit_paise'] = Variable<int>(limitPaise);
+    }
+    if (!nullToAbsent || limitAt != null) {
+      map['limit_at'] = Variable<int>(limitAt);
     }
     if (!nullToAbsent || statementDay != null) {
       map['statement_day'] = Variable<int>(statementDay);
@@ -246,6 +275,9 @@ class CreditLine extends DataClass implements Insertable<CreditLine> {
       limitPaise: limitPaise == null && nullToAbsent
           ? const Value.absent()
           : Value(limitPaise),
+      limitAt: limitAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(limitAt),
       statementDay: statementDay == null && nullToAbsent
           ? const Value.absent()
           : Value(statementDay),
@@ -266,6 +298,7 @@ class CreditLine extends DataClass implements Insertable<CreditLine> {
       name: serializer.fromJson<String>(json['name']),
       institution: serializer.fromJson<String>(json['institution']),
       limitPaise: serializer.fromJson<int?>(json['limitPaise']),
+      limitAt: serializer.fromJson<int?>(json['limitAt']),
       statementDay: serializer.fromJson<int?>(json['statementDay']),
       dueDay: serializer.fromJson<int?>(json['dueDay']),
       createdAt: serializer.fromJson<int>(json['createdAt']),
@@ -279,6 +312,7 @@ class CreditLine extends DataClass implements Insertable<CreditLine> {
       'name': serializer.toJson<String>(name),
       'institution': serializer.toJson<String>(institution),
       'limitPaise': serializer.toJson<int?>(limitPaise),
+      'limitAt': serializer.toJson<int?>(limitAt),
       'statementDay': serializer.toJson<int?>(statementDay),
       'dueDay': serializer.toJson<int?>(dueDay),
       'createdAt': serializer.toJson<int>(createdAt),
@@ -290,6 +324,7 @@ class CreditLine extends DataClass implements Insertable<CreditLine> {
     String? name,
     String? institution,
     Value<int?> limitPaise = const Value.absent(),
+    Value<int?> limitAt = const Value.absent(),
     Value<int?> statementDay = const Value.absent(),
     Value<int?> dueDay = const Value.absent(),
     int? createdAt,
@@ -298,6 +333,7 @@ class CreditLine extends DataClass implements Insertable<CreditLine> {
     name: name ?? this.name,
     institution: institution ?? this.institution,
     limitPaise: limitPaise.present ? limitPaise.value : this.limitPaise,
+    limitAt: limitAt.present ? limitAt.value : this.limitAt,
     statementDay: statementDay.present ? statementDay.value : this.statementDay,
     dueDay: dueDay.present ? dueDay.value : this.dueDay,
     createdAt: createdAt ?? this.createdAt,
@@ -312,6 +348,7 @@ class CreditLine extends DataClass implements Insertable<CreditLine> {
       limitPaise: data.limitPaise.present
           ? data.limitPaise.value
           : this.limitPaise,
+      limitAt: data.limitAt.present ? data.limitAt.value : this.limitAt,
       statementDay: data.statementDay.present
           ? data.statementDay.value
           : this.statementDay,
@@ -327,6 +364,7 @@ class CreditLine extends DataClass implements Insertable<CreditLine> {
           ..write('name: $name, ')
           ..write('institution: $institution, ')
           ..write('limitPaise: $limitPaise, ')
+          ..write('limitAt: $limitAt, ')
           ..write('statementDay: $statementDay, ')
           ..write('dueDay: $dueDay, ')
           ..write('createdAt: $createdAt')
@@ -340,6 +378,7 @@ class CreditLine extends DataClass implements Insertable<CreditLine> {
     name,
     institution,
     limitPaise,
+    limitAt,
     statementDay,
     dueDay,
     createdAt,
@@ -352,6 +391,7 @@ class CreditLine extends DataClass implements Insertable<CreditLine> {
           other.name == this.name &&
           other.institution == this.institution &&
           other.limitPaise == this.limitPaise &&
+          other.limitAt == this.limitAt &&
           other.statementDay == this.statementDay &&
           other.dueDay == this.dueDay &&
           other.createdAt == this.createdAt);
@@ -362,6 +402,7 @@ class CreditLinesCompanion extends UpdateCompanion<CreditLine> {
   final Value<String> name;
   final Value<String> institution;
   final Value<int?> limitPaise;
+  final Value<int?> limitAt;
   final Value<int?> statementDay;
   final Value<int?> dueDay;
   final Value<int> createdAt;
@@ -370,6 +411,7 @@ class CreditLinesCompanion extends UpdateCompanion<CreditLine> {
     this.name = const Value.absent(),
     this.institution = const Value.absent(),
     this.limitPaise = const Value.absent(),
+    this.limitAt = const Value.absent(),
     this.statementDay = const Value.absent(),
     this.dueDay = const Value.absent(),
     this.createdAt = const Value.absent(),
@@ -379,6 +421,7 @@ class CreditLinesCompanion extends UpdateCompanion<CreditLine> {
     required String name,
     this.institution = const Value.absent(),
     this.limitPaise = const Value.absent(),
+    this.limitAt = const Value.absent(),
     this.statementDay = const Value.absent(),
     this.dueDay = const Value.absent(),
     required int createdAt,
@@ -389,6 +432,7 @@ class CreditLinesCompanion extends UpdateCompanion<CreditLine> {
     Expression<String>? name,
     Expression<String>? institution,
     Expression<int>? limitPaise,
+    Expression<int>? limitAt,
     Expression<int>? statementDay,
     Expression<int>? dueDay,
     Expression<int>? createdAt,
@@ -398,6 +442,7 @@ class CreditLinesCompanion extends UpdateCompanion<CreditLine> {
       if (name != null) 'name': name,
       if (institution != null) 'institution': institution,
       if (limitPaise != null) 'limit_paise': limitPaise,
+      if (limitAt != null) 'limit_at': limitAt,
       if (statementDay != null) 'statement_day': statementDay,
       if (dueDay != null) 'due_day': dueDay,
       if (createdAt != null) 'created_at': createdAt,
@@ -409,6 +454,7 @@ class CreditLinesCompanion extends UpdateCompanion<CreditLine> {
     Value<String>? name,
     Value<String>? institution,
     Value<int?>? limitPaise,
+    Value<int?>? limitAt,
     Value<int?>? statementDay,
     Value<int?>? dueDay,
     Value<int>? createdAt,
@@ -418,6 +464,7 @@ class CreditLinesCompanion extends UpdateCompanion<CreditLine> {
       name: name ?? this.name,
       institution: institution ?? this.institution,
       limitPaise: limitPaise ?? this.limitPaise,
+      limitAt: limitAt ?? this.limitAt,
       statementDay: statementDay ?? this.statementDay,
       dueDay: dueDay ?? this.dueDay,
       createdAt: createdAt ?? this.createdAt,
@@ -439,6 +486,9 @@ class CreditLinesCompanion extends UpdateCompanion<CreditLine> {
     if (limitPaise.present) {
       map['limit_paise'] = Variable<int>(limitPaise.value);
     }
+    if (limitAt.present) {
+      map['limit_at'] = Variable<int>(limitAt.value);
+    }
     if (statementDay.present) {
       map['statement_day'] = Variable<int>(statementDay.value);
     }
@@ -458,6 +508,7 @@ class CreditLinesCompanion extends UpdateCompanion<CreditLine> {
           ..write('name: $name, ')
           ..write('institution: $institution, ')
           ..write('limitPaise: $limitPaise, ')
+          ..write('limitAt: $limitAt, ')
           ..write('statementDay: $statementDay, ')
           ..write('dueDay: $dueDay, ')
           ..write('createdAt: $createdAt')
@@ -545,6 +596,17 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _limitAtMeta = const VerificationMeta(
+    'limitAt',
+  );
+  @override
+  late final GeneratedColumn<int> limitAt = GeneratedColumn<int>(
+    'limit_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _statementDayMeta = const VerificationMeta(
     'statementDay',
   );
@@ -624,6 +686,7 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
     last4,
     openingBalancePaise,
     creditLimitPaise,
+    limitAt,
     statementDay,
     dueDay,
     creditLineId,
@@ -685,6 +748,12 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
           data['credit_limit_paise']!,
           _creditLimitPaiseMeta,
         ),
+      );
+    }
+    if (data.containsKey('limit_at')) {
+      context.handle(
+        _limitAtMeta,
+        limitAt.isAcceptableOrUnknown(data['limit_at']!, _limitAtMeta),
       );
     }
     if (data.containsKey('statement_day')) {
@@ -762,6 +831,10 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
         DriftSqlType.int,
         data['${effectivePrefix}credit_limit_paise'],
       ),
+      limitAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}limit_at'],
+      ),
       statementDay: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}statement_day'],
@@ -812,6 +885,10 @@ class Account extends DataClass implements Insertable<Account> {
   final String? last4;
   final int openingBalancePaise;
   final int? creditLimitPaise;
+
+  /// When the user typed the limit or the bank's messages proved it; only
+  /// newer proof replaces it. Null before v11.
+  final int? limitAt;
   final int? statementDay;
   final int? dueDay;
 
@@ -830,6 +907,7 @@ class Account extends DataClass implements Insertable<Account> {
     this.last4,
     required this.openingBalancePaise,
     this.creditLimitPaise,
+    this.limitAt,
     this.statementDay,
     this.dueDay,
     this.creditLineId,
@@ -852,6 +930,9 @@ class Account extends DataClass implements Insertable<Account> {
     map['opening_balance_paise'] = Variable<int>(openingBalancePaise);
     if (!nullToAbsent || creditLimitPaise != null) {
       map['credit_limit_paise'] = Variable<int>(creditLimitPaise);
+    }
+    if (!nullToAbsent || limitAt != null) {
+      map['limit_at'] = Variable<int>(limitAt);
     }
     if (!nullToAbsent || statementDay != null) {
       map['statement_day'] = Variable<int>(statementDay);
@@ -885,6 +966,9 @@ class Account extends DataClass implements Insertable<Account> {
       creditLimitPaise: creditLimitPaise == null && nullToAbsent
           ? const Value.absent()
           : Value(creditLimitPaise),
+      limitAt: limitAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(limitAt),
       statementDay: statementDay == null && nullToAbsent
           ? const Value.absent()
           : Value(statementDay),
@@ -919,6 +1003,7 @@ class Account extends DataClass implements Insertable<Account> {
         json['openingBalancePaise'],
       ),
       creditLimitPaise: serializer.fromJson<int?>(json['creditLimitPaise']),
+      limitAt: serializer.fromJson<int?>(json['limitAt']),
       statementDay: serializer.fromJson<int?>(json['statementDay']),
       dueDay: serializer.fromJson<int?>(json['dueDay']),
       creditLineId: serializer.fromJson<int?>(json['creditLineId']),
@@ -942,6 +1027,7 @@ class Account extends DataClass implements Insertable<Account> {
       'last4': serializer.toJson<String?>(last4),
       'openingBalancePaise': serializer.toJson<int>(openingBalancePaise),
       'creditLimitPaise': serializer.toJson<int?>(creditLimitPaise),
+      'limitAt': serializer.toJson<int?>(limitAt),
       'statementDay': serializer.toJson<int?>(statementDay),
       'dueDay': serializer.toJson<int?>(dueDay),
       'creditLineId': serializer.toJson<int?>(creditLineId),
@@ -961,6 +1047,7 @@ class Account extends DataClass implements Insertable<Account> {
     Value<String?> last4 = const Value.absent(),
     int? openingBalancePaise,
     Value<int?> creditLimitPaise = const Value.absent(),
+    Value<int?> limitAt = const Value.absent(),
     Value<int?> statementDay = const Value.absent(),
     Value<int?> dueDay = const Value.absent(),
     Value<int?> creditLineId = const Value.absent(),
@@ -977,6 +1064,7 @@ class Account extends DataClass implements Insertable<Account> {
     creditLimitPaise: creditLimitPaise.present
         ? creditLimitPaise.value
         : this.creditLimitPaise,
+    limitAt: limitAt.present ? limitAt.value : this.limitAt,
     statementDay: statementDay.present ? statementDay.value : this.statementDay,
     dueDay: dueDay.present ? dueDay.value : this.dueDay,
     creditLineId: creditLineId.present ? creditLineId.value : this.creditLineId,
@@ -999,6 +1087,7 @@ class Account extends DataClass implements Insertable<Account> {
       creditLimitPaise: data.creditLimitPaise.present
           ? data.creditLimitPaise.value
           : this.creditLimitPaise,
+      limitAt: data.limitAt.present ? data.limitAt.value : this.limitAt,
       statementDay: data.statementDay.present
           ? data.statementDay.value
           : this.statementDay,
@@ -1024,6 +1113,7 @@ class Account extends DataClass implements Insertable<Account> {
           ..write('last4: $last4, ')
           ..write('openingBalancePaise: $openingBalancePaise, ')
           ..write('creditLimitPaise: $creditLimitPaise, ')
+          ..write('limitAt: $limitAt, ')
           ..write('statementDay: $statementDay, ')
           ..write('dueDay: $dueDay, ')
           ..write('creditLineId: $creditLineId, ')
@@ -1043,6 +1133,7 @@ class Account extends DataClass implements Insertable<Account> {
     last4,
     openingBalancePaise,
     creditLimitPaise,
+    limitAt,
     statementDay,
     dueDay,
     creditLineId,
@@ -1061,6 +1152,7 @@ class Account extends DataClass implements Insertable<Account> {
           other.last4 == this.last4 &&
           other.openingBalancePaise == this.openingBalancePaise &&
           other.creditLimitPaise == this.creditLimitPaise &&
+          other.limitAt == this.limitAt &&
           other.statementDay == this.statementDay &&
           other.dueDay == this.dueDay &&
           other.creditLineId == this.creditLineId &&
@@ -1077,6 +1169,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
   final Value<String?> last4;
   final Value<int> openingBalancePaise;
   final Value<int?> creditLimitPaise;
+  final Value<int?> limitAt;
   final Value<int?> statementDay;
   final Value<int?> dueDay;
   final Value<int?> creditLineId;
@@ -1091,6 +1184,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     this.last4 = const Value.absent(),
     this.openingBalancePaise = const Value.absent(),
     this.creditLimitPaise = const Value.absent(),
+    this.limitAt = const Value.absent(),
     this.statementDay = const Value.absent(),
     this.dueDay = const Value.absent(),
     this.creditLineId = const Value.absent(),
@@ -1106,6 +1200,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     this.last4 = const Value.absent(),
     this.openingBalancePaise = const Value.absent(),
     this.creditLimitPaise = const Value.absent(),
+    this.limitAt = const Value.absent(),
     this.statementDay = const Value.absent(),
     this.dueDay = const Value.absent(),
     this.creditLineId = const Value.absent(),
@@ -1122,6 +1217,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     Expression<String>? last4,
     Expression<int>? openingBalancePaise,
     Expression<int>? creditLimitPaise,
+    Expression<int>? limitAt,
     Expression<int>? statementDay,
     Expression<int>? dueDay,
     Expression<int>? creditLineId,
@@ -1138,6 +1234,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
       if (openingBalancePaise != null)
         'opening_balance_paise': openingBalancePaise,
       if (creditLimitPaise != null) 'credit_limit_paise': creditLimitPaise,
+      if (limitAt != null) 'limit_at': limitAt,
       if (statementDay != null) 'statement_day': statementDay,
       if (dueDay != null) 'due_day': dueDay,
       if (creditLineId != null) 'credit_line_id': creditLineId,
@@ -1155,6 +1252,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     Value<String?>? last4,
     Value<int>? openingBalancePaise,
     Value<int?>? creditLimitPaise,
+    Value<int?>? limitAt,
     Value<int?>? statementDay,
     Value<int?>? dueDay,
     Value<int?>? creditLineId,
@@ -1170,6 +1268,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
       last4: last4 ?? this.last4,
       openingBalancePaise: openingBalancePaise ?? this.openingBalancePaise,
       creditLimitPaise: creditLimitPaise ?? this.creditLimitPaise,
+      limitAt: limitAt ?? this.limitAt,
       statementDay: statementDay ?? this.statementDay,
       dueDay: dueDay ?? this.dueDay,
       creditLineId: creditLineId ?? this.creditLineId,
@@ -1205,6 +1304,9 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     if (creditLimitPaise.present) {
       map['credit_limit_paise'] = Variable<int>(creditLimitPaise.value);
     }
+    if (limitAt.present) {
+      map['limit_at'] = Variable<int>(limitAt.value);
+    }
     if (statementDay.present) {
       map['statement_day'] = Variable<int>(statementDay.value);
     }
@@ -1238,6 +1340,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
           ..write('last4: $last4, ')
           ..write('openingBalancePaise: $openingBalancePaise, ')
           ..write('creditLimitPaise: $creditLimitPaise, ')
+          ..write('limitAt: $limitAt, ')
           ..write('statementDay: $statementDay, ')
           ..write('dueDay: $dueDay, ')
           ..write('creditLineId: $creditLineId, ')
@@ -2121,6 +2224,412 @@ class RawEventsCompanion extends UpdateCompanion<RawEvent> {
           ..write('parserId: $parserId, ')
           ..write('error: $error, ')
           ..write('processedAt: $processedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $OwedMarksTable extends OwedMarks
+    with TableInfo<$OwedMarksTable, OwedMarkRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $OwedMarksTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _accountIdMeta = const VerificationMeta(
+    'accountId',
+  );
+  @override
+  late final GeneratedColumn<int> accountId = GeneratedColumn<int>(
+    'account_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES accounts (id)',
+    ),
+  );
+  static const VerificationMeta _rawEventIdMeta = const VerificationMeta(
+    'rawEventId',
+  );
+  @override
+  late final GeneratedColumn<int> rawEventId = GeneratedColumn<int>(
+    'raw_event_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'UNIQUE REFERENCES raw_events (id)',
+    ),
+  );
+  static const VerificationMeta _atMeta = const VerificationMeta('at');
+  @override
+  late final GeneratedColumn<int> at = GeneratedColumn<int>(
+    'at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _owedPaiseMeta = const VerificationMeta(
+    'owedPaise',
+  );
+  @override
+  late final GeneratedColumn<int> owedPaise = GeneratedColumn<int>(
+    'owed_paise',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dueAtMeta = const VerificationMeta('dueAt');
+  @override
+  late final GeneratedColumn<int> dueAt = GeneratedColumn<int>(
+    'due_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    accountId,
+    rawEventId,
+    at,
+    owedPaise,
+    dueAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'owed_marks';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<OwedMarkRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('account_id')) {
+      context.handle(
+        _accountIdMeta,
+        accountId.isAcceptableOrUnknown(data['account_id']!, _accountIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_accountIdMeta);
+    }
+    if (data.containsKey('raw_event_id')) {
+      context.handle(
+        _rawEventIdMeta,
+        rawEventId.isAcceptableOrUnknown(
+          data['raw_event_id']!,
+          _rawEventIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('at')) {
+      context.handle(_atMeta, at.isAcceptableOrUnknown(data['at']!, _atMeta));
+    } else if (isInserting) {
+      context.missing(_atMeta);
+    }
+    if (data.containsKey('owed_paise')) {
+      context.handle(
+        _owedPaiseMeta,
+        owedPaise.isAcceptableOrUnknown(data['owed_paise']!, _owedPaiseMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_owedPaiseMeta);
+    }
+    if (data.containsKey('due_at')) {
+      context.handle(
+        _dueAtMeta,
+        dueAt.isAcceptableOrUnknown(data['due_at']!, _dueAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  OwedMarkRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return OwedMarkRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      accountId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}account_id'],
+      )!,
+      rawEventId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}raw_event_id'],
+      ),
+      at: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}at'],
+      )!,
+      owedPaise: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}owed_paise'],
+      )!,
+      dueAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}due_at'],
+      ),
+    );
+  }
+
+  @override
+  $OwedMarksTable createAlias(String alias) {
+    return $OwedMarksTable(attachedDatabase, alias);
+  }
+}
+
+class OwedMarkRow extends DataClass implements Insertable<OwedMarkRow> {
+  final int id;
+  final int accountId;
+  final int? rawEventId;
+  final int at;
+  final int owedPaise;
+  final int? dueAt;
+  const OwedMarkRow({
+    required this.id,
+    required this.accountId,
+    this.rawEventId,
+    required this.at,
+    required this.owedPaise,
+    this.dueAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['account_id'] = Variable<int>(accountId);
+    if (!nullToAbsent || rawEventId != null) {
+      map['raw_event_id'] = Variable<int>(rawEventId);
+    }
+    map['at'] = Variable<int>(at);
+    map['owed_paise'] = Variable<int>(owedPaise);
+    if (!nullToAbsent || dueAt != null) {
+      map['due_at'] = Variable<int>(dueAt);
+    }
+    return map;
+  }
+
+  OwedMarksCompanion toCompanion(bool nullToAbsent) {
+    return OwedMarksCompanion(
+      id: Value(id),
+      accountId: Value(accountId),
+      rawEventId: rawEventId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(rawEventId),
+      at: Value(at),
+      owedPaise: Value(owedPaise),
+      dueAt: dueAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dueAt),
+    );
+  }
+
+  factory OwedMarkRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return OwedMarkRow(
+      id: serializer.fromJson<int>(json['id']),
+      accountId: serializer.fromJson<int>(json['accountId']),
+      rawEventId: serializer.fromJson<int?>(json['rawEventId']),
+      at: serializer.fromJson<int>(json['at']),
+      owedPaise: serializer.fromJson<int>(json['owedPaise']),
+      dueAt: serializer.fromJson<int?>(json['dueAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'accountId': serializer.toJson<int>(accountId),
+      'rawEventId': serializer.toJson<int?>(rawEventId),
+      'at': serializer.toJson<int>(at),
+      'owedPaise': serializer.toJson<int>(owedPaise),
+      'dueAt': serializer.toJson<int?>(dueAt),
+    };
+  }
+
+  OwedMarkRow copyWith({
+    int? id,
+    int? accountId,
+    Value<int?> rawEventId = const Value.absent(),
+    int? at,
+    int? owedPaise,
+    Value<int?> dueAt = const Value.absent(),
+  }) => OwedMarkRow(
+    id: id ?? this.id,
+    accountId: accountId ?? this.accountId,
+    rawEventId: rawEventId.present ? rawEventId.value : this.rawEventId,
+    at: at ?? this.at,
+    owedPaise: owedPaise ?? this.owedPaise,
+    dueAt: dueAt.present ? dueAt.value : this.dueAt,
+  );
+  OwedMarkRow copyWithCompanion(OwedMarksCompanion data) {
+    return OwedMarkRow(
+      id: data.id.present ? data.id.value : this.id,
+      accountId: data.accountId.present ? data.accountId.value : this.accountId,
+      rawEventId: data.rawEventId.present
+          ? data.rawEventId.value
+          : this.rawEventId,
+      at: data.at.present ? data.at.value : this.at,
+      owedPaise: data.owedPaise.present ? data.owedPaise.value : this.owedPaise,
+      dueAt: data.dueAt.present ? data.dueAt.value : this.dueAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OwedMarkRow(')
+          ..write('id: $id, ')
+          ..write('accountId: $accountId, ')
+          ..write('rawEventId: $rawEventId, ')
+          ..write('at: $at, ')
+          ..write('owedPaise: $owedPaise, ')
+          ..write('dueAt: $dueAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, accountId, rawEventId, at, owedPaise, dueAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is OwedMarkRow &&
+          other.id == this.id &&
+          other.accountId == this.accountId &&
+          other.rawEventId == this.rawEventId &&
+          other.at == this.at &&
+          other.owedPaise == this.owedPaise &&
+          other.dueAt == this.dueAt);
+}
+
+class OwedMarksCompanion extends UpdateCompanion<OwedMarkRow> {
+  final Value<int> id;
+  final Value<int> accountId;
+  final Value<int?> rawEventId;
+  final Value<int> at;
+  final Value<int> owedPaise;
+  final Value<int?> dueAt;
+  const OwedMarksCompanion({
+    this.id = const Value.absent(),
+    this.accountId = const Value.absent(),
+    this.rawEventId = const Value.absent(),
+    this.at = const Value.absent(),
+    this.owedPaise = const Value.absent(),
+    this.dueAt = const Value.absent(),
+  });
+  OwedMarksCompanion.insert({
+    this.id = const Value.absent(),
+    required int accountId,
+    this.rawEventId = const Value.absent(),
+    required int at,
+    required int owedPaise,
+    this.dueAt = const Value.absent(),
+  }) : accountId = Value(accountId),
+       at = Value(at),
+       owedPaise = Value(owedPaise);
+  static Insertable<OwedMarkRow> custom({
+    Expression<int>? id,
+    Expression<int>? accountId,
+    Expression<int>? rawEventId,
+    Expression<int>? at,
+    Expression<int>? owedPaise,
+    Expression<int>? dueAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (accountId != null) 'account_id': accountId,
+      if (rawEventId != null) 'raw_event_id': rawEventId,
+      if (at != null) 'at': at,
+      if (owedPaise != null) 'owed_paise': owedPaise,
+      if (dueAt != null) 'due_at': dueAt,
+    });
+  }
+
+  OwedMarksCompanion copyWith({
+    Value<int>? id,
+    Value<int>? accountId,
+    Value<int?>? rawEventId,
+    Value<int>? at,
+    Value<int>? owedPaise,
+    Value<int?>? dueAt,
+  }) {
+    return OwedMarksCompanion(
+      id: id ?? this.id,
+      accountId: accountId ?? this.accountId,
+      rawEventId: rawEventId ?? this.rawEventId,
+      at: at ?? this.at,
+      owedPaise: owedPaise ?? this.owedPaise,
+      dueAt: dueAt ?? this.dueAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (accountId.present) {
+      map['account_id'] = Variable<int>(accountId.value);
+    }
+    if (rawEventId.present) {
+      map['raw_event_id'] = Variable<int>(rawEventId.value);
+    }
+    if (at.present) {
+      map['at'] = Variable<int>(at.value);
+    }
+    if (owedPaise.present) {
+      map['owed_paise'] = Variable<int>(owedPaise.value);
+    }
+    if (dueAt.present) {
+      map['due_at'] = Variable<int>(dueAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OwedMarksCompanion(')
+          ..write('id: $id, ')
+          ..write('accountId: $accountId, ')
+          ..write('rawEventId: $rawEventId, ')
+          ..write('at: $at, ')
+          ..write('owedPaise: $owedPaise, ')
+          ..write('dueAt: $dueAt')
           ..write(')'))
         .toString();
   }
@@ -8342,6 +8851,7 @@ abstract class _$PhoebeDatabase extends GeneratedDatabase {
   late final $AccountsTable accounts = $AccountsTable(this);
   late final $AccountCardsTable accountCards = $AccountCardsTable(this);
   late final $RawEventsTable rawEvents = $RawEventsTable(this);
+  late final $OwedMarksTable owedMarks = $OwedMarksTable(this);
   late final $CategoriesTable categories = $CategoriesTable(this);
   late final $MerchantsTable merchants = $MerchantsTable(this);
   late final $MerchantRulesTable merchantRules = $MerchantRulesTable(this);
@@ -8367,6 +8877,7 @@ abstract class _$PhoebeDatabase extends GeneratedDatabase {
     accounts,
     accountCards,
     rawEvents,
+    owedMarks,
     categories,
     merchants,
     merchantRules,
@@ -8389,6 +8900,7 @@ typedef $$CreditLinesTableCreateCompanionBuilder =
       required String name,
       Value<String> institution,
       Value<int?> limitPaise,
+      Value<int?> limitAt,
       Value<int?> statementDay,
       Value<int?> dueDay,
       required int createdAt,
@@ -8399,6 +8911,7 @@ typedef $$CreditLinesTableUpdateCompanionBuilder =
       Value<String> name,
       Value<String> institution,
       Value<int?> limitPaise,
+      Value<int?> limitAt,
       Value<int?> statementDay,
       Value<int?> dueDay,
       Value<int> createdAt,
@@ -8454,6 +8967,11 @@ class $$CreditLinesTableFilterComposer
 
   ColumnFilters<int> get limitPaise => $composableBuilder(
     column: $table.limitPaise,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get limitAt => $composableBuilder(
+    column: $table.limitAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -8527,6 +9045,11 @@ class $$CreditLinesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get limitAt => $composableBuilder(
+    column: $table.limitAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get statementDay => $composableBuilder(
     column: $table.statementDay,
     builder: (column) => ColumnOrderings(column),
@@ -8567,6 +9090,9 @@ class $$CreditLinesTableAnnotationComposer
     column: $table.limitPaise,
     builder: (column) => column,
   );
+
+  GeneratedColumn<int> get limitAt =>
+      $composableBuilder(column: $table.limitAt, builder: (column) => column);
 
   GeneratedColumn<int> get statementDay => $composableBuilder(
     column: $table.statementDay,
@@ -8637,6 +9163,7 @@ class $$CreditLinesTableTableManager
                 Value<String> name = const Value.absent(),
                 Value<String> institution = const Value.absent(),
                 Value<int?> limitPaise = const Value.absent(),
+                Value<int?> limitAt = const Value.absent(),
                 Value<int?> statementDay = const Value.absent(),
                 Value<int?> dueDay = const Value.absent(),
                 Value<int> createdAt = const Value.absent(),
@@ -8645,6 +9172,7 @@ class $$CreditLinesTableTableManager
                 name: name,
                 institution: institution,
                 limitPaise: limitPaise,
+                limitAt: limitAt,
                 statementDay: statementDay,
                 dueDay: dueDay,
                 createdAt: createdAt,
@@ -8655,6 +9183,7 @@ class $$CreditLinesTableTableManager
                 required String name,
                 Value<String> institution = const Value.absent(),
                 Value<int?> limitPaise = const Value.absent(),
+                Value<int?> limitAt = const Value.absent(),
                 Value<int?> statementDay = const Value.absent(),
                 Value<int?> dueDay = const Value.absent(),
                 required int createdAt,
@@ -8663,6 +9192,7 @@ class $$CreditLinesTableTableManager
                 name: name,
                 institution: institution,
                 limitPaise: limitPaise,
+                limitAt: limitAt,
                 statementDay: statementDay,
                 dueDay: dueDay,
                 createdAt: createdAt,
@@ -8732,6 +9262,7 @@ typedef $$AccountsTableCreateCompanionBuilder = AccountsCompanion Function({
   Value<String?> last4,
   Value<int> openingBalancePaise,
   Value<int?> creditLimitPaise,
+  Value<int?> limitAt,
   Value<int?> statementDay,
   Value<int?> dueDay,
   Value<int?> creditLineId,
@@ -8747,6 +9278,7 @@ typedef $$AccountsTableUpdateCompanionBuilder = AccountsCompanion Function({
   Value<String?> last4,
   Value<int> openingBalancePaise,
   Value<int?> creditLimitPaise,
+  Value<int?> limitAt,
   Value<int?> statementDay,
   Value<int?> dueDay,
   Value<int?> creditLineId,
@@ -8789,6 +9321,24 @@ final class $$AccountsTableReferences
     ).filter((f) => f.accountId.id.sqlEquals($_itemColumn<int>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_accountCardsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$OwedMarksTable, List<OwedMarkRow>>
+  _owedMarksRefsTable(_$PhoebeDatabase db) => MultiTypedResultKey.fromTable(
+    db.owedMarks,
+    aliasName: 'accounts__id__owed_marks__account_id',
+  );
+
+  $$OwedMarksTableProcessedTableManager get owedMarksRefs {
+    final manager = $$OwedMarksTableTableManager(
+      $_db,
+      $_db.owedMarks,
+    ).filter((f) => f.accountId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_owedMarksRefsTable($_db));
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -8855,6 +9405,11 @@ class $$AccountsTableFilterComposer
 
   ColumnFilters<int> get creditLimitPaise => $composableBuilder(
     column: $table.creditLimitPaise,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get limitAt => $composableBuilder(
+    column: $table.limitAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -8932,6 +9487,31 @@ class $$AccountsTableFilterComposer
     return f(composer);
   }
 
+  Expression<bool> owedMarksRefs(
+    Expression<bool> Function($$OwedMarksTableFilterComposer f) f,
+  ) {
+    final $$OwedMarksTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.owedMarks,
+      getReferencedColumn: (t) => t.accountId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OwedMarksTableFilterComposer(
+            $db: $db,
+            $table: $db.owedMarks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
   Expression<bool> transactionsRefs(
     Expression<bool> Function($$TransactionsTableFilterComposer f) f,
   ) {
@@ -8999,6 +9579,11 @@ class $$AccountsTableOrderingComposer
 
   ColumnOrderings<int> get creditLimitPaise => $composableBuilder(
     column: $table.creditLimitPaise,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get limitAt => $composableBuilder(
+    column: $table.limitAt,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -9087,6 +9672,9 @@ class $$AccountsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<int> get limitAt =>
+      $composableBuilder(column: $table.limitAt, builder: (column) => column);
+
   GeneratedColumn<int> get statementDay => $composableBuilder(
     column: $table.statementDay,
     builder: (column) => column,
@@ -9154,6 +9742,31 @@ class $$AccountsTableAnnotationComposer
     return f(composer);
   }
 
+  Expression<T> owedMarksRefs<T extends Object>(
+    Expression<T> Function($$OwedMarksTableAnnotationComposer a) f,
+  ) {
+    final $$OwedMarksTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.owedMarks,
+      getReferencedColumn: (t) => t.accountId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OwedMarksTableAnnotationComposer(
+            $db: $db,
+            $table: $db.owedMarks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
   Expression<T> transactionsRefs<T extends Object>(
     Expression<T> Function($$TransactionsTableAnnotationComposer a) f,
   ) {
@@ -9196,6 +9809,7 @@ class $$AccountsTableTableManager
           PrefetchHooks Function({
             bool creditLineId,
             bool accountCardsRefs,
+            bool owedMarksRefs,
             bool transactionsRefs,
           })
         > {
@@ -9219,6 +9833,7 @@ class $$AccountsTableTableManager
                 Value<String?> last4 = const Value.absent(),
                 Value<int> openingBalancePaise = const Value.absent(),
                 Value<int?> creditLimitPaise = const Value.absent(),
+                Value<int?> limitAt = const Value.absent(),
                 Value<int?> statementDay = const Value.absent(),
                 Value<int?> dueDay = const Value.absent(),
                 Value<int?> creditLineId = const Value.absent(),
@@ -9233,6 +9848,7 @@ class $$AccountsTableTableManager
                 last4: last4,
                 openingBalancePaise: openingBalancePaise,
                 creditLimitPaise: creditLimitPaise,
+                limitAt: limitAt,
                 statementDay: statementDay,
                 dueDay: dueDay,
                 creditLineId: creditLineId,
@@ -9249,6 +9865,7 @@ class $$AccountsTableTableManager
                 Value<String?> last4 = const Value.absent(),
                 Value<int> openingBalancePaise = const Value.absent(),
                 Value<int?> creditLimitPaise = const Value.absent(),
+                Value<int?> limitAt = const Value.absent(),
                 Value<int?> statementDay = const Value.absent(),
                 Value<int?> dueDay = const Value.absent(),
                 Value<int?> creditLineId = const Value.absent(),
@@ -9263,6 +9880,7 @@ class $$AccountsTableTableManager
                 last4: last4,
                 openingBalancePaise: openingBalancePaise,
                 creditLimitPaise: creditLimitPaise,
+                limitAt: limitAt,
                 statementDay: statementDay,
                 dueDay: dueDay,
                 creditLineId: creditLineId,
@@ -9282,12 +9900,14 @@ class $$AccountsTableTableManager
               ({
                 creditLineId = false,
                 accountCardsRefs = false,
+                owedMarksRefs = false,
                 transactionsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
                     if (accountCardsRefs) db.accountCards,
+                    if (owedMarksRefs) db.owedMarks,
                     if (transactionsRefs) db.transactions,
                   ],
                   addJoins:
@@ -9342,6 +9962,26 @@ class $$AccountsTableTableManager
                           referencedColumn: 'account_id',
                           typedResults: items,
                         ),
+                      if (owedMarksRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Account,
+                          $AccountsTable,
+                          OwedMarkRow,
+                          $OwedMarksTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$AccountsTableReferences
+                              ._owedMarksRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$AccountsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).owedMarksRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'account_id',
+                          typedResults: items,
+                        ),
                       if (transactionsRefs)
                         await $_getPrefetchedDataByColumns<
                           Account,
@@ -9385,6 +10025,7 @@ typedef $$AccountsTableProcessedTableManager =
       PrefetchHooks Function({
         bool creditLineId,
         bool accountCardsRefs,
+        bool owedMarksRefs,
         bool transactionsRefs,
       })
     >;
@@ -9677,6 +10318,24 @@ final class $$RawEventsTableReferences
     extends BaseReferences<_$PhoebeDatabase, $RawEventsTable, RawEvent> {
   $$RawEventsTableReferences(super.$_db, super.$_table, super.$_typedResult);
 
+  static MultiTypedResultKey<$OwedMarksTable, List<OwedMarkRow>>
+  _owedMarksRefsTable(_$PhoebeDatabase db) => MultiTypedResultKey.fromTable(
+    db.owedMarks,
+    aliasName: 'raw_events__id__owed_marks__raw_event_id',
+  );
+
+  $$OwedMarksTableProcessedTableManager get owedMarksRefs {
+    final manager = $$OwedMarksTableTableManager(
+      $_db,
+      $_db.owedMarks,
+    ).filter((f) => f.rawEventId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_owedMarksRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
   static MultiTypedResultKey<$TransactionSourcesTable, List<TransactionSource>>
   _transactionSourcesRefsTable(_$PhoebeDatabase db) =>
       MultiTypedResultKey.fromTable(
@@ -9764,6 +10423,31 @@ class $$RawEventsTableFilterComposer
     column: $table.processedAt,
     builder: (column) => ColumnFilters(column),
   );
+
+  Expression<bool> owedMarksRefs(
+    Expression<bool> Function($$OwedMarksTableFilterComposer f) f,
+  ) {
+    final $$OwedMarksTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.owedMarks,
+      getReferencedColumn: (t) => t.rawEventId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OwedMarksTableFilterComposer(
+            $db: $db,
+            $table: $db.owedMarks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 
   Expression<bool> transactionSourcesRefs(
     Expression<bool> Function($$TransactionSourcesTableFilterComposer f) f,
@@ -9904,6 +10588,31 @@ class $$RawEventsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  Expression<T> owedMarksRefs<T extends Object>(
+    Expression<T> Function($$OwedMarksTableAnnotationComposer a) f,
+  ) {
+    final $$OwedMarksTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.owedMarks,
+      getReferencedColumn: (t) => t.rawEventId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OwedMarksTableAnnotationComposer(
+            $db: $db,
+            $table: $db.owedMarks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
   Expression<T> transactionSourcesRefs<T extends Object>(
     Expression<T> Function($$TransactionSourcesTableAnnotationComposer a) f,
   ) {
@@ -9944,7 +10653,10 @@ class $$RawEventsTableTableManager
           $$RawEventsTableUpdateCompanionBuilder,
           (RawEvent, $$RawEventsTableReferences),
           RawEvent,
-          PrefetchHooks Function({bool transactionSourcesRefs})
+          PrefetchHooks Function({
+            bool owedMarksRefs,
+            bool transactionSourcesRefs,
+          })
         > {
   $$RawEventsTableTableManager(_$PhoebeDatabase db, $RawEventsTable table)
     : super(
@@ -10017,39 +10729,61 @@ class $$RawEventsTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({transactionSourcesRefs = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [
-                if (transactionSourcesRefs) db.transactionSources,
-              ],
-              addJoins: null,
-              getPrefetchedDataCallback: (items) async {
-                return [
-                  if (transactionSourcesRefs)
-                    await $_getPrefetchedDataByColumns<
-                      RawEvent,
-                      $RawEventsTable,
-                      TransactionSource,
-                      $TransactionSourcesTable
-                    >(
-                      currentTable: table,
-                      referencedTable: $$RawEventsTableReferences
-                          ._transactionSourcesRefsTable(db),
-                      managerFromTypedResult: (p0) =>
-                          $$RawEventsTableReferences(
-                            db,
-                            table,
-                            p0,
-                          ).transactionSourcesRefs,
-                      currentColumn: 'id',
-                      referencedColumn: 'raw_event_id',
-                      typedResults: items,
-                    ),
-                ];
+          prefetchHooksCallback:
+              ({owedMarksRefs = false, transactionSourcesRefs = false}) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (owedMarksRefs) db.owedMarks,
+                    if (transactionSourcesRefs) db.transactionSources,
+                  ],
+                  addJoins: null,
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (owedMarksRefs)
+                        await $_getPrefetchedDataByColumns<
+                          RawEvent,
+                          $RawEventsTable,
+                          OwedMarkRow,
+                          $OwedMarksTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$RawEventsTableReferences
+                              ._owedMarksRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$RawEventsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).owedMarksRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'raw_event_id',
+                          typedResults: items,
+                        ),
+                      if (transactionSourcesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          RawEvent,
+                          $RawEventsTable,
+                          TransactionSource,
+                          $TransactionSourcesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$RawEventsTableReferences
+                              ._transactionSourcesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$RawEventsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).transactionSourcesRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'raw_event_id',
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
               },
-            );
-          },
         ),
       );
 }
@@ -10066,7 +10800,417 @@ typedef $$RawEventsTableProcessedTableManager =
       $$RawEventsTableUpdateCompanionBuilder,
       (RawEvent, $$RawEventsTableReferences),
       RawEvent,
-      PrefetchHooks Function({bool transactionSourcesRefs})
+      PrefetchHooks Function({bool owedMarksRefs, bool transactionSourcesRefs})
+    >;
+typedef $$OwedMarksTableCreateCompanionBuilder = OwedMarksCompanion Function({
+  Value<int> id,
+  required int accountId,
+  Value<int?> rawEventId,
+  required int at,
+  required int owedPaise,
+  Value<int?> dueAt,
+});
+typedef $$OwedMarksTableUpdateCompanionBuilder = OwedMarksCompanion Function({
+  Value<int> id,
+  Value<int> accountId,
+  Value<int?> rawEventId,
+  Value<int> at,
+  Value<int> owedPaise,
+  Value<int?> dueAt,
+});
+
+final class $$OwedMarksTableReferences
+    extends BaseReferences<_$PhoebeDatabase, $OwedMarksTable, OwedMarkRow> {
+  $$OwedMarksTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $AccountsTable _accountIdTable(_$PhoebeDatabase db) =>
+      db.accounts.createAlias('owed_marks__account_id__accounts__id');
+
+  $$AccountsTableProcessedTableManager get accountId {
+    final $_column = $_itemColumn<int>('account_id')!;
+
+    final manager = $$AccountsTableTableManager(
+      $_db,
+      $_db.accounts,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_accountIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $RawEventsTable _rawEventIdTable(_$PhoebeDatabase db) =>
+      db.rawEvents.createAlias('owed_marks__raw_event_id__raw_events__id');
+
+  $$RawEventsTableProcessedTableManager? get rawEventId {
+    final $_column = $_itemColumn<int>('raw_event_id');
+    if ($_column == null) return null;
+    final manager = $$RawEventsTableTableManager(
+      $_db,
+      $_db.rawEvents,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_rawEventIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$OwedMarksTableFilterComposer
+    extends Composer<_$PhoebeDatabase, $OwedMarksTable> {
+  $$OwedMarksTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get at => $composableBuilder(
+    column: $table.at,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get owedPaise => $composableBuilder(
+    column: $table.owedPaise,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get dueAt => $composableBuilder(
+    column: $table.dueAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$AccountsTableFilterComposer get accountId {
+    final $$AccountsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.accountId,
+      referencedTable: $db.accounts,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountsTableFilterComposer(
+            $db: $db,
+            $table: $db.accounts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$RawEventsTableFilterComposer get rawEventId {
+    final $$RawEventsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.rawEventId,
+      referencedTable: $db.rawEvents,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RawEventsTableFilterComposer(
+            $db: $db,
+            $table: $db.rawEvents,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$OwedMarksTableOrderingComposer
+    extends Composer<_$PhoebeDatabase, $OwedMarksTable> {
+  $$OwedMarksTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get at => $composableBuilder(
+    column: $table.at,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get owedPaise => $composableBuilder(
+    column: $table.owedPaise,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get dueAt => $composableBuilder(
+    column: $table.dueAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$AccountsTableOrderingComposer get accountId {
+    final $$AccountsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.accountId,
+      referencedTable: $db.accounts,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountsTableOrderingComposer(
+            $db: $db,
+            $table: $db.accounts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$RawEventsTableOrderingComposer get rawEventId {
+    final $$RawEventsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.rawEventId,
+      referencedTable: $db.rawEvents,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RawEventsTableOrderingComposer(
+            $db: $db,
+            $table: $db.rawEvents,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$OwedMarksTableAnnotationComposer
+    extends Composer<_$PhoebeDatabase, $OwedMarksTable> {
+  $$OwedMarksTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get at =>
+      $composableBuilder(column: $table.at, builder: (column) => column);
+
+  GeneratedColumn<int> get owedPaise =>
+      $composableBuilder(column: $table.owedPaise, builder: (column) => column);
+
+  GeneratedColumn<int> get dueAt =>
+      $composableBuilder(column: $table.dueAt, builder: (column) => column);
+
+  $$AccountsTableAnnotationComposer get accountId {
+    final $$AccountsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.accountId,
+      referencedTable: $db.accounts,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AccountsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.accounts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$RawEventsTableAnnotationComposer get rawEventId {
+    final $$RawEventsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.rawEventId,
+      referencedTable: $db.rawEvents,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$RawEventsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.rawEvents,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$OwedMarksTableTableManager
+    extends
+        RootTableManager<
+          _$PhoebeDatabase,
+          $OwedMarksTable,
+          OwedMarkRow,
+          $$OwedMarksTableFilterComposer,
+          $$OwedMarksTableOrderingComposer,
+          $$OwedMarksTableAnnotationComposer,
+          $$OwedMarksTableCreateCompanionBuilder,
+          $$OwedMarksTableUpdateCompanionBuilder,
+          (OwedMarkRow, $$OwedMarksTableReferences),
+          OwedMarkRow,
+          PrefetchHooks Function({bool accountId, bool rawEventId})
+        > {
+  $$OwedMarksTableTableManager(_$PhoebeDatabase db, $OwedMarksTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$OwedMarksTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$OwedMarksTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$OwedMarksTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> accountId = const Value.absent(),
+                Value<int?> rawEventId = const Value.absent(),
+                Value<int> at = const Value.absent(),
+                Value<int> owedPaise = const Value.absent(),
+                Value<int?> dueAt = const Value.absent(),
+              }) => OwedMarksCompanion(
+                id: id,
+                accountId: accountId,
+                rawEventId: rawEventId,
+                at: at,
+                owedPaise: owedPaise,
+                dueAt: dueAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int accountId,
+                Value<int?> rawEventId = const Value.absent(),
+                required int at,
+                required int owedPaise,
+                Value<int?> dueAt = const Value.absent(),
+              }) => OwedMarksCompanion.insert(
+                id: id,
+                accountId: accountId,
+                rawEventId: rawEventId,
+                at: at,
+                owedPaise: owedPaise,
+                dueAt: dueAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$OwedMarksTable, OwedMarkRow>(table),
+                  $$OwedMarksTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({accountId = false, rawEventId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (accountId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.accountId,
+                        referencedTable: $$OwedMarksTableReferences
+                            ._accountIdTable(db),
+                        referencedColumn: $$OwedMarksTableReferences
+                            ._accountIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+                    if (rawEventId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.rawEventId,
+                        referencedTable: $$OwedMarksTableReferences
+                            ._rawEventIdTable(db),
+                        referencedColumn: $$OwedMarksTableReferences
+                            ._rawEventIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$OwedMarksTableProcessedTableManager =
+    ProcessedTableManager<
+      _$PhoebeDatabase,
+      $OwedMarksTable,
+      OwedMarkRow,
+      $$OwedMarksTableFilterComposer,
+      $$OwedMarksTableOrderingComposer,
+      $$OwedMarksTableAnnotationComposer,
+      $$OwedMarksTableCreateCompanionBuilder,
+      $$OwedMarksTableUpdateCompanionBuilder,
+      (OwedMarkRow, $$OwedMarksTableReferences),
+      OwedMarkRow,
+      PrefetchHooks Function({bool accountId, bool rawEventId})
     >;
 typedef $$CategoriesTableCreateCompanionBuilder = CategoriesCompanion Function({
   Value<int> id,
@@ -16142,6 +17286,8 @@ class $PhoebeDatabaseManager {
       $$AccountCardsTableTableManager(_db, _db.accountCards);
   $$RawEventsTableTableManager get rawEvents =>
       $$RawEventsTableTableManager(_db, _db.rawEvents);
+  $$OwedMarksTableTableManager get owedMarks =>
+      $$OwedMarksTableTableManager(_db, _db.owedMarks);
   $$CategoriesTableTableManager get categories =>
       $$CategoriesTableTableManager(_db, _db.categories);
   $$MerchantsTableTableManager get merchants =>

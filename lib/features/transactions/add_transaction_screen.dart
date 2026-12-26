@@ -19,7 +19,7 @@ import '../../ui/widgets/raised.dart';
 import '../../ui/widgets/rolling_amount.dart';
 import '../../ui/widgets/rows.dart';
 import '../../ui/widgets/sheet.dart';
-import '../accounts/account_form_screen.dart';
+import '../accounts/add_account_screen.dart';
 import '../common/account_logo.dart';
 import '../common/counts_in_picker.dart';
 import '../common/txn_format.dart';
@@ -308,7 +308,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
               ),
               if (accountsLoaded && accounts.isEmpty)
                 Expanded(child: _NoAccounts(onAdd: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => const AccountFormScreen()),
+                  MaterialPageRoute<void>(builder: (_) => const AddAccountScreen()),
                 )))
               else ...<Widget>[
                 Expanded(

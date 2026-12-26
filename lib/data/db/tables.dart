@@ -12,6 +12,9 @@ class CreditLines extends Table {
   TextColumn get name => text()();
   TextColumn get institution => text().withDefault(const Constant(''))();
   IntColumn get limitPaise => integer().nullable()();
+
+  /// When the limit was set or proven, see `Accounts.limitAt` (v11).
+  IntColumn get limitAt => integer().nullable()();
   IntColumn get statementDay => integer().nullable()();
   IntColumn get dueDay => integer().nullable()();
   IntColumn get createdAt => integer()();
@@ -25,6 +28,10 @@ class Accounts extends Table {
   TextColumn get last4 => text().nullable()();
   IntColumn get openingBalancePaise => integer().withDefault(const Constant(0))();
   IntColumn get creditLimitPaise => integer().nullable()();
+
+  /// When the user typed the limit or the bank's messages proved it; only
+  /// newer proof replaces it. Null before v11.
+  IntColumn get limitAt => integer().nullable()();
   IntColumn get statementDay => integer().nullable()();
   IntColumn get dueDay => integer().nullable()();
 
@@ -47,6 +54,19 @@ class AccountCards extends Table {
 
   @override
   Set<Column> get primaryKey => {accountId, last4};
+}
+
+/// What a credit card owed at one moment (v11): the total of a bill, or, with
+/// no message behind it, what the user said. On a shared limit it is the
+/// figure for all its cards.
+@DataClassName('OwedMarkRow')
+class OwedMarks extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get accountId => integer().references(Accounts, #id)();
+  IntColumn get rawEventId => integer().nullable().unique().references(RawEvents, #id)();
+  IntColumn get at => integer()();
+  IntColumn get owedPaise => integer()();
+  IntColumn get dueAt => integer().nullable()();
 }
 
 class RawEvents extends Table {

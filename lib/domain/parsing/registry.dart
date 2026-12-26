@@ -1,3 +1,5 @@
+import '../enums.dart';
+import 'bill.dart';
 import 'ignore.dart';
 import 'parsed_txn.dart';
 import 'parser.dart';
@@ -10,6 +12,13 @@ sealed class ParseOutcome {
 class Parsed extends ParseOutcome {
   const Parsed(this.txn, this.parserId);
   final ParsedTxn txn;
+  final String parserId;
+}
+
+/// A credit card's bill: it moves no money but says what is owed.
+class Billed extends ParseOutcome {
+  const Billed(this.bill, this.parserId);
+  final CardBill bill;
   final String parserId;
 }
 
@@ -29,8 +38,9 @@ class Unhandled extends ParseOutcome {
 /// Ignore list first, then parsers in priority order; the first parser that
 /// returns a transaction wins (plan §5.3). Never throws.
 class ParserRegistry {
-  ParserRegistry(List<TxnParser> parsers, {List<IgnoreRule>? ignoreRules})
+  ParserRegistry(List<TxnParser> parsers, {List<IgnoreRule>? ignoreRules, List<BillParser>? bills})
       : _parsers = List<TxnParser>.unmodifiable(parsers),
+        _bills = bills ?? allBillParsers,
         _ignore = ignoreRules ?? defaultIgnoreRules {
     final Set<String> seen = <String>{};
     for (final TxnParser p in _parsers) {
@@ -40,9 +50,11 @@ class ParserRegistry {
   }
 
   final List<TxnParser> _parsers;
+  final List<BillParser> _bills;
   final List<IgnoreRule> _ignore;
 
   List<String> get parserIds => <String>[for (final TxnParser p in _parsers) p.id];
+  List<String> get billParserIds => <String>[for (final BillParser b in _bills) b.id];
 
   ParseOutcome run(RawMessage original) {
     // Android's SMS store often keeps a trailing newline; parsers anchor at
@@ -55,6 +67,13 @@ class ParserRegistry {
       title: original.title.trimRight(),
       body: original.body.trimRight(),
     );
+    // Before the ignore list, which drops every other statement notice.
+    if (m.source == RawSource.sms) {
+      for (final BillParser b in _bills) {
+        final CardBill? bill = b.parse(m);
+        if (bill != null) return Billed(bill, b.id);
+      }
+    }
     final String? reason = ignoreReason(m, _ignore);
     if (reason != null) return Ignored(reason);
 

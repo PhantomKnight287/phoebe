@@ -24,6 +24,7 @@ Future<void> pruneCreditLines(PhoebeDatabase db) async {
     await (db.update(db.accounts)..where((Accounts a) => a.creditLineId.equals(l.id))).write(AccountsCompanion(
       creditLineId: const Value<int?>(null),
       creditLimitPaise: Value<int?>(l.limitPaise),
+      limitAt: Value<int?>(l.limitAt),
       statementDay: Value<int?>(l.statementDay),
       dueDay: Value<int?>(l.dueDay),
     ));
@@ -67,6 +68,7 @@ class CreditLinesRepository {
                   name: '', // See `lineName`.
                   institution: Value<String>(b.institution.isEmpty ? a.institution : b.institution),
                   limitPaise: Value<int?>(b.creditLimitPaise ?? a.creditLimitPaise),
+                  limitAt: Value<int?>(b.creditLimitPaise == null ? a.limitAt : b.limitAt),
                   statementDay: Value<int?>(b.statementDay ?? a.statementDay),
                   dueDay: Value<int?>(b.dueDay ?? a.dueDay),
                   createdAt: _now(),

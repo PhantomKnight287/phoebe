@@ -21,7 +21,7 @@ import '../transactions/txn_list_page.dart';
 import '../funds/funds.dart';
 import '../privacy/reveal.dart';
 import '../common/account_logo.dart';
-import 'account_form_screen.dart';
+import 'add_account_screen.dart';
 
 /// Tab 4: Accounts | Funds.
 class AccountsScreen extends ConsumerStatefulWidget {
@@ -34,8 +34,8 @@ class AccountsScreen extends ConsumerStatefulWidget {
 class _AccountsScreenState extends ConsumerState<AccountsScreen> {
   int _segment = 0;
 
-  void _openForm([Account? a]) => Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => AccountFormScreen(existing: a)),
+  void _add() => Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const AddAccountScreen()),
       );
 
   @override
@@ -60,7 +60,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                   width: Dim.minTouch,
                   height: Dim.minTouch,
                   haptic: HapticKind.selection,
-                  onTap: _openForm,
+                  onTap: _add,
                   child: Center(child: Icon(LucideIcons.plus, size: 20, color: t.textPrimary)),
                 ),
               ),
@@ -89,7 +89,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                           child: EmptyState(
                             message: 'No accounts yet. Add your bank, card, wallet or cash.',
                             actionLabel: 'Add account',
-                            onAction: _openForm,
+                            onAction: _add,
                           ),
                         );
                       }
@@ -186,7 +186,7 @@ class _AccountRow extends StatelessWidget {
     final PhoebeTokens t = context.tokens;
     final bool shared = entry.members.length > 1;
     final Account a = entry.first.account;
-    final LimitStatus limit = entry.status;
+    final CardStanding card = entry.standing;
     final int? due = entry.dueDay == null ? null : daysUntilDayOfMonth(now, entry.dueDay!);
     final int spent = entry.members.fold<int>(0, (int s, AccountSummary m) => s + m.spentThisMonthPaise);
     final TextStyle small = PhoebeText.caption(t);
@@ -246,25 +246,32 @@ class _AccountRow extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: <Widget>[
-                  AmountText(
-                    entry.isCard ? entry.outstandingPaise : entry.first.balancePaise,
-                    sensitive: true,
-                    whole: true,
-                    style: PhoebeText.amount(t).copyWith(fontSize: 15),
-                  ),
-                  if (!entry.isCard)
-                    Text('balance', style: small)
-                  else if (limit.available == null)
-                    Text('owed', style: small)
-                  else
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        Text('owed · ', style: small),
-                        AmountText(limit.available!, sensitive: true, whole: true, style: small),
-                        Text(' left', style: small),
-                      ],
+                  if (entry.isCard && card.owed == null && card.left == null)
+                    // No number rather than a wrong one.
+                    Text('Not known yet', style: small)
+                  else ...<Widget>[
+                    AmountText(
+                      entry.isCard ? card.owed ?? card.left! : entry.first.balancePaise,
+                      sensitive: true,
+                      whole: true,
+                      style: PhoebeText.amount(t).copyWith(fontSize: 15),
                     ),
+                    if (!entry.isCard)
+                      Text('balance', style: small)
+                    else if (card.owed == null)
+                      Text('left', style: small)
+                    else if (card.left == null)
+                      Text('owed', style: small)
+                    else
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Text('owed · ', style: small),
+                          AmountText(card.left!, sensitive: true, whole: true, style: small),
+                          Text(' left', style: small),
+                        ],
+                      ),
+                  ],
                 ],
               ),
             ],
@@ -301,7 +308,9 @@ class _AccountRow extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 12),
-                    AmountText(m.balancePaise, sensitive: true, whole: true, style: PhoebeText.body(t)),
+                    // One bill covers them all, so only spending is per card.
+                    AmountText(m.spentThisMonthPaise, whole: true, style: PhoebeText.body(t)),
+                    Text(' this month', style: small),
                   ],
                 ),
               ),

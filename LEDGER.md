@@ -4,7 +4,7 @@ This file is the memory of the project. Whoever (human or agent) works next
 reads it **first**, does the next task, and updates it **last**. Conversation
 context does not survive; this file does.
 
-Last updated: 2026-12-25 (counts-in and vendor images session). Update the date each time.
+Last updated: 2026-12-26 (credit cards session). Update the date each time.
 
 ## How to resume (do this every session)
 
@@ -619,6 +619,28 @@ domain logic can be built against hand-written `ParsedTxn` objects).
 - Inside a `ListView` give a button's `Semantics` `container: true`, or it is
   folded into its row and a screen reader cannot reach it.
 
+- 2026-12-26 **Credit cards rebuilt** (user: "ass", a 10k limit showing
+  11.3k; "the best technology just works in background"). Spec:
+  `docs/superpowers/specs/2026-12-26-credit-cards-design.md`.
+  - Owed was the sum of all messages for ever, so untexted fees and missed
+    payments piled up. Now it starts from the newest fact (available limit, bill
+    total, or what the user said) plus what came after: `cardStanding` in
+    `domain/credit/limits.dart`. No fact, no number ("Not known yet").
+  - Bills are read, not ignored: `domain/parsing/bill.dart`, stored in
+    `owed_marks` (schema v11), never as transactions.
+  - Limits update themselves on proof only (`provenLimit`, `limit_at`). What the
+    user types wins until newer proof.
+  - Replay of the real messages: Pixel 1,291.45 owed of 10,000; Axis 32,309.65 of
+    86,000 (limit found by itself); 3453 6,948.50 of 30,000 (raised from 20,000).
+  - "+" asks the kind first (`add_account_screen.dart`). A debit card is a number
+    and a bank account. A typed number Phoebe already has updates that account.
+    The kind of an account can no longer be changed in its form.
+  - An opened shared limit shows each card's spending, not owed: one bill
+    covers them all.
+  - Axio's second row for a card payment can still be a duplicate transaction.
+    It is a transfer, and no longer affects what is owed.
+  - 3453's statement SMS has no total; its figure comes from payment messages.
+
 ## Repo map
 
 ```
@@ -635,6 +657,7 @@ lib/domain/        pure Dart (no Flutter imports): money, time, enums,
                    parsing/ (contract, extract, ignore, registry, hash, parsers/all.dart)
 lib/data/inbox/    InboxProcessor, RawInboxSource, SmsHistoryImporter
 lib/domain/email/, lib/data/email/   alert email rules, IMAP reader, sync
+lib/domain/credit/, lib/data/repositories/card_facts.dart   what cards owe
 lib/domain/brands.dart, lib/data/logos/   which logos there are, and the store
 lib/platform/      method channels, raw_inbox_sqlite.dart, sms_bridge.dart
 lib/background/    workmanager entrypoint + tasks

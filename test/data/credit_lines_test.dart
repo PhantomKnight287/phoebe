@@ -55,22 +55,22 @@ void main() {
 
     AccountEntry e = (await entries()).single;
     expect(e.members, hasLength(2));
-    expect((e.outstandingPaise, e.status.available, e.dueDay), (350050, 9649950, 5));
+    expect((e.standing.owed, e.standing.left, e.dueDay), (350050, 9649950, 5));
 
     await spend('6478', '499.50', '96000.00');
     e = (await entries()).single;
-    expect(e.status.available, 9600000);
+    expect(e.standing.left, 9600000);
 
     await pay('6478', '4000.00');
     e = (await entries()).single;
-    expect((e.outstandingPaise, e.status.available), (0, 10000000));
+    expect((e.standing.owed, e.standing.left), (0, 10000000));
   });
 
   test('a card on its own uses its own limit and due day', () async {
     await db.into(db.accounts).insert(AccountsCompanion.insert(
         name: 'C', type: AccountType.creditCard, creditLimitPaise: const Value<int?>(1000), openingBalancePaise: const Value<int>(250), dueDay: const Value<int?>(9)));
     final AccountEntry e = (await entries()).single;
-    expect((e.line, e.status.available, e.status.used, e.dueDay), (null, 750, 0.25, 9));
+    expect((e.line, e.standing.left, e.standing.used, e.dueDay), (null, 750, 0.25, 9));
   });
 
   test('messages stored before limits were read are read again, once', () async {
@@ -79,6 +79,53 @@ void main() {
     await (db.delete(db.syncState)..where((SyncState s) => s.key.equals(InboxProcessor.limitsReadKey))).go();
     await proc.processPending();
     expect((await db.select(db.transactions).getSingle()).availableLimitPaise, 9900000);
+  });
+
+  group('bills', () {
+    RawMessage bill(String total) => sms('Your statement for Axis Bank Credit Card no. XX6478 is generated.\n'
+        'Due on: 05-01-27\nTotal amt: INR  Dr. $total\nMin amt due: INR  Dr. 297.00\nPay at axis.bank.in/ccpaynow');
+    Future<void> settle() async => proc.processPending();
+
+    test('a bill is no transaction; with the available limit it proves the limit and fills in the days', () async {
+      await spend('6478', '1598.00', '53690.35');
+      await proc.importMessages(<RawMessage>[bill('32309.65')]);
+      expect(await db.select(db.transactions).get(), hasLength(1));
+      final AccountEntry e = (await entries()).single;
+      expect((e.standing.owed, e.standing.left, e.standing.limit), (3230965, 5369035, 8600000));
+      final Account a = (await accounts.byId(await id('6478')))!;
+      expect((a.creditLimitPaise, a.statementDay, a.dueDay), (8600000, 20, 5));
+    });
+
+    test('a limit the user types later is theirs until newer proof', () async {
+      await spend('6478', '1598.00', '53690.35');
+      await proc.importMessages(<RawMessage>[bill('32309.65')]);
+      final Account a = (await accounts.byId(await id('6478')))!;
+      await accounts.update(a.copyWith(creditLimitPaise: const Value<int?>(9000000), limitAt: Value<int?>(to)));
+      await settle();
+      expect((await accounts.byId(a.id))!.creditLimitPaise, 9000000);
+    });
+
+    test('messages alone, with no bill or limit, give no number', () async {
+      await pay('6478', '4000.00');
+      final AccountEntry e = (await entries()).single;
+      expect((e.standing.owed, e.standing.left), (null, null));
+    });
+
+    test('a bill for a card the user archived stays out', () async {
+      await pay('6478', '4000.00');
+      await accounts.archive(await id('6478'));
+      await proc.importMessages(<RawMessage>[bill('100.00')]);
+      expect(await db.select(db.accounts).get(), hasLength(1));
+      expect(await db.select(db.owedMarks).get(), isEmpty);
+    });
+
+    test('a card with bills can become a debit card', () async {
+      await proc.importMessages(<RawMessage>[bill('100.00')]);
+      final int bank = await db.into(db.accounts).insert(AccountsCompanion.insert(name: 'B', type: AccountType.bank));
+      await accounts.addDebitCard(last4: '6478', bankId: bank);
+      expect(await accounts.linkedCards(bank), <String>['6478']);
+      expect(await db.select(db.owedMarks).get(), isEmpty);
+    });
   });
 
   group('sharing', () {

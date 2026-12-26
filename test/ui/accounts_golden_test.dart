@@ -10,6 +10,7 @@ import 'package:phoebe/domain/brands.dart';
 import 'package:phoebe/domain/enums.dart';
 import 'package:phoebe/features/accounts/account_form_screen.dart';
 import 'package:phoebe/features/accounts/accounts_screen.dart';
+import 'package:phoebe/features/accounts/add_account_screen.dart';
 import 'package:phoebe/providers.dart';
 import 'package:phoebe/ui/theme/theme.dart';
 import 'package:phoebe/ui/widgets/privacy.dart';
@@ -53,6 +54,7 @@ void main() {
     late Account shared;
     await tester.runAsync(() async {
       final AccountsRepository repo = AccountsRepository(db);
+      await repo.add(AccountsCompanion.insert(name: 'HDFC Bank A/c 1270', type: AccountType.bank, institution: const Value<String>('HDFC Bank'), last4: const Value<String?>('1270')));
       Future<int> card(String name, String last4, CardNetwork? network) => repo.add(AccountsCompanion.insert(
             name: name,
             type: AccountType.creditCard,
@@ -70,10 +72,11 @@ void main() {
 
     await open(const AccountFormScreen(), 900);
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/account_form_bank.png'));
-    await tester.tap(find.text('Card'));
-    await settle();
-    tester.view.physicalSize = const Size(360, 1200);
-    await settle();
+    await open(const AddAccountScreen(), 500);
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/add_account.png'));
+    await open(const DebitCardScreen(), 500);
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/debit_card_form.png'));
+    await open(const AccountFormScreen(type: AccountType.creditCard), 700);
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/account_form_card.png'));
     await open(AccountFormScreen(existing: shared), 1500);
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/account_form_shared.png'));

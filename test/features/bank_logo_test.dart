@@ -111,13 +111,12 @@ void main() {
     expect(find.byType(LogoImage), findsOneWidget);
 
     // The next account there: one tap, no search.
-    await open(tester, const AccountFormScreen());
-    await tap(tester, 'Card');
+    await open(tester, const AccountFormScreen(key: ValueKey<int>(1), type: AccountType.creditCard));
     await tester.enterText(field('Bank'), 'baro');
     await settle(tester);
     await tap(tester, 'Bank of Baroda');
     expect(find.widgetWithText(TextField, 'Bank of Baroda'), findsOneWidget);
-    await tap(tester, 'Wallet');
+    await open(tester, const AccountFormScreen(key: ValueKey<int>(2), type: AccountType.wallet));
     await tester.enterText(field('Wallet provider'), 'baro');
     await settle(tester);
     expect(find.text('Bank of Baroda'), findsNothing, reason: 'a bank is not a wallet');
@@ -126,8 +125,7 @@ void main() {
   });
 
   testWidgets('a wallet found by search takes its name, and leaving without saving keeps nothing', (WidgetTester tester) async {
-    await open(tester, const AccountFormScreen());
-    await tap(tester, 'Wallet');
+    await open(tester, const AccountFormScreen(type: AccountType.wallet));
     await logo(tester);
     await tester.enterText(find.byType(TextField).last, 'bob');
     await settle(tester);

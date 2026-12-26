@@ -1,0 +1,11 @@
+{
+  "source": "sms",
+  "origin": "JK-AXISBK-S",
+  "receivedAt": "2026-11-16T10:00:00+05:30",
+  "expect": {
+    "last4": "6478",
+    "totalPaise": 1484753,
+    "institution": "Axis Bank",
+    "dueAt": "2026-12-05T00:00:00+05:30"
+  }
+}

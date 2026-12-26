@@ -1,0 +1,11 @@
+{
+  "source": "sms",
+  "origin": "VM-PAYZAP-S",
+  "receivedAt": "2026-07-18T09:38:00+05:30",
+  "expect": {
+    "last4": "2809",
+    "totalPaise": 547500,
+    "institution": "HDFC Bank",
+    "dueAt": "2026-08-06T00:00:00+05:30"
+  }
+}

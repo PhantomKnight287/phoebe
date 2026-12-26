@@ -9,11 +9,13 @@ import '../../domain/categorize/seed_rules.dart';
 import '../../domain/credit/foreign.dart';
 import '../../domain/dedup/dedup.dart';
 import '../../domain/enums.dart';
+import '../../domain/parsing/bill.dart';
 import '../../domain/parsing/parsed_txn.dart';
 import '../../domain/parsing/raw_message.dart';
 import '../../domain/parsing/registry.dart';
 import '../db/database.dart';
 import '../db/tables.dart';
+import '../repositories/card_facts.dart';
 import '../repositories/categorization_repository.dart';
 import '../repositories/raw_events_repository.dart';
 import '../repositories/transactions_repository.dart';
@@ -132,7 +134,7 @@ class InboxProcessor {
       }, summarise: true);
 
   Future<void> _retryIfParsersChanged() async {
-    final String current = '${_registry.parserIds.join(',')}|resolver:$resolverVersion';
+    final String current = '${<String>[..._registry.parserIds, ..._registry.billParserIds].join(',')}|resolver:$resolverVersion';
     final SyncStateData? stored = await (_db.select(_db.syncState)
           ..where((SyncState s) => s.key.equals(parserSetKey)))
         .getSingleOrNull();
@@ -302,6 +304,7 @@ class InboxProcessor {
     _knownAs.clear();
     await _processAll(again, categorizer);
     await _transfers.apply();
+    await learnFromBank(_db);
   }
 
   /// Events whose card product nobody knew yet, in this pass.
@@ -351,6 +354,8 @@ class InboxProcessor {
       body: e.body,
     ));
     switch (outcome) {
+      case Billed(:final CardBill bill, :final String parserId):
+        await _storeBill(e, bill, parserId, at);
       case Ignored(:final String reason):
         await _raw.mark(e.id, RawStatus.ignored, parserId: reason, at: at);
       case Unhandled(:final String error):
@@ -389,6 +394,44 @@ class InboxProcessor {
         }
         await _raw.mark(e.id, RawStatus.parsed, parserId: parserId, at: at);
     }
+  }
+
+  /// Keeps what a bill says is owed, on its card.
+  Future<void> _storeBill(RawEvent e, CardBill bill, String parserId, int at) async {
+    final bool closed = (await (_db.select(_db.accounts)..where((Accounts a) => a.last4.equals(bill.last4))).get())
+        .where((Account a) => a.type == AccountType.creditCard)
+        .fold<bool?>(null, (bool? all, Account a) => (all ?? true) && a.isArchived) ??
+        false;
+    if (closed) {
+      await _raw.mark(e.id, RawStatus.ignored, parserId: parserId, at: at);
+      return;
+    }
+    final (Account? card, String? why) = await _resolveAccount(
+      ParsedTxn(
+        direction: TxnDirection.debit,
+        amountPaise: bill.totalPaise,
+        occurredAt: e.receivedAt,
+        accountLast4: bill.last4,
+        instrument: InstrumentHint.creditCard,
+        institution: bill.institution,
+      ),
+      parserId,
+    );
+    if (card == null) {
+      await _raw.mark(e.id, RawStatus.failed, parserId: parserId, error: why, at: at);
+      return;
+    }
+    await _db.into(_db.owedMarks).insert(
+          OwedMarksCompanion.insert(
+            accountId: card.id,
+            rawEventId: Value<int?>(e.id),
+            at: e.receivedAt,
+            owedPaise: bill.totalPaise,
+            dueAt: Value<int?>(bill.dueAt),
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
+    await _raw.mark(e.id, RawStatus.parsed, parserId: parserId, at: at);
   }
 
   static bool _sameShop(Txn t, ParsedTxn p) =>

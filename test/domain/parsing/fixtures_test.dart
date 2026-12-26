@@ -19,7 +19,7 @@ void main() {
   final Directory root = Directory('test/fixtures');
   final ParserRegistry registry = ParserRegistry(allParsers);
 
-  for (final String id in registry.parserIds) {
+  for (final String id in <String>[...registry.parserIds, ...registry.billParserIds]) {
     test('$id has fixtures and they pass', () {
       final Directory dir = Directory('${root.path}/$id');
       expect(dir.existsSync(), isTrue, reason: 'missing ${dir.path}');
@@ -43,7 +43,7 @@ void main() {
     final List<String> orphans = <String>[
       for (final Directory d in root.listSync().whereType<Directory>())
         if (!d.uri.pathSegments.where((String s) => s.isNotEmpty).last.startsWith('_') &&
-            !registry.parserIds.contains(d.uri.pathSegments.where((String s) => s.isNotEmpty).last))
+            !<String>[...registry.parserIds, ...registry.billParserIds].contains(d.uri.pathSegments.where((String s) => s.isNotEmpty).last))
           d.path,
     ];
     expect(orphans, isEmpty);

@@ -1,0 +1,11 @@
+{
+  "source": "sms",
+  "origin": "VM-HDFCBK-S",
+  "receivedAt": "2025-08-16T19:08:29+05:30",
+  "expect": {
+    "last4": "9751",
+    "totalPaise": 342200,
+    "institution": "HDFC Bank",
+    "dueAt": "2025-09-04T00:00:00+05:30"
+  }
+}

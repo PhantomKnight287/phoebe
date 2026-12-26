@@ -6,6 +6,7 @@ import '../../data/account_label.dart';
 import '../../data/db/database.dart';
 import '../../data/logos/photo_store.dart';
 import '../../domain/brands.dart';
+import '../../domain/credit/limits.dart';
 import '../../domain/enums.dart';
 import '../../domain/vendor_image.dart';
 import '../../domain/money.dart';
@@ -16,40 +17,47 @@ import '../../ui/haptics.dart';
 import '../../ui/icons.dart';
 import '../../ui/theme/tokens.dart';
 import '../../ui/theme/typography.dart';
+import '../../ui/widgets/amounts.dart';
 import '../../ui/widgets/brand_tile.dart';
 import '../../ui/widgets/fields.dart';
 import '../../ui/widgets/keys.dart';
 import '../../ui/widgets/picker.dart';
 import '../../ui/widgets/raised.dart';
-import '../../ui/widgets/sheet.dart';
 import '../common/account_logo.dart';
 import 'bank_picker.dart';
 import 'day_picker.dart';
 
-/// Add or edit an account. Editing keeps history: "Archive" hides the account
-/// but never deletes its transactions.
+/// Add an account of one [type], or edit one. Editing keeps history: "Archive"
+/// hides the account but never deletes its transactions.
 class AccountFormScreen extends ConsumerStatefulWidget {
-  const AccountFormScreen({super.key, this.existing});
+  const AccountFormScreen({super.key, this.existing, this.type = AccountType.bank});
   final Account? existing;
+
+  /// For a new account; an existing one has its own.
+  final AccountType type;
 
   @override
   ConsumerState<AccountFormScreen> createState() => _AccountFormScreenState();
 }
 
-const List<AccountType> _typeOrder = <AccountType>[
-  AccountType.bank,
-  AccountType.creditCard,
-  AccountType.wallet,
-  AccountType.cash,
-];
-
 class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
-  late AccountType _type;
+  late final AccountType _type;
+
+  /// The account being changed: the one opened, or one Phoebe had already
+  /// added from messages, found by the number typed.
+  Account? _account;
+
+  /// What Phoebe has worked out for this card.
+  CardStanding? _standing;
+
+  /// The fields most people never need are showing.
+  late bool _more;
   final TextEditingController _name = TextEditingController();
   final TextEditingController _lineName = TextEditingController();
   final TextEditingController _last4 = TextEditingController();
   final TextEditingController _cards = TextEditingController();
   final TextEditingController _opening = TextEditingController();
+  final TextEditingController _owed = TextEditingController();
   final TextEditingController _limit = TextEditingController();
   String _institution = '';
 
@@ -57,8 +65,6 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
   String? _logo;
   PhotoStore? _photos;
 
-  /// The other of bank and wallet provider, kept while its type is not chosen.
-  String _otherInstitution = '';
   CardNetwork? _network;
   int? _statementDay;
   int? _dueDay;
@@ -77,7 +83,8 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
   String _lineHint = '';
 
   bool get _shared => _isCard && (_line != null || _with != null);
-  bool get _editing => widget.existing != null;
+  bool get _editing => _account != null;
+  bool get _isNew => widget.existing == null;
   bool get _isCard => _type == AccountType.creditCard;
 
   @override
@@ -85,7 +92,9 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     super.initState();
     _photos = ref.read(photoStoreProvider); // `dispose` cannot ask any more.
     final Account? a = widget.existing;
-    _type = a?.type ?? AccountType.bank;
+    _account = a;
+    _type = a?.type ?? widget.type;
+    _more = a != null;
     if (a != null) {
       _name.text = nicknameOf(a);
       _institution = a.institution;
@@ -99,14 +108,50 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
         if (mounted && _cards.text.isEmpty) _cards.text = c.join(', ');
       });
       if (a.creditLineId != null) _loadLine(a.id);
+      _loadStanding(a);
     }
+  }
+
+  Future<void> _loadStanding(Account a) async {
+    if (a.type != AccountType.creditCard) return;
+    final CardStanding? s = await ref.read(accountsRepositoryProvider).standingOf(a.id);
+    if (mounted) setState(() => _standing = s);
+  }
+
+  /// A new account whose number Phoebe already has from messages is that
+  /// account: what is typed goes there, and what is known fills the rest.
+  Future<void> _lookUp(String last4) async {
+    if (!_isNew) return;
+    final Account? a = last4.length == 4 ? await ref.read(accountsRepositoryProvider).ending(last4, _type) : null;
+    if (!mounted || _last4.text != last4 || a?.id == _account?.id) return;
+    final String typed = institutionName(_institution);
+    final bool same = a != null && (typed.isEmpty || a.institution.isEmpty || typed == a.institution);
+    setState(() {
+      _account = same ? a : null;
+      _line = null;
+      _standing = null;
+      if (!same) return;
+      if (_institution.trim().isEmpty) _institution = a.institution;
+      if (_name.text.trim().isEmpty) _name.text = nicknameOf(a);
+      if (_limit.text.isEmpty && a.creditLimitPaise != null) _limit.text = paiseToInput(a.creditLimitPaise!);
+      if (_opening.text.isEmpty && a.openingBalancePaise != 0) _opening.text = paiseToInput(a.openingBalancePaise);
+      _network ??= a.network;
+      _statementDay ??= a.statementDay;
+      _dueDay ??= a.dueDay;
+    });
+    if (!same) return;
+    if (a.creditLineId != null) {
+      _with = null;
+      await _loadLine(a.id);
+    }
+    await _loadStanding(a);
   }
 
   @override
   void dispose() {
     _dropLogo(); // Left without saving.
     for (final TextEditingController c in <TextEditingController>[
-      _name, _lineName, _last4, _cards, _opening, _limit,
+      _name, _lineName, _last4, _cards, _opening, _owed, _limit,
     ]) {
       c.dispose();
     }
@@ -159,7 +204,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
   }
 
   Future<void> _share() async {
-    final int? id = widget.existing?.id;
+    final int? id = _account?.id;
     final List<Account> others = (await ref.read(accountsRepositoryProvider).watchActive().first)
         .where((Account a) =>
             a.type == AccountType.creditCard && a.id != id && (_line == null || a.creditLineId != _line!.id))
@@ -193,7 +238,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
   }
 
   Future<void> _stopSharing() async {
-    if (!_editing) {
+    if (_with != null) {
       return setState(() {
         _with = null;
         final (String limit, int? statement, int? due) = _own!;
@@ -202,8 +247,8 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
         _dueDay = due;
       });
     }
-    await ref.read(creditLinesRepositoryProvider).leave(widget.existing!.id);
-    await _loadLine(widget.existing!.id);
+    await ref.read(creditLinesRepositoryProvider).leave(_account!.id);
+    await _loadLine(_account!.id);
     await Haptics.success();
   }
 
@@ -211,12 +256,17 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     // Untouched, it stays exactly as it was.
     final String inst = _type == AccountType.cash
         ? ''
-        : (_institution == widget.existing?.institution ? _institution : institutionName(_institution));
+        : (_institution == _account?.institution ? _institution : institutionName(_institution));
     int opening = 0;
     if (_opening.text.trim().isNotEmpty) {
       final int? p = parseRupeesToPaise(_opening.text);
       if (p == null) return _fail('Check the balance amount');
       opening = p;
+    }
+    int? owed;
+    if (_isCard && _owed.text.trim().isNotEmpty) {
+      owed = parseRupeesToPaise(_owed.text);
+      if (owed == null) return _fail('Check what you owe');
     }
     int? limit;
     if (_isCard && _limit.text.trim().isNotEmpty) {
@@ -228,9 +278,9 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
       return _fail('Last 4 digits must be exactly four numbers');
     }
     final List<String>? cards =
-        _type == AccountType.bank ? AccountsRepository.parseLast4List(_cards.text) : <String>[];
+        _type == AccountType.bank && !_isNew ? AccountsRepository.parseLast4List(_cards.text) : <String>[];
     if (cards == null) return _fail('Debit card numbers must be four digits each');
-    final Account? was = widget.existing;
+    final Account? was = _account;
     // Still without a nickname, and nothing its name is made of changed.
     final bool sameName = was != null &&
         nicknameOf(was).isEmpty &&
@@ -248,14 +298,15 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     final String? l4 = last4.isEmpty ? null : last4;
     final int id;
     if (_editing) {
-      id = widget.existing!.id;
+      id = _account!.id;
       // Fresh, because sharing changes the stored card while this is open.
       final Account now = (await repo.byId(id))!;
       final CreditLine? line = _isCard ? _line : null;
       if (line != null) {
         await _updateLine(line, limit);
       }
-      if (!_isCard && now.creditLineId != null) await ref.read(creditLinesRepositoryProvider).leave(id);
+      // With a shared limit, the card's own is only what it had before.
+      final bool newLimit = _isCard && line == null && limit != now.creditLimitPaise;
       await repo.update(now.copyWith(
         creditLineId: Value<int?>(line?.id),
         name: name,
@@ -263,8 +314,9 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
         institution: inst,
         last4: Value<String?>(l4),
         network: Value<CardNetwork?>(_isCard ? _network : null),
-        openingBalancePaise: opening,
+        openingBalancePaise: _isCard ? now.openingBalancePaise : opening,
         creditLimitPaise: Value<int?>(_isCard ? limit : null),
+        limitAt: Value<int?>(newLimit ? _now() : now.limitAt),
         statementDay: Value<int?>(_isCard ? _statementDay : null),
         dueDay: Value<int?>(_isCard ? _dueDay : null),
       ));
@@ -277,16 +329,19 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
         network: Value<CardNetwork?>(_isCard ? _network : null),
         openingBalancePaise: Value<int>(opening),
         creditLimitPaise: Value<int?>(_isCard ? limit : null),
+        limitAt: Value<int?>(_isCard && limit != null ? _now() : null),
         statementDay: Value<int?>(_isCard ? _statementDay : null),
         dueDay: Value<int?>(_isCard ? _dueDay : null),
       ));
-      if (_isCard && _with != null) {
-        final CreditLinesRepository lines = ref.read(creditLinesRepositoryProvider);
-        await lines.share(id, _with!.id);
-        await _updateLine((await lines.lineOf(id))!, limit);
-      }
     }
-    await repo.setLinkedCards(id, cards);
+    if (_isCard && _with != null) {
+      final CreditLinesRepository lines = ref.read(creditLinesRepositoryProvider);
+      await lines.share(id, _with!.id);
+      await _updateLine((await lines.lineOf(id))!, limit);
+    }
+    if (owed != null) await repo.setOwedNow(id, owed, at: _now());
+    // Asked for only when editing.
+    if (!_isNew) await repo.setLinkedCards(id, cards);
     await _saveLogo(inst);
     // A new or changed account may resolve messages that failed before.
     ref.read(inboxProcessorProvider).retryFailed().ignore();
@@ -294,9 +349,12 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     if (mounted) Navigator.of(context).pop();
   }
 
+  int _now() => ref.read(clockProvider)();
+
   Future<void> _updateLine(CreditLine line, int? limit) => ref.read(creditLinesRepositoryProvider).update(line.copyWith(
         name: _lineName.text.trim(),
         limitPaise: Value<int?>(limit),
+        limitAt: Value<int?>(limit == line.limitPaise ? line.limitAt : _now()),
         statementDay: Value<int?>(_statementDay),
         dueDay: Value<int?>(_dueDay),
       ));
@@ -365,14 +423,16 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
                   ),
                 ),
                 const SizedBox(width: 12),
-                Text(_editing ? 'Edit account' : 'New account', style: PhoebeText.title(t)),
+                Text(
+                  '${_isNew ? 'New' : 'Edit'} ${switch (_type) {
+                    AccountType.bank => 'bank account',
+                    AccountType.creditCard => 'credit card',
+                    AccountType.wallet => 'wallet',
+                    AccountType.cash => 'cash',
+                  }}',
+                  style: PhoebeText.title(t),
+                ),
               ],
-            ),
-            const SizedBox(height: 20),
-            PhoebeSegmented(
-              labels: const <String>['Bank', 'Card', 'Wallet', 'Cash'],
-              selected: _typeOrder.indexOf(_type),
-              onChanged: _changeType,
             ),
             const SizedBox(height: 20),
             for (final Widget w in _fields(t)) Padding(padding: const EdgeInsets.only(bottom: 18), child: w),
@@ -381,8 +441,8 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
                 padding: const EdgeInsets.only(bottom: 14),
                 child: Text(_error!, style: PhoebeText.label(t).copyWith(color: t.caution)),
               ),
-            PrimaryKey(label: _editing ? 'Save changes' : 'Add account', onTap: _saving ? null : _save),
-            if (_editing) ...<Widget>[
+            PrimaryKey(label: _isNew ? 'Add ${_isCard ? 'card' : 'account'}' : 'Save changes', onTap: _saving ? null : _save),
+            if (!_isNew) ...<Widget>[
               const SizedBox(height: 24),
               Divider(height: 1, color: t.edge),
               const SizedBox(height: 16),
@@ -402,28 +462,27 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     );
   }
 
-  void _changeType(int i) {
-    final AccountType to = _typeOrder[i];
-    setState(() {
-      // A bank is not a wallet; a card and an account can be of one bank.
-      if ((to == AccountType.wallet) != (_type == AccountType.wallet)) {
-        _dropLogo();
-        final String left = _institution;
-        _institution = _otherInstitution;
-        _otherInstitution = left;
-      }
-      _type = to;
-      _error = null;
-    });
-  }
-
-  /// Only what this type needs, each with what it means.
+  /// Only what this type needs. A card starts with the few things that
+  /// matter; the rest waits under "More".
   List<Widget> _fields(PhoebeTokens t) {
     final bool cash = _type == AccountType.cash;
+    final Widget nickname = PhoebeTextField(
+      controller: _name,
+      label: cash ? 'Name' : 'Nickname',
+      hint: switch (_type) {
+        AccountType.bank => 'e.g. Salary account',
+        AccountType.creditCard => 'e.g. Regalia',
+        AccountType.wallet => 'Optional',
+        AccountType.cash => 'e.g. Cash',
+      },
+      maxLength: 40,
+      help: 'What you call it. Shown everywhere in Phoebe.',
+    );
     return <Widget>[
       if (!cash)
         BankPicker(
-          key: ValueKey<bool>(_type == AccountType.wallet),
+          // Its own text field starts over when the bank fills itself in.
+          key: ValueKey<int?>(_isNew ? _account?.id : null),
           wallets: _type == AccountType.wallet,
           value: _institution,
           onChanged: (String s) => setState(() => _institution = s),
@@ -433,28 +492,20 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
             _logo = s;
           }),
         ),
-      PhoebeTextField(
-        controller: _name,
-        label: cash ? 'Name' : 'Nickname',
-        hint: switch (_type) {
-          AccountType.bank => 'e.g. Salary account',
-          AccountType.creditCard => 'e.g. Regalia',
-          AccountType.wallet => 'Optional',
-          AccountType.cash => 'e.g. Cash',
-        },
-        maxLength: 40,
-        help: 'What you call it. Shown everywhere in Phoebe.',
-      ),
+      if (!_isCard) nickname,
       if (!cash)
         PhoebeTextField(
           controller: _last4,
-          label: 'Last 4 digits (optional)',
+          label: _isCard ? 'Last 4 digits' : 'Last 4 digits (optional)',
           hint: '1270',
           keyboardType: TextInputType.number,
           maxLength: 4,
-          help: _isCard ? 'Matches bank messages to this card.' : 'Matches bank messages to this account.',
+          onChanged: _lookUp,
+          help: _isNew && _editing
+              ? 'Phoebe already has this one from your messages. Its payments stay.'
+              : (_isCard ? 'Matches bank messages to this card.' : 'Matches bank messages to this account.'),
         ),
-      if (_type == AccountType.bank)
+      if (_type == AccountType.bank && !_isNew)
         PhoebeTextField(
           controller: _cards,
           label: 'Debit card last 4 (optional)',
@@ -464,10 +515,80 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
           help: 'Spends on these cards come out of this account.',
         ),
       if (_isCard) ...<Widget>[
+        PhoebeTextField.money(
+          controller: _limit,
+          label: _shared ? 'Shared credit limit' : 'Credit limit',
+          help: 'Phoebe changes it when your bank\'s messages show a new one.',
+        ),
+        _owedNow(t),
+        _moreSwitch(t),
+        if (_more) ..._moreFields(t, nickname),
+      ] else
+        PhoebeTextField.money(
+          controller: _opening,
+          label: _editing ? "Balance before Phoebe's first entry" : 'Balance today',
+          help: _editing ? 'Phoebe works out today from this and every transaction since.' : 'What is in it now.',
+        ),
+    ];
+  }
+
+  Widget _owedNow(PhoebeTokens t) {
+    final int? known = _standing?.owed;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        PhoebeTextField.money(
+          controller: _owed,
+          hint: known == null ? '0' : 'Leave empty to keep it',
+          label: _shared ? 'You owe now, on all its cards' : 'You owe now (optional)',
+          help: known == null ? 'Not sure? Leave it empty.' : null,
+        ),
+        if (known != null) ...<Widget>[
+          const SizedBox(height: 6),
+          Wrap(children: <Widget>[
+            Text('Phoebe worked out ', style: PhoebeText.caption(t)),
+            AmountText(known, sensitive: true, style: PhoebeText.caption(t)),
+            Text('. Type only if that is wrong.', style: PhoebeText.caption(t)),
+          ]),
+        ],
+      ],
+    );
+  }
+
+  Widget _moreSwitch(PhoebeTokens t) => Semantics(
+        button: true,
+        expanded: _more,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (_) => Haptics.selection(),
+          onTap: () => setState(() => _more = !_more),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: Dim.minTouch),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text('More', style: PhoebeText.headline(t)),
+                      Text('Nickname, network, bill days, shared limit', style: PhoebeText.caption(t)),
+                    ],
+                  ),
+                ),
+                Icon(_more ? LucideIcons.chevronUp : LucideIcons.chevronDown, size: 18, color: t.textSecondary),
+              ],
+            ),
+          ),
+        ),
+      );
+
+  List<Widget> _moreFields(PhoebeTokens t, Widget nickname) => <Widget>[
+        nickname,
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Text('Network (optional)', style: PhoebeText.label(t)),
+            Text('Network', style: PhoebeText.label(t)),
             const SizedBox(height: 4),
             BrandGrid(children: <Widget>[
               for (final CardNetwork n in CardNetwork.values)
@@ -481,34 +602,6 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
             ]),
           ],
         ),
-        if (!_editing || widget.existing!.type == AccountType.creditCard) _sharing(t),
-        if (_shared)
-          PhoebeTextField(
-            controller: _lineName,
-            label: 'Name of the shared limit',
-            hint: _lineHint,
-            maxLength: 40,
-            help: 'Shown in Accounts, with its cards under it.',
-          ),
-        PhoebeTextField.money(
-          controller: _limit,
-          label: _shared ? 'Shared credit limit' : 'Credit limit',
-          help: 'The most the bank lets you owe.',
-        ),
-      ],
-      PhoebeTextField.money(
-        controller: _opening,
-        label: switch ((_isCard, _editing)) {
-          (true, false) => 'You owe right now',
-          (true, true) => "Owed before Phoebe's first entry",
-          (false, false) => 'Balance today',
-          (false, true) => "Balance before Phoebe's first entry",
-        },
-        help: _editing
-            ? 'Phoebe works out today from this and every transaction since.'
-            : (_isCard ? 'Unbilled spends count too.' : 'What is in it now.'),
-      ),
-      if (_isCard)
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -531,8 +624,16 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
             ),
           ],
         ),
-    ];
-  }
+        _sharing(t),
+        if (_shared)
+          PhoebeTextField(
+            controller: _lineName,
+            label: 'Name of the shared limit',
+            hint: _lineHint,
+            maxLength: 40,
+            help: 'Shown in Accounts, with its cards under it.',
+          ),
+      ];
 
   Widget _sharing(PhoebeTokens t) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -551,7 +652,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
           const SizedBox(height: 6),
           Text(
             _shared
-                ? 'The limit and days below belong to every card sharing it.'
+                ? 'The limit and bill days belong to every card sharing it.'
                 : 'For add-on, RuPay or virtual cards that use the same credit limit.',
             style: PhoebeText.caption(t),
           ),

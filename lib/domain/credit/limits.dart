@@ -1,35 +1,139 @@
-/// Credit limits, for one card or for several sharing a limit (plan §6.2).
-/// Pure Dart, integer paise.
-class LimitStatus {
-  const LimitStatus({required this.available, required this.limit, required this.estimated, required this.used});
-  final int? available;
-  final int? limit;
+/// What a credit card owes and has left, for one card or for several sharing
+/// a limit (plan §6.2). Pure Dart, integer paise.
+library;
 
-  /// [limit] was worked out from messages, not set by the user: show "≈".
-  final bool estimated;
+/// Money moving on a card, oldest first in every list here.
+class CardMove {
+  const CardMove({required this.at, required this.paise, required this.isDebit, this.availablePaise});
+  final int at;
+  final int paise;
+  final bool isDebit;
 
-  /// 0..1, or null when the limit is unknown.
-  final double? used;
+  /// The available limit right after it, when its message said.
+  final int? availablePaise;
+
+  int get _owes => isDebit ? paise : -paise;
 }
 
-/// [stated] is the latest available limit a message gave; [debitsSince] and
-/// [creditsSince] are what moved on the cards after that message.
-LimitStatus limitStatus({
-  required int outstanding,
+/// What was owed at one moment: the total of a bill, or what the user said.
+class OwedMark {
+  const OwedMark({required this.at, required this.paise, required this.byUser, this.dueAt});
+  final int at;
+  final int paise;
+  final bool byUser;
+  final int? dueAt;
+}
+
+class CardStanding {
+  const CardStanding({this.owed, this.left, this.limit});
+
+  /// Null when nothing reliable is known: show no number, not a wrong one.
+  final int? owed;
+  final int? left;
+  final int? limit;
+
+  /// 0..1, or null when it cannot be known.
+  double? get used => owed == null || limit == null || limit! <= 0 ? null : (owed! / limit!).clamp(0.0, 1.0);
+}
+
+/// A bill can miss payments made just before it that are not posted yet, so
+/// an available limit this close to it is the better source.
+const int billLagMs = 3 * 24 * 60 * 60 * 1000;
+
+int _since(List<CardMove> moves, int at) =>
+    moves.where((CardMove m) => m.at > at).fold<int>(0, (int s, CardMove m) => s + m._owes);
+
+/// Owed is the newest thing known for sure plus what happened after it, so a
+/// fee or a payment that sent no message is forgotten with the next bill.
+/// [handKept] is the balance to use when nothing is: the opening figure plus
+/// every move, for cards where that is the whole story.
+CardStanding cardStanding({
   int? limit,
-  int? stated,
-  int debitsSince = 0,
-  int creditsSince = 0,
+  required List<CardMove> moves,
+  List<OwedMark> marks = const <OwedMark>[],
+  int? handKept,
 }) {
-  final int? available =
-      stated != null ? stated - debitsSince + creditsSince : (limit == null ? null : limit - outstanding);
-  final int? total = limit ?? (available == null ? null : outstanding + available);
-  return LimitStatus(
-    available: available,
-    limit: total,
-    estimated: limit == null && total != null,
-    used: total == null || total <= 0 ? null : (outstanding / total).clamp(0.0, 1.0),
-  );
+  final int said = moves.lastIndexWhere((CardMove m) => m.availablePaise != null);
+  final int? left = said < 0
+      ? null
+      : moves.skip(said + 1).fold<int>(moves[said].availablePaise!, (int s, CardMove m) => s - m._owes);
+  // More available than the whole limit: the limit is out of date.
+  final int? max = said >= 0 && limit != null && moves[said].availablePaise! > limit ? null : limit;
+
+  OwedMark? mark;
+  for (final OwedMark m in marks) {
+    if (mark == null || m.at >= mark.at) mark = m;
+  }
+  final int? fromMark = mark == null ? null : mark.paise + _since(moves, mark.at);
+  final int? fromLimit = left == null || max == null ? null : max - left;
+  final bool markIsNewer =
+      mark != null && said >= 0 && mark.at > moves[said].at + (mark.byUser ? 0 : billLagMs);
+
+  int? owed = fromLimit == null || markIsNewer ? (fromMark ?? fromLimit) : fromLimit;
+  owed ??= left == null || max == null ? handKept : null;
+  if (owed != null && owed < 0) owed = 0;
+  if (max != null && owed != null) {
+    return CardStanding(owed: owed, left: owed > max ? 0 : max - owed, limit: max);
+  }
+  return CardStanding(owed: owed, left: left != null && left < 0 ? 0 : left, limit: max);
+}
+
+/// A credit limit the bank's own figures prove, and when they did.
+class ProvenLimit {
+  const ProvenLimit(this.paise, this.at);
+  final int paise;
+  final int at;
+}
+
+const int _thousand = 100000;
+
+/// Works out the limit from what the bank stated. Banks give limits in whole
+/// thousands, so only figures that come out at one to the paisa are proof:
+///  * a payment after which exactly that much is available,
+///  * a bill that adds up to it with what was available then,
+///  * more available than the limit, by a jump of whole thousands.
+/// Null if nothing proves it, or if the bank has since contradicted it.
+ProvenLimit? provenLimit(List<CardMove> moves, List<OwedMark> marks) {
+  ProvenLimit? proven;
+  int? left; // Available now, by the messages so far.
+  int saidAt = 0;
+  final List<OwedMark> bills = marks.where((OwedMark m) => !m.byUser).toList()
+    ..sort((OwedMark a, OwedMark b) => a.at.compareTo(b.at));
+  int next = 0;
+
+  void readBills(int until) {
+    for (; next < bills.length && bills[next].at < until; next++) {
+      final OwedMark b = bills[next];
+      if (left == null || b.paise <= 0 || b.at - saidAt > 35 * 24 * 60 * 60 * 1000) continue;
+      final int sum = b.paise + left;
+      if (sum > 0 && sum % _thousand == 0) proven = ProvenLimit(sum, b.at);
+    }
+  }
+
+  for (final CardMove m in moves) {
+    readBills(m.at);
+    final int? expected = left == null ? null : left - m._owes;
+    final int? said = m.availablePaise;
+    if (said == null) {
+      left = expected;
+      continue;
+    }
+    final ProvenLimit? was = proven;
+    if (was == null || said > was.paise) {
+      final int? jump = expected == null ? null : said - expected;
+      if (!m.isDebit && said > 0 && said % _thousand == 0) {
+        proven = ProvenLimit(said, m.at);
+      } else if (was != null && jump != null && jump > 0 && jump % _thousand == 0) {
+        proven = ProvenLimit(was.paise + jump, m.at);
+      } else {
+        proven = null;
+      }
+    }
+    left = said;
+    saidAt = m.at;
+  }
+  readBills(1 << 62);
+  return proven;
 }
 
 /// A spend whose message stated the available limit after it.

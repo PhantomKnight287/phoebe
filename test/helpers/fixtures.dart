@@ -52,22 +52,30 @@ List<String> checkFixture(ParserRegistry registry, Fixture f, String? parserId) 
   final Object? expect = f.meta['expect'];
   if (parserId == null || expect == null) {
     final String? ignored = f.meta['ignored'] as String?;
+    if (o is Billed) return <String>['${f.name}: should not be read, but ${o.parserId} did'];
     if (o is Parsed) return <String>['${f.name}: should not parse, but ${o.parserId} read it'];
     if (ignored != null && (o is! Ignored || o.reason != ignored)) {
       return <String>['${f.name}: expected ignore rule $ignored, got $o'];
     }
     return <String>[];
   }
+  if (o is Billed) {
+    if (o.parserId != parserId) return <String>['${f.name}: read by ${o.parserId}, expected $parserId'];
+    return _differences(f, expect as Map<String, Object?>, o.bill.toJson());
+  }
   if (o is! Parsed) return <String>['${f.name}: expected $parserId to parse it, got ${_describe(o)}'];
   if (o.parserId != parserId) return <String>['${f.name}: parsed by ${o.parserId}, expected $parserId'];
-  final Map<String, Object?> got = o.txn.toJson();
+  return _differences(f, expect as Map<String, Object?>, o.txn.toJson());
+}
+
+List<String> _differences(Fixture f, Map<String, Object?> expect, Map<String, Object?> got) {
   final List<String> problems = <String>[];
-  (expect as Map<String, Object?>).forEach((String k, Object? want) {
+  expect.forEach((String k, Object? want) {
     if (!got.containsKey(k)) {
       problems.add('${f.name}: unknown field $k');
       return;
     }
-    final Object? w = k == 'occurredAt' && want is String ? DateTime.parse(want).millisecondsSinceEpoch : want;
+    final Object? w = (k == 'occurredAt' || k == 'dueAt') && want is String ? DateTime.parse(want).millisecondsSinceEpoch : want;
     if (got[k] != w) problems.add('${f.name}: $k expected $w, got ${got[k]}');
   });
   return problems;
@@ -75,6 +83,7 @@ List<String> checkFixture(ParserRegistry registry, Fixture f, String? parserId) 
 
 String _describe(ParseOutcome o) => switch (o) {
       Parsed(:final String parserId) => 'Parsed($parserId)',
+      Billed(:final String parserId) => 'Billed($parserId)',
       Ignored(:final String reason) => 'Ignored($reason)',
       Unhandled(:final String error) => 'Unhandled($error)',
     };

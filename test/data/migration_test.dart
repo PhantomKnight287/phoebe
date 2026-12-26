@@ -159,4 +159,25 @@ void main() {
       await db.close();
     }
   });
+
+  test('v10 to v11: cards and shared limits stay as they were, and bills can be kept', () async {
+    final Directory tmp = Directory.systemTemp.createTempSync('phoebe_mig');
+    addTearDown(() => tmp.deleteSync(recursive: true));
+    final File f = File('${tmp.path}/db.sqlite');
+    final Database raw = sqlite3.open(f.path);
+    raw.execute(File('test/data/schemas/v10.sql').readAsStringSync());
+    raw.execute("INSERT INTO credit_lines (id, name, institution, limit_paise, created_at) VALUES (1, 'Mine', 'HDFC Bank', 1000000, 1)");
+    raw.execute("INSERT INTO accounts (id, name, type, last4, opening_balance_paise, credit_line_id) VALUES (1, 'Pixel', 'creditCard', '2809', 77, 1)");
+    raw.close();
+    for (int run = 0; run < 2; run++) {
+      final PhoebeDatabase db = PhoebeDatabase(NativeDatabase(f));
+      final Account a = await db.select(db.accounts).getSingle();
+      expect((a.name, a.openingBalancePaise, a.creditLineId, a.limitAt), ('Pixel', 77, 1, null));
+      final CreditLine l = await db.select(db.creditLines).getSingle();
+      expect((l.name, l.limitPaise, l.limitAt), ('Mine', 1000000, null));
+      await db.into(db.owedMarks).insert(OwedMarksCompanion.insert(accountId: 1, at: 1, owedPaise: 5));
+      if (run == 0) await db.customStatement('PRAGMA user_version = 10');
+      await db.close();
+    }
+  });
 }
