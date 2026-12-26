@@ -698,6 +698,7 @@ domain logic can be built against hand-written `ParsedTxn` objects).
   `origin`, **private**: this file and `docs/refs` hold real figures and card
   endings. The README's screenshots come from `test/screenshots` with invented
   data. Never put a phone's screenshot there.
+- 2026-12-26 Licence is **AGPL-3.0** (user). New dependencies must be compatible.
 - Never run several `flutter test` processes at once: they break each other's
   native libraries. One process with `-j 12` is as fast.
 

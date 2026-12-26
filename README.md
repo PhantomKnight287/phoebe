@@ -147,4 +147,6 @@ The `ios`, `web`, `macos`, `linux` and `windows` folders are Flutter's defaults 
 
 ## Licence
 
-None. This is a personal project, and all rights are reserved.
+[AGPL-3.0](LICENSE). You may use, change and share Phoebe, but a changed version you give to others, or let them use over a network, must come with its source under the same licence.
+
+Bank and shop logos and names belong to their owners. The Geist font has its own licence, in `assets/fonts/`.
