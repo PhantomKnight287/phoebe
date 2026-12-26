@@ -690,9 +690,9 @@ domain logic can be built against hand-written `ParsedTxn` objects).
     in `before-restore.db` for "Go back".
   - Android's own backup is now off: it would restore the database without its
     key, and Phoebe would not open.
-  - **To do on the phone, by the user:** set it up, save to Drive, see a weekly
-    run, and try a restore. Not yet seen: whether Drive lets Phoebe write to the
-    same file again (`placeLasts`).
+  - Set up by the user the same day: 1,931 payments, saved and read back, and the
+    place can be written again (`placeLasts`). Still to see: a weekly run and a
+    restore on the phone. The file is named `.db` since the first one.
   - Still open in M8: CSV export, statements (needs a PDF), onboarding.
 - Never run several `flutter test` processes at once: they break each other's
   native libraries. One process with `-j 12` is as fast.
