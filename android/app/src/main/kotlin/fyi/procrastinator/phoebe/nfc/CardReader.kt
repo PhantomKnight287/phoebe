@@ -1,0 +1,48 @@
+package fyi.procrastinator.phoebe.nfc
+
+import android.app.Activity
+import android.nfc.NfcAdapter
+import android.nfc.TagLostException
+import android.nfc.tech.IsoDep
+import java.io.IOException
+
+/** Listens for a card held to the phone while its screen is open. */
+class CardReader(private val activity: Activity, private val onResult: (Map<String, String?>) -> Unit) {
+    private val nfc: NfcAdapter? = NfcAdapter.getDefaultAdapter(activity)
+
+    fun start(): String {
+        val a = nfc ?: return "none"
+        if (!a.isEnabled) return "off"
+        a.enableReaderMode(
+            activity,
+            { tag -> onResult(read(IsoDep.get(tag))) },
+            NfcAdapter.FLAG_READER_NFC_A or NfcAdapter.FLAG_READER_NFC_B or NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK,
+            null,
+        )
+        return "ready"
+    }
+
+    fun stop() {
+        nfc?.disableReaderMode(activity)
+    }
+
+    private fun read(card: IsoDep?): Map<String, String?> {
+        if (card == null) return mapOf("error" to "not_a_card")
+        return try {
+            card.use {
+                it.connect()
+                it.timeout = 3000
+                EmvCard(it::transceive).read()
+            }
+        } catch (e: EmvCard.NotABankCard) {
+            mapOf("error" to "not_a_card")
+        } catch (e: TagLostException) {
+            mapOf("error" to "moved")
+        } catch (e: IOException) {
+            mapOf("error" to "moved")
+        } catch (e: Exception) {
+            // The kind only: a message could quote what the card sent.
+            mapOf("error" to "failed", "detail" to e.javaClass.simpleName)
+        }
+    }
+}

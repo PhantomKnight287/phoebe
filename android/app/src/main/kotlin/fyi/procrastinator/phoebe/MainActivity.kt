@@ -9,6 +9,7 @@ import android.view.WindowManager
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import fyi.procrastinator.phoebe.capture.SmsHistory
+import fyi.procrastinator.phoebe.nfc.CardReader
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -98,6 +99,18 @@ class MainActivity : FlutterFragmentActivity() {
                     else -> result.notImplemented()
                 }
             }
+        val nfc = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "fyi.procrastinator.phoebe/nfc")
+        val cards = CardReader(this) { found -> main.post { nfc.invokeMethod("card", found) } }
+        nfc.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "start" -> result.success(cards.start())
+                "stop" -> {
+                    cards.stop()
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, smsChannel)
             .setMethodCallHandler { call, result ->
                 when (call.method) {

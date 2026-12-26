@@ -641,6 +641,16 @@ domain logic can be built against hand-written `ParsedTxn` objects).
     It is a transfer, and no longer affects what is owed.
   - 3453's statement SMS has no total; its figure comes from payment messages.
 
+- 2026-12-26 **Tap a card, an experiment** on branch `nfc-card-test` (user said
+  yes to a test screen only): Settings > Developer > Tap a card. Reads last 4,
+  network, type and the chip's label; saves nothing. The full number must never
+  leave `nfc/EmvCard.kt` or be logged. Next: the user taps their cards. If most
+  read, build it into "+" (credit and debit forms); if not, drop the branch.
+  The bank is only known by matching the last 4 to an account: there is no list
+  of card prefixes, and none may be made up.
+- Never run several `flutter test` processes at once: they break each other's
+  native libraries. One process with `-j 12` is as fast.
+
 ## Repo map
 
 ```

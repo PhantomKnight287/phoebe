@@ -16,6 +16,7 @@ import '../../ui/widgets/raised.dart';
 import '../../data/db/erase.dart';
 import '../../data/inbox/axio_import.dart';
 import '../categories/categories_screen.dart';
+import '../accounts/nfc_test_screen.dart';
 import '../debug_inbox/debug_inbox_screen.dart';
 import '../email/email_screen.dart';
 import '../transactions/note_sheet.dart';
@@ -130,6 +131,14 @@ class SettingsScreen extends ConsumerWidget {
               caption: 'Messages no parser could read. Copy them to send as samples.',
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(builder: (_) => const DebugInboxScreen()),
+              ),
+            ),
+            const SizedBox(height: 10),
+            _NavRow(
+              label: 'Tap a card (test)',
+              caption: 'Checks which of your cards the phone can read.',
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const NfcTestScreen()),
               ),
             ),
             const SizedBox(height: 10),
