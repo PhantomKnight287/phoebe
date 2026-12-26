@@ -581,7 +581,8 @@ void main() {
     await wait();
     await tester.tap(find.text('New category').hitTestable());
     await wait();
-    await tester.enterText(find.byType(TextField).last, 'Pets');
+    await tester.enterText(
+        find.descendant(of: find.byType(CategoryFormScreen), matching: find.byType(TextField)).first, 'Pets');
     await tester.testTextInput.receiveAction(TextInputAction.done); // the keyboard goes away
     await wait();
     final Finder save = find.text('Add category');

@@ -709,6 +709,14 @@ domain logic can be built against hand-written `ParsedTxn` objects).
     then parsers from those real examples. Package names were checked on the phone.
   - Statements: waiting for the user's PDFs and their passwords. Read them with
     Android's `PdfRenderer`; Syncfusion's licence does not fit the AGPL.
+- 2026-12-26 (user requests) A rule opens on every payment it is about
+  (`RulePage`). Built-in names open too, and can be added to: a `words` rule
+  (whole words, priority -1, so a rule for one payee wins). Categories have an
+  optional description (schema v12), 158 icons in groups with search
+  (`iconGroups`; never remove one), and a small plus instead of a big button.
+  Days of another year show the year everywhere.
+- A migration step must not read a table through drift's classes: they know
+  columns that later steps add. Use plain SQL.
 - Never run several `flutter test` processes at once: they break each other's
   native libraries. One process with `-j 12` is as fast.
 

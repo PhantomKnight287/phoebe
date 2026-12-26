@@ -2712,6 +2712,18 @@ class $CategoriesTable extends Categories
     ),
     defaultValue: const Constant(true),
   );
+  static const VerificationMeta _descriptionMeta = const VerificationMeta(
+    'description',
+  );
+  @override
+  late final GeneratedColumn<String> description = GeneratedColumn<String>(
+    'description',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
   static const VerificationMeta _seedKeyMeta = const VerificationMeta(
     'seedKey',
   );
@@ -2743,6 +2755,7 @@ class $CategoriesTable extends Categories
     colorToken,
     parentId,
     countsAsSpend,
+    description,
     seedKey,
     sortOrder,
   ];
@@ -2800,6 +2813,15 @@ class $CategoriesTable extends Categories
         ),
       );
     }
+    if (data.containsKey('description')) {
+      context.handle(
+        _descriptionMeta,
+        description.isAcceptableOrUnknown(
+          data['description']!,
+          _descriptionMeta,
+        ),
+      );
+    }
     if (data.containsKey('seed_key')) {
       context.handle(
         _seedKeyMeta,
@@ -2845,6 +2867,10 @@ class $CategoriesTable extends Categories
         DriftSqlType.bool,
         data['${effectivePrefix}counts_as_spend'],
       )!,
+      description: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}description'],
+      )!,
       seedKey: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}seed_key'],
@@ -2870,6 +2896,9 @@ class Category extends DataClass implements Insertable<Category> {
   final int? parentId;
   final bool countsAsSpend;
 
+  /// What belongs here, in the user's words; may be empty (v12).
+  final String description;
+
   /// The built-in category this started as (its seed name), so merchant
   /// rules still find it after a rename. Null for the user's own (v3).
   final String? seedKey;
@@ -2881,6 +2910,7 @@ class Category extends DataClass implements Insertable<Category> {
     required this.colorToken,
     this.parentId,
     required this.countsAsSpend,
+    required this.description,
     this.seedKey,
     required this.sortOrder,
   });
@@ -2895,6 +2925,7 @@ class Category extends DataClass implements Insertable<Category> {
       map['parent_id'] = Variable<int>(parentId);
     }
     map['counts_as_spend'] = Variable<bool>(countsAsSpend);
+    map['description'] = Variable<String>(description);
     if (!nullToAbsent || seedKey != null) {
       map['seed_key'] = Variable<String>(seedKey);
     }
@@ -2912,6 +2943,7 @@ class Category extends DataClass implements Insertable<Category> {
           ? const Value.absent()
           : Value(parentId),
       countsAsSpend: Value(countsAsSpend),
+      description: Value(description),
       seedKey: seedKey == null && nullToAbsent
           ? const Value.absent()
           : Value(seedKey),
@@ -2931,6 +2963,7 @@ class Category extends DataClass implements Insertable<Category> {
       colorToken: serializer.fromJson<String>(json['colorToken']),
       parentId: serializer.fromJson<int?>(json['parentId']),
       countsAsSpend: serializer.fromJson<bool>(json['countsAsSpend']),
+      description: serializer.fromJson<String>(json['description']),
       seedKey: serializer.fromJson<String?>(json['seedKey']),
       sortOrder: serializer.fromJson<int>(json['sortOrder']),
     );
@@ -2945,6 +2978,7 @@ class Category extends DataClass implements Insertable<Category> {
       'colorToken': serializer.toJson<String>(colorToken),
       'parentId': serializer.toJson<int?>(parentId),
       'countsAsSpend': serializer.toJson<bool>(countsAsSpend),
+      'description': serializer.toJson<String>(description),
       'seedKey': serializer.toJson<String?>(seedKey),
       'sortOrder': serializer.toJson<int>(sortOrder),
     };
@@ -2957,6 +2991,7 @@ class Category extends DataClass implements Insertable<Category> {
     String? colorToken,
     Value<int?> parentId = const Value.absent(),
     bool? countsAsSpend,
+    String? description,
     Value<String?> seedKey = const Value.absent(),
     int? sortOrder,
   }) => Category(
@@ -2966,6 +3001,7 @@ class Category extends DataClass implements Insertable<Category> {
     colorToken: colorToken ?? this.colorToken,
     parentId: parentId.present ? parentId.value : this.parentId,
     countsAsSpend: countsAsSpend ?? this.countsAsSpend,
+    description: description ?? this.description,
     seedKey: seedKey.present ? seedKey.value : this.seedKey,
     sortOrder: sortOrder ?? this.sortOrder,
   );
@@ -2981,6 +3017,9 @@ class Category extends DataClass implements Insertable<Category> {
       countsAsSpend: data.countsAsSpend.present
           ? data.countsAsSpend.value
           : this.countsAsSpend,
+      description: data.description.present
+          ? data.description.value
+          : this.description,
       seedKey: data.seedKey.present ? data.seedKey.value : this.seedKey,
       sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
     );
@@ -2995,6 +3034,7 @@ class Category extends DataClass implements Insertable<Category> {
           ..write('colorToken: $colorToken, ')
           ..write('parentId: $parentId, ')
           ..write('countsAsSpend: $countsAsSpend, ')
+          ..write('description: $description, ')
           ..write('seedKey: $seedKey, ')
           ..write('sortOrder: $sortOrder')
           ..write(')'))
@@ -3009,6 +3049,7 @@ class Category extends DataClass implements Insertable<Category> {
     colorToken,
     parentId,
     countsAsSpend,
+    description,
     seedKey,
     sortOrder,
   );
@@ -3022,6 +3063,7 @@ class Category extends DataClass implements Insertable<Category> {
           other.colorToken == this.colorToken &&
           other.parentId == this.parentId &&
           other.countsAsSpend == this.countsAsSpend &&
+          other.description == this.description &&
           other.seedKey == this.seedKey &&
           other.sortOrder == this.sortOrder);
 }
@@ -3033,6 +3075,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
   final Value<String> colorToken;
   final Value<int?> parentId;
   final Value<bool> countsAsSpend;
+  final Value<String> description;
   final Value<String?> seedKey;
   final Value<int> sortOrder;
   const CategoriesCompanion({
@@ -3042,6 +3085,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
     this.colorToken = const Value.absent(),
     this.parentId = const Value.absent(),
     this.countsAsSpend = const Value.absent(),
+    this.description = const Value.absent(),
     this.seedKey = const Value.absent(),
     this.sortOrder = const Value.absent(),
   });
@@ -3052,6 +3096,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
     required String colorToken,
     this.parentId = const Value.absent(),
     this.countsAsSpend = const Value.absent(),
+    this.description = const Value.absent(),
     this.seedKey = const Value.absent(),
     this.sortOrder = const Value.absent(),
   }) : name = Value(name),
@@ -3064,6 +3109,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
     Expression<String>? colorToken,
     Expression<int>? parentId,
     Expression<bool>? countsAsSpend,
+    Expression<String>? description,
     Expression<String>? seedKey,
     Expression<int>? sortOrder,
   }) {
@@ -3074,6 +3120,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
       if (colorToken != null) 'color_token': colorToken,
       if (parentId != null) 'parent_id': parentId,
       if (countsAsSpend != null) 'counts_as_spend': countsAsSpend,
+      if (description != null) 'description': description,
       if (seedKey != null) 'seed_key': seedKey,
       if (sortOrder != null) 'sort_order': sortOrder,
     });
@@ -3086,6 +3133,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
     Value<String>? colorToken,
     Value<int?>? parentId,
     Value<bool>? countsAsSpend,
+    Value<String>? description,
     Value<String?>? seedKey,
     Value<int>? sortOrder,
   }) {
@@ -3096,6 +3144,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
       colorToken: colorToken ?? this.colorToken,
       parentId: parentId ?? this.parentId,
       countsAsSpend: countsAsSpend ?? this.countsAsSpend,
+      description: description ?? this.description,
       seedKey: seedKey ?? this.seedKey,
       sortOrder: sortOrder ?? this.sortOrder,
     );
@@ -3122,6 +3171,9 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
     if (countsAsSpend.present) {
       map['counts_as_spend'] = Variable<bool>(countsAsSpend.value);
     }
+    if (description.present) {
+      map['description'] = Variable<String>(description.value);
+    }
     if (seedKey.present) {
       map['seed_key'] = Variable<String>(seedKey.value);
     }
@@ -3140,6 +3192,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
           ..write('colorToken: $colorToken, ')
           ..write('parentId: $parentId, ')
           ..write('countsAsSpend: $countsAsSpend, ')
+          ..write('description: $description, ')
           ..write('seedKey: $seedKey, ')
           ..write('sortOrder: $sortOrder')
           ..write(')'))
@@ -11219,6 +11272,7 @@ typedef $$CategoriesTableCreateCompanionBuilder = CategoriesCompanion Function({
   required String colorToken,
   Value<int?> parentId,
   Value<bool> countsAsSpend,
+  Value<String> description,
   Value<String?> seedKey,
   Value<int> sortOrder,
 });
@@ -11229,6 +11283,7 @@ typedef $$CategoriesTableUpdateCompanionBuilder = CategoriesCompanion Function({
   Value<String> colorToken,
   Value<int?> parentId,
   Value<bool> countsAsSpend,
+  Value<String> description,
   Value<String?> seedKey,
   Value<int> sortOrder,
 });
@@ -11361,6 +11416,11 @@ class $$CategoriesTableFilterComposer
 
   ColumnFilters<bool> get countsAsSpend => $composableBuilder(
     column: $table.countsAsSpend,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get description => $composableBuilder(
+    column: $table.description,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -11532,6 +11592,11 @@ class $$CategoriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get seedKey => $composableBuilder(
     column: $table.seedKey,
     builder: (column) => ColumnOrderings(column),
@@ -11591,6 +11656,11 @@ class $$CategoriesTableAnnotationComposer
 
   GeneratedColumn<bool> get countsAsSpend => $composableBuilder(
     column: $table.countsAsSpend,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get description => $composableBuilder(
+    column: $table.description,
     builder: (column) => column,
   );
 
@@ -11764,6 +11834,7 @@ class $$CategoriesTableTableManager
                 Value<String> colorToken = const Value.absent(),
                 Value<int?> parentId = const Value.absent(),
                 Value<bool> countsAsSpend = const Value.absent(),
+                Value<String> description = const Value.absent(),
                 Value<String?> seedKey = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
               }) => CategoriesCompanion(
@@ -11773,6 +11844,7 @@ class $$CategoriesTableTableManager
                 colorToken: colorToken,
                 parentId: parentId,
                 countsAsSpend: countsAsSpend,
+                description: description,
                 seedKey: seedKey,
                 sortOrder: sortOrder,
               ),
@@ -11784,6 +11856,7 @@ class $$CategoriesTableTableManager
                 required String colorToken,
                 Value<int?> parentId = const Value.absent(),
                 Value<bool> countsAsSpend = const Value.absent(),
+                Value<String> description = const Value.absent(),
                 Value<String?> seedKey = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
               }) => CategoriesCompanion.insert(
@@ -11793,6 +11866,7 @@ class $$CategoriesTableTableManager
                 colorToken: colorToken,
                 parentId: parentId,
                 countsAsSpend: countsAsSpend,
+                description: description,
                 seedKey: seedKey,
                 sortOrder: sortOrder,
               ),

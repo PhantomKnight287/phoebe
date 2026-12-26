@@ -92,6 +92,9 @@ class Categories extends Table {
   IntColumn get parentId => integer().nullable().references(Categories, #id)();
   BoolColumn get countsAsSpend => boolean().withDefault(const Constant(true))();
 
+  /// What belongs here, in the user's words; may be empty (v12).
+  TextColumn get description => text().withDefault(const Constant(''))();
+
   /// The built-in category this started as (its seed name), so merchant
   /// rules still find it after a rename. Null for the user's own (v3).
   TextColumn get seedKey => text().nullable()();

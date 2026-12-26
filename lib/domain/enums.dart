@@ -14,7 +14,7 @@ enum TransferType { ccBill, selfTransfer, walletTopup, refund }
 
 enum MatchedBy { auto, user }
 
-enum RuleMatchType { exact, prefix, contains, regex, vpa }
+enum RuleMatchType { exact, prefix, contains, regex, vpa, words }
 
 enum RuleOrigin { seed, user }
 

@@ -35,6 +35,7 @@ void main() {
     expect(dayLabel(fromIst(2026, 12, 20, 1), now), 'Today');
     expect(dayLabel(fromIst(2026, 12, 19, 23, 59), now), 'Yesterday');
     expect(dayLabel(fromIst(2026, 12, 14, 13), now), 'Mon, 14 Dec');
+    expect(dayLabel(fromIst(2025, 12, 14, 13), now), 'Sun, 14 Dec 2025');
     expect(timeLabel(fromIst(2026, 12, 20, 17, 40)), '5:40 pm');
     expect(whenLabel(fromIst(2026, 12, 20, 21, 41), now), 'Today, 9:41 pm');
     expect(whenLabel(fromIst(2026, 12, 19, 14, 34), now), 'Yesterday, 2:34 pm');

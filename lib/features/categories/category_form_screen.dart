@@ -25,6 +25,7 @@ class CategoryFormScreen extends ConsumerStatefulWidget {
 
 class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
   final TextEditingController _name = TextEditingController();
+  final TextEditingController _description = TextEditingController();
   late String _icon;
   late String _color;
   late bool _countsAsSpend;
@@ -37,6 +38,7 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
     super.initState();
     final Category? c = widget.existing;
     _name.text = c?.name ?? '';
+    _description.text = c?.description ?? '';
     _icon = c?.icon ?? 'tag';
     _color = c?.colorToken ?? 'sky';
     _countsAsSpend = c?.countsAsSpend ?? true;
@@ -45,6 +47,7 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
   @override
   void dispose() {
     _name.dispose();
+    _description.dispose();
     super.dispose();
   }
 
@@ -54,9 +57,11 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
       final int id;
       if (_editing) {
         id = widget.existing!.id;
-        await repo.update(id, name: _name.text, icon: _icon, colorToken: _color, countsAsSpend: _countsAsSpend);
+        await repo.update(id,
+            name: _name.text, icon: _icon, colorToken: _color, countsAsSpend: _countsAsSpend, description: _description.text);
       } else {
-        id = await repo.add(name: _name.text, icon: _icon, colorToken: _color, countsAsSpend: _countsAsSpend);
+        id = await repo.add(
+            name: _name.text, icon: _icon, colorToken: _color, countsAsSpend: _countsAsSpend, description: _description.text);
       }
       await Haptics.success();
       if (mounted) Navigator.of(context).pop(id);
@@ -119,6 +124,13 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
             ),
             const SizedBox(height: 20),
             PhoebeTextField(controller: _name, label: 'Name', hint: 'e.g. Pets', maxLength: 30),
+            const SizedBox(height: 14),
+            PhoebeTextField(
+              controller: _description,
+              label: 'Description (optional)',
+              hint: 'e.g. Food, vet and toys',
+              maxLength: 80,
+            ),
             const SizedBox(height: 14),
             LookPicker(
               icon: _icon,

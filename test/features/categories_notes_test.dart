@@ -46,27 +46,38 @@ void main() {
   testWidgets('a custom category can be added from the Categories screen', (WidgetTester tester) async {
     await pumpHome(tester, (_) => const CategoriesScreen());
     expect(find.text('Food & Dining'), findsOneWidget);
-    await tester.tap(find.text('Add category'));
+    expect(find.text('Add category'), findsNothing, reason: 'a small plus at the top, not a big button');
+    await tester.tap(find.bySemanticsLabel('Add category'));
     await settle(tester);
-    await tester.enterText(find.byType(TextField), 'Pets');
+    await tester.enterText(find.byType(TextField).first, 'Pets');
+    await tester.enterText(find.byType(TextField).last, 'Food,  vet and toys ');
     final Finder formList =
         find.descendant(of: find.byType(CategoryFormScreen), matching: find.byType(Scrollable)).first;
-    await tester.scrollUntilVisible(find.bySemanticsLabel('dog'), 100, scrollable: formList);
-    await Scrollable.ensureVisible(tester.element(find.bySemanticsLabel('dog')), alignment: 0.5);
-    await tester.pumpAndSettle();
-    await tester.tap(find.bySemanticsLabel('dog'));
+    await tester.scrollUntilVisible(find.text('All icons'), 100, scrollable: formList);
+    await tester.ensureVisible(find.text('All icons'));
     await tester.pump();
+    await tester.tap(find.text('All icons'));
+    await settle(tester);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.enterText(find.byType(TextField).last, 'paw');
+    await tester.pump();
+    await tester.tap(find.bySemanticsLabel('paw-print'));
+    await settle(tester);
+    await tester.pump(const Duration(milliseconds: 400));
     final Finder save = find.descendant(of: find.byType(CategoryFormScreen), matching: find.text('Add category'));
     await tester.scrollUntilVisible(save, 200, scrollable: formList);
+    await tester.ensureVisible(save);
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(save);
     await settle(tester);
     late List<Category> all;
     await tester.runAsync(() async => all = await CategoriesRepository(db).all());
     final Category pets = all.firstWhere((Category c) => c.name == 'Pets');
-    expect(pets.icon, 'dog');
+    expect((pets.icon, pets.description), ('paw-print', 'Food, vet and toys'));
     await tester.scrollUntilVisible(find.text('Pets'), 200,
         scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first);
     expect(find.text('Pets'), findsOneWidget, reason: 'listed after saving');
+    expect(find.text('Food, vet and toys'), findsOneWidget);
     await teardown(tester);
   });
 

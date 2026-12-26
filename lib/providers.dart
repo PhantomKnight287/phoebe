@@ -31,6 +31,7 @@ import 'data/repositories/transactions_repository.dart';
 import 'data/repositories/transfers_repository.dart';
 import 'data/repositories/transit_repository.dart';
 import 'platform/card_reader.dart';
+import 'domain/categorize/categorizer.dart';
 import 'domain/brands.dart';
 import 'domain/enums.dart';
 import 'domain/parsing/parsers/all.dart';
@@ -60,8 +61,20 @@ final FutureProvider<bool> noteAccessProvider =
 final FutureProvider<List<NoteApp>> noteAppsProvider =
     FutureProvider<List<NoteApp>>((Ref ref) => ref.watch(noteCaptureProvider).apps());
 
-final StreamProvider<List<RuleView>> rulesProvider =
-    StreamProvider<List<RuleView>>((Ref ref) => ref.watch(categorizationRepositoryProvider).watchRules());
+/// How many payments each built-in name has sorted, by name.
+final builtInCountsProvider = Provider.autoDispose<Map<String, int>>((Ref ref) {
+  final Map<String, String?> known = <String, String?>{};
+  final Map<String, int> out = <String, int>{};
+  for (final TxnView v in ref.watch(allTransactionsProvider).value ?? const <TxnView>[]) {
+    final String? name = known.putIfAbsent('${v.txn.merchantRaw}\n${v.txn.counterpartyVpa}',
+        () => Categorizer.builtInFor(v.txn.merchantRaw, v.txn.counterpartyVpa)?.pattern);
+    if (name != null) out[name] = (out[name] ?? 0) + 1;
+  }
+  return out;
+});
+
+// Counted again each time it is opened.
+final rulesProvider = StreamProvider.autoDispose<List<RuleView>>((Ref ref) => ref.watch(categorizationRepositoryProvider).watchRules());
 
 final Provider<FileSaver> fileSaverProvider = Provider<FileSaver>((Ref ref) => const MethodChannelFileSaver());
 

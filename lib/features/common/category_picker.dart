@@ -50,6 +50,7 @@ Future<CategoryChoice?> pickCategory(
         PickerOption<int>(
           value: c.id,
           label: c.name,
+          subtitle: c.description.isEmpty ? null : c.description,
           leading: CategoryIconButton(icon: categoryIcon(c.icon), color: t.category(c.colorToken), size: 36),
         ),
     ],

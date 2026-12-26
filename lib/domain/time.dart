@@ -62,13 +62,16 @@ class ClockStyle {
 String timeLabel(int utcMs) =>
     DateFormat(ClockStyle.current.use24Hour ? 'HH:mm' : 'h:mm a').format(istWall(utcMs)).toLowerCase();
 
-/// "Today", "Yesterday", otherwise "Sat, 14 Dec".
+/// "Today", "Yesterday", otherwise "Sat, 14 Dec", with the year when it is
+/// not this one.
 String dayLabel(int utcMs, int nowMs) {
   final int today = istStartOfDay(nowMs);
   final int day = istStartOfDay(utcMs);
   if (day == today) return 'Today';
   if (day == today - dayMs) return 'Yesterday';
-  return '${DateFormat('EEE').format(istWall(utcMs))}, ${dayMonthLabel(utcMs)}';
+  final DateTime d = istWall(utcMs);
+  // Without its year, a day of another year would be taken for this one.
+  return '${DateFormat('EEE').format(d)}, ${d.year == istWall(nowMs).year ? dayMonthLabel(utcMs) : fullDateLabel(utcMs)}';
 }
 
 /// "Today, 9:41 pm" / "19 Dec, 14:34".
