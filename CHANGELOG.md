@@ -1,5 +1,36 @@
 # Changelog
 
+## Cards, metro, email and backup (2026-12-26)
+
+- **Credit cards:** what is owed starts from the bank's latest bill or available limit. Bills are read, limits update themselves on proof, and with nothing reliable there is no number (schema v11).
+- **Adding accounts** asks what it is first. A debit card is only a number and a bank account.
+- **Tap a card** to add it. A One Pune metro card brings its rides and balance; recharges are transfers and only their fee is spending.
+- **HDFC Pixel emails:** spends, payments and bills, from a second address.
+- **Backup:** one file locked with a password, kept up to date every week, and restore with a way back. Android's own backup is off.
+- Payments are shown to the paisa; only totals from 1,000 rupees up are rounded.
+
+## M7 and M7A: Insights, widgets, groups and funds (2026-12-25)
+
+- Monthly budgets, spending by month and category, four home screen widgets.
+- Groups and trips, funds, and payments that count in another month or over several.
+- New flat look, logos for banks and shops, showcase mode, exchange rates for foreign payments.
+
+## M6: Bank emails (2026-12-25)
+
+- Alerts over IMAP, read-only, from several mailboxes. Only emails the bank signed are read.
+
+## M5: Transfers and credit cards (2026-12-23)
+
+- Bill payments, transfers between own accounts and refunds are matched, and can be undone. Cards can share a limit.
+
+## M4: Categories (2026-12-23)
+
+- Known shops sort themselves, choices are remembered, and unknown ones are asked about in Review and in a notification.
+
+## M2: SMS (2026-12-22)
+
+- Capture with the app closed, import of past SMS, HDFC, Axis and PayZapp formats, duplicates merged, Axio import, debug inbox.
+
 ## M1: Data layer and manual entry (2026-12-21)
 
 Built

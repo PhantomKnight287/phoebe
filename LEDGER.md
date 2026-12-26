@@ -694,6 +694,10 @@ domain logic can be built against hand-written `ParsedTxn` objects).
     place can be written again (`placeLasts`). Still to see: a weekly run and a
     restore on the phone. The file is named `.db` since the first one.
   - Still open in M8: CSV export, statements (needs a PDF), onboarding.
+- 2026-12-26 Code is on the user's Ghost (their GitHub-compatible host), remote
+  `origin`, **private**: this file and `docs/refs` hold real figures and card
+  endings. The README's screenshots come from `test/screenshots` with invented
+  data. Never put a phone's screenshot there.
 - Never run several `flutter test` processes at once: they break each other's
   native libraries. One process with `-j 12` is as fast.
 
