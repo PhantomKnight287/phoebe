@@ -691,8 +691,7 @@ domain logic can be built against hand-written `ParsedTxn` objects).
   - Android's own backup is now off: it would restore the database without its
     key, and Phoebe would not open.
   - Set up by the user the same day: 1,931 payments, saved and read back, and the
-    place can be written again (`placeLasts`). Still to see: a weekly run and a
-    restore on the phone. The file is named `.db` since the first one.
+    place can be written again (`placeLasts`). Still to see: a weekly run. The file is named `.db` since the first one.
   - Still open in M8: CSV export, statements (needs a PDF), onboarding.
 - 2026-12-26 Code is on the user's Ghost (their GitHub-compatible host), remote
   `origin`, and **public**: the user was shown what that exposes (this file,
@@ -732,6 +731,8 @@ domain logic can be built against hand-written `ParsedTxn` objects).
 - 2026-12-26 **Restore froze in 0.1.0** on the user's phone: `PhoebeDatabase.close()`
   never finishes while screens listen. Fixed in 0.1.1: never close it; copy the
   file under a write lock, prepare the swap, restart. A test keeps streams open.
+  The user then restored 1,931 payments in 11 accounts on the phone. Releases
+  v0.1.0 (cannot restore) and v0.1.1 are on Ghost.
   The phone now runs the release-signed Phoebe, so build for it normally
   (`--split-per-abi`, arm64) and no longer with `PHOEBE_DEBUG_SIGNED`.
 - Never run several `flutter test` processes at once: they break each other's
