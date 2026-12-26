@@ -17,7 +17,7 @@ Future<Map<String, Object?>> widgetData(
   required int Function(Category?) colour,
 }) async {
   final bool showcase = await SettingsRepository(db).getBool(SettingsRepository.showcaseKey);
-  String rupees(int paise) => showcase ? maskedAmount : formatRupees((paise / 100).round() * 100);
+  String rupees(int paise) => showcase ? maskedAmount : formatRupees(withoutNoise(paise));
   final TransactionsRepository txns = TransactionsRepository(db);
   final MonthRange month = MonthRange.containing(now);
   final int spent = (await txns.watchMonthlySpend(<MonthRange>[month]).first).single;

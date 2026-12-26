@@ -28,7 +28,7 @@ class AmountText extends StatelessWidget {
   final bool credit;
   final bool forcePaise;
 
-  /// Rounded to rupees, for lists and totals. Details show the paise.
+  /// For totals and balances, see [withoutNoise]. A payment is always exact.
   final bool whole;
   final Color? color;
 
@@ -40,7 +40,7 @@ class AmountText extends StatelessWidget {
     final TextStyle base = (style ?? PhoebeText.amount(t));
     final String text = hide
         ? (credit ? '+$maskedAmount' : maskedAmount)
-        : '${credit ? '+' : ''}${showRupees(whole ? (paise / 100).round() * 100 : paise, forcePaise: forcePaise)}';
+        : '${credit ? '+' : ''}${showRupees(whole ? withoutNoise(paise) : paise, forcePaise: forcePaise)}';
     return Text(
       text,
       style: base.copyWith(

@@ -273,6 +273,6 @@ class CountingHero extends StatelessWidget {
         tween: Tween<double>(begin: paise.toDouble(), end: paise.toDouble()),
         duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 500),
         curve: Curves.easeOutCubic,
-        builder: (_, double v, _) => HeroAmount(v.round()),
+        builder: (_, double v, _) => HeroAmount(v == paise ? paise : (v / 100).round() * 100), // No paise flickering by.
       );
 }

@@ -12,6 +12,10 @@ final NumberFormat _withPaise = NumberFormat.currency(
   decimalDigits: 2,
 );
 
+/// For totals: paise are noise from 1,000 rupees up. Below that they are kept,
+/// or two rides of 22.50 read as 23 and 23 making 45.
+int withoutNoise(int paise) => paise.abs() < 100000 ? paise : (paise / 100).round() * 100;
+
 /// Formats [paise] as Indian rupees, e.g. 12345600 -> ₹1,23,456.
 /// Paise are shown only when non-zero, or when [forcePaise] is true.
 String formatRupees(int paise, {bool forcePaise = false}) {

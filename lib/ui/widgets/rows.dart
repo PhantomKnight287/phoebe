@@ -79,7 +79,6 @@ class TxnRow extends StatelessWidget {
       credit: credit && !transfer,
       sensitive: sensitive,
       color: transfer ? t.textSecondary : null,
-      whole: true,
       style: PhoebeText.amount(t).copyWith(fontSize: 15),
     );
     return GestureDetector(
@@ -146,7 +145,7 @@ class DayHeader extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: <Widget>[
           Text(label, style: s),
-          if (totalPaise != null) AmountText(totalPaise!, style: s, whole: true),
+          if (totalPaise != null) AmountText(totalPaise!, style: s),
         ],
       ),
     );

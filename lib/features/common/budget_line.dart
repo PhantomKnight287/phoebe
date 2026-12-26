@@ -12,7 +12,7 @@ import '../../ui/widgets/charts.dart';
 import '../transactions/note_sheet.dart';
 import '../../ui/showcase.dart';
 
-String _whole(int paise) => showRupees((paise / 100).round() * 100);
+String _whole(int paise) => showRupees(withoutNoise(paise));
 
 /// "₹3,312 left of ₹10,000", or "₹500 over ₹10,000".
 String budgetLabel(BudgetStatus b) =>

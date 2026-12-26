@@ -2,6 +2,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:phoebe/domain/money.dart';
 
 void main() {
+  test('totals drop paise only from 1,000 rupees up', () {
+    expect(<int>[2250, 99999, 100049, 100050, -2250].map(withoutNoise), <int>[2250, 99999, 100000, 100100, -2250]);
+  });
+
   parseTests();
   test('uses Indian digit grouping', () {
     expect(formatRupees(12345600), '₹1,23,456');

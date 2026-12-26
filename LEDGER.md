@@ -660,6 +660,10 @@ domain logic can be built against hand-written `ParsedTxn` objects).
     tap. Unknown cards are ignored in silence (cards in the phone's case).
   - Fee 1.8% up to 12 rupees plus GST, from HDFC's and Pune Metro's pages; the
     18% GST is assumed. Editable in the wallet's form.
+- 2026-12-26 (user: "22.5 is rounded off to 23"): **payments and day totals are
+  always exact.** Other totals and balances drop paise only from 1,000 rupees up
+  (`withoutNoise`). This replaces "whole rupees in lists" of 2026-12-25.
+  The first tap of the real metro card in the finished app worked.
 - Never run several `flutter test` processes at once: they break each other's
   native libraries. One process with `-j 12` is as fast.
 
