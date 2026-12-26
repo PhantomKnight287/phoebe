@@ -695,9 +695,10 @@ domain logic can be built against hand-written `ParsedTxn` objects).
     restore on the phone. The file is named `.db` since the first one.
   - Still open in M8: CSV export, statements (needs a PDF), onboarding.
 - 2026-12-26 Code is on the user's Ghost (their GitHub-compatible host), remote
-  `origin`, **private**: this file and `docs/refs` hold real figures and card
-  endings. The README's screenshots come from `test/screenshots` with invented
-  data. Never put a phone's screenshot there.
+  `origin`, and **public**: the user was shown what that exposes (this file,
+  `docs/refs`, card endings, ride times, their address on commits) and chose it.
+  Still never commit passwords, keys, full card numbers or real message dumps.
+  The README's screenshots come from `test/screenshots` with invented data.
 - 2026-12-26 Licence is **AGPL-3.0** (user). New dependencies must be compatible.
 - 2026-12-26 **The rest of the list** (branch `finish-the-list`).
   - CSV export (`domain/export/csv.dart`, `data/csv_export.dart`): needs the
