@@ -24,6 +24,7 @@ import '../../ui/widgets/privacy.dart';
 import '../../ui/widgets/raised.dart';
 import '../../ui/widgets/rows.dart';
 import '../categories/category_form_screen.dart';
+import '../common/category_icon.dart';
 import '../common/account_logo.dart';
 import '../common/counts_in_picker.dart';
 import '../common/image_sheet.dart';
@@ -468,7 +469,7 @@ class _Hero extends StatelessWidget {
                 ),
                 const SizedBox(width: 4),
               ] else if (!transfer && shopOf(view) != null) ...<Widget>[
-                VendorLogo(view, size: 40, fallback: CategoryIconButton(icon: txnIcon(view), color: colour, square: true)),
+                VendorLogo(view, size: 40, fallback: TxnIcon(view, size: 40, square: true)),
                 const SizedBox(width: 12),
               ],
               Flexible(
@@ -516,11 +517,9 @@ class _Hero extends StatelessWidget {
             RaisedPill(
               label: view.category?.name ?? 'Choose category',
               accent: unsorted,
-              leading: Icon(
-                unsorted ? LucideIcons.tag : txnIcon(view),
-                size: 16,
-                color: unsorted ? t.accent : colour,
-              ),
+              leading: unsorted || view.category == null
+                  ? Icon(unsorted ? LucideIcons.tag : txnIcon(view), size: 16, color: unsorted ? t.accent : colour)
+                  : CategoryGlyph(view.category!),
               onTap: onCategory,
             ),
           ],

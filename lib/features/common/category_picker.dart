@@ -8,6 +8,7 @@ import '../../ui/theme/tokens.dart';
 import '../../ui/widgets/picker.dart';
 import '../../ui/widgets/rows.dart';
 import '../categories/category_form_screen.dart';
+import 'category_icon.dart';
 
 /// What the user picked. A null [id] is an explicit "No category".
 class CategoryChoice {
@@ -51,7 +52,7 @@ Future<CategoryChoice?> pickCategory(
           value: c.id,
           label: c.name,
           subtitle: c.description.isEmpty ? null : c.description,
-          leading: CategoryIconButton(icon: categoryIcon(c.icon), color: t.category(c.colorToken), size: 36),
+          leading: CategoryIcon(c),
         ),
     ],
   );

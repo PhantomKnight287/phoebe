@@ -14,6 +14,7 @@ import '../../ui/widgets/keys.dart';
 import '../../ui/widgets/raised.dart';
 import '../../ui/widgets/rows.dart';
 import '../../ui/widgets/sheet.dart';
+import '../common/category_icon.dart';
 import '../common/look_picker.dart';
 
 /// Add or edit a group: some categories together, or a trip between dates.
@@ -192,11 +193,9 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
                       child: RaisedPill(
                         label: c.name,
                         accent: _cats.contains(c.id),
-                        leading: Icon(
-                          _cats.contains(c.id) ? LucideIcons.check : categoryIcon(c.icon),
-                          size: 16,
-                          color: _cats.contains(c.id) ? t.accent : t.category(c.colorToken),
-                        ),
+                        leading: _cats.contains(c.id)
+                            ? Icon(LucideIcons.check, size: 16, color: t.accent)
+                            : CategoryGlyph(c),
                         onTap: () => setState(() => _cats.contains(c.id) ? _cats.remove(c.id) : _cats.add(c.id)),
                       ),
                     ),

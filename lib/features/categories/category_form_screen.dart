@@ -2,6 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/db/database.dart';
+import '../../data/logos/photo_store.dart';
+import '../../domain/brands.dart';
+import '../../domain/vendor_image.dart';
 import '../../providers.dart';
 import '../../ui/haptics.dart';
 import '../../ui/icons.dart';
@@ -10,7 +13,8 @@ import '../../ui/theme/typography.dart';
 import '../../ui/widgets/fields.dart';
 import '../../ui/widgets/keys.dart';
 import '../../ui/widgets/raised.dart';
-import '../../ui/widgets/rows.dart';
+import '../common/category_icon.dart';
+import '../common/image_sheet.dart';
 import '../common/look_picker.dart';
 
 /// Add or edit a category: name, colour, icon, and whether it counts as
@@ -31,6 +35,11 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
   late bool _countsAsSpend;
   String? _error;
 
+  /// The picture in place of the icon, see `VendorImage`; empty for none.
+  String _image = '';
+  bool _saved = false;
+  PhotoStore? _photos;
+
   bool get _editing => widget.existing != null;
 
   @override
@@ -41,14 +50,48 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
     _description.text = c?.description ?? '';
     _icon = c?.icon ?? 'tag';
     _color = c?.colorToken ?? 'sky';
+    _image = c?.image ?? '';
+    _photos = ref.read(photoStoreProvider); // `dispose` cannot ask any more.
     _countsAsSpend = c?.countsAsSpend ?? true;
   }
 
   @override
   void dispose() {
+    if (!_saved) _setImage(widget.existing?.image ?? ''); // Left without saving.
     _name.dispose();
     _description.dispose();
     super.dispose();
+  }
+
+  /// Takes [image], and deletes the file of one chosen here before it. The
+  /// stored one goes only when another is saved.
+  void _setImage(String image) {
+    if (_image != image && _image != (widget.existing?.image ?? '')) _deleteFile(_image);
+    _image = image;
+  }
+
+  void _deleteFile(String image) {
+    if (VendorImage.parse(image) case PhotoImage(file: final String name)) _photos?.delete(name).ignore();
+  }
+
+  Future<void> _pickImage() async {
+    final String name = _name.text.trim();
+    final ImageChoice c = await chooseImage(
+      context,
+      ref,
+      title: name.isEmpty ? 'Picture' : 'Picture for $name',
+      now: VendorImage.parse(_image),
+      brands: pickerShops,
+      automatic: 'Icon',
+    );
+    if (!mounted) {
+      if (c.image != null) _deleteFile(c.image!.stored);
+      return;
+    }
+    setState(() {
+      _error = c.problem;
+      if (c.image != null) _setImage(c.image!.stored);
+    });
   }
 
   Future<void> _save() async {
@@ -58,11 +101,13 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
       if (_editing) {
         id = widget.existing!.id;
         await repo.update(id,
-            name: _name.text, icon: _icon, colorToken: _color, countsAsSpend: _countsAsSpend, description: _description.text);
+            name: _name.text, icon: _icon, colorToken: _color, countsAsSpend: _countsAsSpend, description: _description.text, image: _image);
+        if (widget.existing!.image != _image) _deleteFile(widget.existing!.image);
       } else {
         id = await repo.add(
-            name: _name.text, icon: _icon, colorToken: _color, countsAsSpend: _countsAsSpend, description: _description.text);
+            name: _name.text, icon: _icon, colorToken: _color, countsAsSpend: _countsAsSpend, description: _description.text, image: _image);
       }
+      _saved = true;
       await Haptics.success();
       if (mounted) Navigator.of(context).pop(id);
     } on ArgumentError catch (e) {
@@ -90,6 +135,7 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
     );
     if (yes != true) return;
     await ref.read(categoriesRepositoryProvider).delete(widget.existing!.id);
+    _deleteFile(widget.existing!.image);
     if (mounted) Navigator.of(context).pop();
   }
 
@@ -119,7 +165,7 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
                 const SizedBox(width: 12),
                 Text(_editing ? 'Edit category' : 'New category', style: PhoebeText.title(t)),
                 const Spacer(),
-                CategoryIconButton(icon: categoryIcon(_icon), color: t.category(_color), size: 44),
+                CategoryIcon.of(icon: _icon, color: _color, image: _image, size: 44),
               ],
             ),
             const SizedBox(height: 20),
@@ -135,9 +181,15 @@ class _CategoryFormScreenState extends ConsumerState<CategoryFormScreen> {
             LookPicker(
               icon: _icon,
               color: _color,
-              onIcon: (String v) => setState(() => _icon = v),
+              // Choosing an icon is choosing it over the picture.
+              onIcon: (String v) => setState(() {
+                _icon = v;
+                _setImage('');
+              }),
               onColor: (String v) => setState(() => _color = v),
             ),
+            const SizedBox(height: 10),
+            GhostKey(label: _image.isEmpty ? 'Photo or app logo' : 'Change picture', height: 48, onTap: _pickImage),
             const SizedBox(height: 16),
             RaisedCard(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),

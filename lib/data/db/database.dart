@@ -35,13 +35,15 @@ class PhoebeDatabase extends _$PhoebeDatabase {
   /// Bump with every schema change and add a step to [_upgradeSteps].
   /// Migrations are additive: never drop or recreate user data.
   @override
-  int get schemaVersion => 12;
+  int get schemaVersion => 13;
 
   /// `from -> to` steps, run in order.
   static final Map<int, Future<void> Function(Migrator, PhoebeDatabase)>
   _upgradeSteps = <int, Future<void> Function(Migrator, PhoebeDatabase)>{
     // v2 (M2): linked card numbers per account.
     2: (Migrator m, PhoebeDatabase db) => m.createTable(db.accountCards),
+    // v13: a category can have a picture.
+    13: (Migrator m, PhoebeDatabase db) => db._addColumn(m, db.categories, db.categories.image),
     // v12: a category can say what belongs in it.
     12: (Migrator m, PhoebeDatabase db) => db._addColumn(m, db.categories, db.categories.description),
     // v11: bills, and when a credit limit was last known to be right.

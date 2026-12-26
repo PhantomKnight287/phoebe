@@ -38,6 +38,7 @@ class CategoriesRepository {
     required String colorToken,
     bool countsAsSpend = true,
     String description = '',
+    String image = '',
   }) async {
     final String n = await _checkName(name);
     final Expression<int> maxOrder = _db.categories.sortOrder.max();
@@ -49,11 +50,12 @@ class CategoriesRepository {
           colorToken: colorToken,
           countsAsSpend: Value<bool>(countsAsSpend),
           description: Value<String>(_tidy(description)),
+          image: Value<String>(image),
           sortOrder: Value<int>(next),
         ));
   }
 
-  Future<void> update(int id, {String? name, String? icon, String? colorToken, bool? countsAsSpend, String? description}) async {
+  Future<void> update(int id, {String? name, String? icon, String? colorToken, bool? countsAsSpend, String? description, String? image}) async {
     final String? n = name == null ? null : await _checkName(name, except: id);
     await (_db.update(_db.categories)..where((Categories c) => c.id.equals(id))).write(CategoriesCompanion(
       name: n == null ? const Value<String>.absent() : Value<String>(n),
@@ -61,6 +63,7 @@ class CategoriesRepository {
       colorToken: colorToken == null ? const Value<String>.absent() : Value<String>(colorToken),
       countsAsSpend: countsAsSpend == null ? const Value<bool>.absent() : Value<bool>(countsAsSpend),
       description: description == null ? const Value<String>.absent() : Value<String>(_tidy(description)),
+      image: image == null ? const Value<String>.absent() : Value<String>(image),
     ));
   }
 

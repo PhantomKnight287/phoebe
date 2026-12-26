@@ -16,6 +16,7 @@ import '../../ui/widgets/keys.dart';
 import '../../ui/widgets/raised.dart';
 import '../../ui/widgets/rows.dart';
 import '../../ui/widgets/sheet.dart';
+import '../common/category_icon.dart';
 import '../common/category_picker.dart';
 import '../transactions/note_sheet.dart';
 import '../transactions/txn_list_page.dart';
@@ -142,7 +143,7 @@ class _RulesScreenState extends ConsumerState<RulesScreen> {
       itemBuilder: (_, int i) {
         final RuleView r = shown[i];
         return _Row(
-          leading: CategoryIconButton(icon: categoryIcon(r.category.icon), color: t.category(r.category.colorToken), size: 36),
+          leading: CategoryIcon(r.category),
           title: r.name,
           caption: '${r.category.name} · ${_payments(r.payments)}',
           trailing: LucideIcons.chevronRight,
@@ -173,7 +174,7 @@ class _RulesScreenState extends ConsumerState<RulesScreen> {
       final bool open = q.isNotEmpty || _open.contains(e.key);
       final int used = names.fold<int>(0, (int s, String n) => s + (counts[n] ?? 0));
       rows.add(_Row(
-        leading: CategoryIconButton(icon: categoryIcon(c.icon), color: t.category(c.colorToken), size: 36),
+        leading: CategoryIcon(c),
         title: c.name,
         caption: '${names.length} ${names.length == 1 ? 'name' : 'names'} · ${_payments(used)}',
         trailing: open ? LucideIcons.chevronUp : LucideIcons.chevronDown,

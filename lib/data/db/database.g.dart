@@ -2724,6 +2724,16 @@ class $CategoriesTable extends Categories
     requiredDuringInsert: false,
     defaultValue: const Constant(''),
   );
+  static const VerificationMeta _imageMeta = const VerificationMeta('image');
+  @override
+  late final GeneratedColumn<String> image = GeneratedColumn<String>(
+    'image',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
   static const VerificationMeta _seedKeyMeta = const VerificationMeta(
     'seedKey',
   );
@@ -2756,6 +2766,7 @@ class $CategoriesTable extends Categories
     parentId,
     countsAsSpend,
     description,
+    image,
     seedKey,
     sortOrder,
   ];
@@ -2822,6 +2833,12 @@ class $CategoriesTable extends Categories
         ),
       );
     }
+    if (data.containsKey('image')) {
+      context.handle(
+        _imageMeta,
+        image.isAcceptableOrUnknown(data['image']!, _imageMeta),
+      );
+    }
     if (data.containsKey('seed_key')) {
       context.handle(
         _seedKeyMeta,
@@ -2871,6 +2888,10 @@ class $CategoriesTable extends Categories
         DriftSqlType.string,
         data['${effectivePrefix}description'],
       )!,
+      image: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}image'],
+      )!,
       seedKey: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}seed_key'],
@@ -2899,6 +2920,10 @@ class Category extends DataClass implements Insertable<Category> {
   /// What belongs here, in the user's words; may be empty (v12).
   final String description;
 
+  /// A picture in place of the icon, see `VendorImage`; empty for the icon
+  /// (v13).
+  final String image;
+
   /// The built-in category this started as (its seed name), so merchant
   /// rules still find it after a rename. Null for the user's own (v3).
   final String? seedKey;
@@ -2911,6 +2936,7 @@ class Category extends DataClass implements Insertable<Category> {
     this.parentId,
     required this.countsAsSpend,
     required this.description,
+    required this.image,
     this.seedKey,
     required this.sortOrder,
   });
@@ -2926,6 +2952,7 @@ class Category extends DataClass implements Insertable<Category> {
     }
     map['counts_as_spend'] = Variable<bool>(countsAsSpend);
     map['description'] = Variable<String>(description);
+    map['image'] = Variable<String>(image);
     if (!nullToAbsent || seedKey != null) {
       map['seed_key'] = Variable<String>(seedKey);
     }
@@ -2944,6 +2971,7 @@ class Category extends DataClass implements Insertable<Category> {
           : Value(parentId),
       countsAsSpend: Value(countsAsSpend),
       description: Value(description),
+      image: Value(image),
       seedKey: seedKey == null && nullToAbsent
           ? const Value.absent()
           : Value(seedKey),
@@ -2964,6 +2992,7 @@ class Category extends DataClass implements Insertable<Category> {
       parentId: serializer.fromJson<int?>(json['parentId']),
       countsAsSpend: serializer.fromJson<bool>(json['countsAsSpend']),
       description: serializer.fromJson<String>(json['description']),
+      image: serializer.fromJson<String>(json['image']),
       seedKey: serializer.fromJson<String?>(json['seedKey']),
       sortOrder: serializer.fromJson<int>(json['sortOrder']),
     );
@@ -2979,6 +3008,7 @@ class Category extends DataClass implements Insertable<Category> {
       'parentId': serializer.toJson<int?>(parentId),
       'countsAsSpend': serializer.toJson<bool>(countsAsSpend),
       'description': serializer.toJson<String>(description),
+      'image': serializer.toJson<String>(image),
       'seedKey': serializer.toJson<String?>(seedKey),
       'sortOrder': serializer.toJson<int>(sortOrder),
     };
@@ -2992,6 +3022,7 @@ class Category extends DataClass implements Insertable<Category> {
     Value<int?> parentId = const Value.absent(),
     bool? countsAsSpend,
     String? description,
+    String? image,
     Value<String?> seedKey = const Value.absent(),
     int? sortOrder,
   }) => Category(
@@ -3002,6 +3033,7 @@ class Category extends DataClass implements Insertable<Category> {
     parentId: parentId.present ? parentId.value : this.parentId,
     countsAsSpend: countsAsSpend ?? this.countsAsSpend,
     description: description ?? this.description,
+    image: image ?? this.image,
     seedKey: seedKey.present ? seedKey.value : this.seedKey,
     sortOrder: sortOrder ?? this.sortOrder,
   );
@@ -3020,6 +3052,7 @@ class Category extends DataClass implements Insertable<Category> {
       description: data.description.present
           ? data.description.value
           : this.description,
+      image: data.image.present ? data.image.value : this.image,
       seedKey: data.seedKey.present ? data.seedKey.value : this.seedKey,
       sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
     );
@@ -3035,6 +3068,7 @@ class Category extends DataClass implements Insertable<Category> {
           ..write('parentId: $parentId, ')
           ..write('countsAsSpend: $countsAsSpend, ')
           ..write('description: $description, ')
+          ..write('image: $image, ')
           ..write('seedKey: $seedKey, ')
           ..write('sortOrder: $sortOrder')
           ..write(')'))
@@ -3050,6 +3084,7 @@ class Category extends DataClass implements Insertable<Category> {
     parentId,
     countsAsSpend,
     description,
+    image,
     seedKey,
     sortOrder,
   );
@@ -3064,6 +3099,7 @@ class Category extends DataClass implements Insertable<Category> {
           other.parentId == this.parentId &&
           other.countsAsSpend == this.countsAsSpend &&
           other.description == this.description &&
+          other.image == this.image &&
           other.seedKey == this.seedKey &&
           other.sortOrder == this.sortOrder);
 }
@@ -3076,6 +3112,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
   final Value<int?> parentId;
   final Value<bool> countsAsSpend;
   final Value<String> description;
+  final Value<String> image;
   final Value<String?> seedKey;
   final Value<int> sortOrder;
   const CategoriesCompanion({
@@ -3086,6 +3123,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
     this.parentId = const Value.absent(),
     this.countsAsSpend = const Value.absent(),
     this.description = const Value.absent(),
+    this.image = const Value.absent(),
     this.seedKey = const Value.absent(),
     this.sortOrder = const Value.absent(),
   });
@@ -3097,6 +3135,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
     this.parentId = const Value.absent(),
     this.countsAsSpend = const Value.absent(),
     this.description = const Value.absent(),
+    this.image = const Value.absent(),
     this.seedKey = const Value.absent(),
     this.sortOrder = const Value.absent(),
   }) : name = Value(name),
@@ -3110,6 +3149,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
     Expression<int>? parentId,
     Expression<bool>? countsAsSpend,
     Expression<String>? description,
+    Expression<String>? image,
     Expression<String>? seedKey,
     Expression<int>? sortOrder,
   }) {
@@ -3121,6 +3161,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
       if (parentId != null) 'parent_id': parentId,
       if (countsAsSpend != null) 'counts_as_spend': countsAsSpend,
       if (description != null) 'description': description,
+      if (image != null) 'image': image,
       if (seedKey != null) 'seed_key': seedKey,
       if (sortOrder != null) 'sort_order': sortOrder,
     });
@@ -3134,6 +3175,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
     Value<int?>? parentId,
     Value<bool>? countsAsSpend,
     Value<String>? description,
+    Value<String>? image,
     Value<String?>? seedKey,
     Value<int>? sortOrder,
   }) {
@@ -3145,6 +3187,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
       parentId: parentId ?? this.parentId,
       countsAsSpend: countsAsSpend ?? this.countsAsSpend,
       description: description ?? this.description,
+      image: image ?? this.image,
       seedKey: seedKey ?? this.seedKey,
       sortOrder: sortOrder ?? this.sortOrder,
     );
@@ -3174,6 +3217,9 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
     if (description.present) {
       map['description'] = Variable<String>(description.value);
     }
+    if (image.present) {
+      map['image'] = Variable<String>(image.value);
+    }
     if (seedKey.present) {
       map['seed_key'] = Variable<String>(seedKey.value);
     }
@@ -3193,6 +3239,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
           ..write('parentId: $parentId, ')
           ..write('countsAsSpend: $countsAsSpend, ')
           ..write('description: $description, ')
+          ..write('image: $image, ')
           ..write('seedKey: $seedKey, ')
           ..write('sortOrder: $sortOrder')
           ..write(')'))
@@ -11273,6 +11320,7 @@ typedef $$CategoriesTableCreateCompanionBuilder = CategoriesCompanion Function({
   Value<int?> parentId,
   Value<bool> countsAsSpend,
   Value<String> description,
+  Value<String> image,
   Value<String?> seedKey,
   Value<int> sortOrder,
 });
@@ -11284,6 +11332,7 @@ typedef $$CategoriesTableUpdateCompanionBuilder = CategoriesCompanion Function({
   Value<int?> parentId,
   Value<bool> countsAsSpend,
   Value<String> description,
+  Value<String> image,
   Value<String?> seedKey,
   Value<int> sortOrder,
 });
@@ -11421,6 +11470,11 @@ class $$CategoriesTableFilterComposer
 
   ColumnFilters<String> get description => $composableBuilder(
     column: $table.description,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get image => $composableBuilder(
+    column: $table.image,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -11597,6 +11651,11 @@ class $$CategoriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get image => $composableBuilder(
+    column: $table.image,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get seedKey => $composableBuilder(
     column: $table.seedKey,
     builder: (column) => ColumnOrderings(column),
@@ -11663,6 +11722,9 @@ class $$CategoriesTableAnnotationComposer
     column: $table.description,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get image =>
+      $composableBuilder(column: $table.image, builder: (column) => column);
 
   GeneratedColumn<String> get seedKey =>
       $composableBuilder(column: $table.seedKey, builder: (column) => column);
@@ -11835,6 +11897,7 @@ class $$CategoriesTableTableManager
                 Value<int?> parentId = const Value.absent(),
                 Value<bool> countsAsSpend = const Value.absent(),
                 Value<String> description = const Value.absent(),
+                Value<String> image = const Value.absent(),
                 Value<String?> seedKey = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
               }) => CategoriesCompanion(
@@ -11845,6 +11908,7 @@ class $$CategoriesTableTableManager
                 parentId: parentId,
                 countsAsSpend: countsAsSpend,
                 description: description,
+                image: image,
                 seedKey: seedKey,
                 sortOrder: sortOrder,
               ),
@@ -11857,6 +11921,7 @@ class $$CategoriesTableTableManager
                 Value<int?> parentId = const Value.absent(),
                 Value<bool> countsAsSpend = const Value.absent(),
                 Value<String> description = const Value.absent(),
+                Value<String> image = const Value.absent(),
                 Value<String?> seedKey = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
               }) => CategoriesCompanion.insert(
@@ -11867,6 +11932,7 @@ class $$CategoriesTableTableManager
                 parentId: parentId,
                 countsAsSpend: countsAsSpend,
                 description: description,
+                image: image,
                 seedKey: seedKey,
                 sortOrder: sortOrder,
               ),

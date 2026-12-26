@@ -95,6 +95,10 @@ class Categories extends Table {
   /// What belongs here, in the user's words; may be empty (v12).
   TextColumn get description => text().withDefault(const Constant(''))();
 
+  /// A picture in place of the icon, see `VendorImage`; empty for the icon
+  /// (v13).
+  TextColumn get image => text().withDefault(const Constant(''))();
+
   /// The built-in category this started as (its seed name), so merchant
   /// rules still find it after a rename. Null for the user's own (v3).
   TextColumn get seedKey => text().nullable()();

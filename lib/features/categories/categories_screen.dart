@@ -8,7 +8,7 @@ import '../../ui/icons.dart';
 import '../../ui/theme/tokens.dart';
 import '../../ui/theme/typography.dart';
 import '../../ui/widgets/raised.dart';
-import '../../ui/widgets/rows.dart';
+import '../common/category_icon.dart';
 import 'category_form_screen.dart';
 
 /// Every category, built-in and custom. Tap to edit; add new ones below.
@@ -73,7 +73,7 @@ class CategoriesScreen extends ConsumerWidget {
                         padding: const EdgeInsets.symmetric(vertical: 6),
                         child: Row(
                           children: <Widget>[
-                            CategoryIconButton(icon: categoryIcon(c.icon), color: t.category(c.colorToken), size: 40),
+                            CategoryIcon(c, size: 40),
                             const SizedBox(width: 12),
                             Expanded(
                               child: Column(

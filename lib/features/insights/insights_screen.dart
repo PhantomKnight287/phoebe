@@ -17,6 +17,7 @@ import '../../ui/widgets/keys.dart';
 import '../../ui/widgets/rows.dart';
 import '../../ui/widgets/sheet.dart';
 import '../categories/category_form_screen.dart';
+import '../common/category_icon.dart';
 import '../common/budget_line.dart';
 import '../common/month_pill.dart';
 import '../common/spend_months.dart';
@@ -102,7 +103,7 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
                           ),
                         ),
                         name: cat(s.categoryId)?.name ?? 'Uncategorised',
-                        icon: categoryIcon(cat(s.categoryId)?.icon),
+                        category: cat(s.categoryId),
                         color: s.categoryId == null
                             ? t.textTertiary
                             : t.category(cat(s.categoryId)?.colorToken ?? 'slate'),
@@ -134,7 +135,7 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
 class _Row extends StatelessWidget {
   const _Row({
     required this.name,
-    required this.icon,
+    required this.category,
     required this.color,
     required this.paise,
     required this.share,
@@ -142,7 +143,7 @@ class _Row extends StatelessWidget {
     required this.onTap,
   });
   final String name;
-  final IconData icon;
+  final Category? category;
   final Color color;
   final int paise;
 
@@ -162,7 +163,9 @@ class _Row extends StatelessWidget {
         onTap: onTap,
         child: Row(
       children: <Widget>[
-        CategoryIconButton(icon: icon, color: color),
+        category == null
+            ? CategoryIconButton(icon: categoryIcon(null), color: color)
+            : CategoryIcon(category!, size: 40),
         const SizedBox(width: 14),
         Expanded(
           child: Column(

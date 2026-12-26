@@ -197,4 +197,21 @@ void main() {
       await db.close();
     }
   });
+
+  test('v12 to v13: categories keep their description and have no picture', () async {
+    final Directory tmp = Directory.systemTemp.createTempSync('phoebe_mig');
+    addTearDown(() => tmp.deleteSync(recursive: true));
+    final File f = File('${tmp.path}/db.sqlite');
+    final Database raw = sqlite3.open(f.path);
+    raw.execute(File('test/data/schemas/v12.sql').readAsStringSync());
+    raw.execute("INSERT INTO categories (id, name, icon, color_token, seed_key, description) VALUES (1, 'My food', 'utensils', 'orange', 'Food & Dining', 'Eating out')");
+    raw.close();
+    for (int run = 0; run < 2; run++) {
+      final PhoebeDatabase db = PhoebeDatabase(NativeDatabase(f));
+      final Category c = await db.select(db.categories).getSingle();
+      expect((c.name, c.icon, c.seedKey, c.description, c.image), ('My food', 'utensils', 'Food & Dining', 'Eating out', ''));
+      if (run == 0) await db.customStatement('PRAGMA user_version = 12');
+      await db.close();
+    }
+  });
 }

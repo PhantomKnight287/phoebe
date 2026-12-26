@@ -16,6 +16,7 @@ import '../../ui/theme/typography.dart';
 import '../../ui/widgets/keys.dart';
 import '../../ui/widgets/raised.dart';
 import '../../ui/widgets/rows.dart';
+import '../common/category_icon.dart';
 import '../common/category_picker.dart';
 import '../common/txn_format.dart';
 import '../transactions/txn_detail_screen.dart';
@@ -360,6 +361,7 @@ class _ReviewCard extends ConsumerWidget {
             paise: v.txn.amountPaise,
             icon: txnIcon(v),
             iconColor: txnColor(t, v),
+            leading: v.category == null ? null : TxnIcon(v),
             onTap: () => showTxnDetail(context, v.txn.id),
           ),
           const SizedBox(height: 4),
@@ -375,7 +377,7 @@ class _ReviewCard extends ConsumerWidget {
               for (final Category c in top)
                 RaisedPill(
                   label: c.name,
-                  leading: Icon(categoryIcon(c.icon), size: 16, color: t.category(c.colorToken)),
+                  leading: CategoryGlyph(c),
                   onTap: () => choose(c.id),
                 ),
               RaisedPill(

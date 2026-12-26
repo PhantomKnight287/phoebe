@@ -20,6 +20,7 @@ import '../../ui/widgets/rolling_amount.dart';
 import '../../ui/widgets/rows.dart';
 import '../../ui/widgets/sheet.dart';
 import '../accounts/add_account_screen.dart';
+import '../common/category_icon.dart';
 import '../common/account_logo.dart';
 import '../common/counts_in_picker.dart';
 import '../common/txn_format.dart';
@@ -179,7 +180,6 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
   }
 
   Future<void> _pickCategory(List<Category> cats) async {
-    final PhoebeTokens t = context.tokens;
     final int? picked = await showPicker<int>(
       context,
       title: 'Category',
@@ -189,11 +189,8 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen> {
           PickerOption<int>(
             value: c.id,
             label: c.name,
-            leading: CategoryIconButton(
-              icon: categoryIcon(c.icon),
-              color: t.category(c.colorToken),
-              size: 36,
-            ),
+            subtitle: c.description.isEmpty ? null : c.description,
+            leading: CategoryIcon(c),
           ),
       ],
     );

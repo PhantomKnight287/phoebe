@@ -37,8 +37,8 @@ class ImageChoice {
 }
 
 /// Asks for a picture: a photo, one found by name, a built-in logo, or
-/// automatic. For shops, or else only from [brands], once something is typed. A new picture is already saved as a
-/// file: whoever asks keeps it, or deletes it. [words] starts the search.
+/// automatic. For shops, or else only from [brands], once something is typed.
+/// A new picture is already saved as a file: whoever asks keeps it, or deletes it. [words] starts the search.
 Future<ImageChoice> chooseImage(
   BuildContext context,
   WidgetRef ref, {
@@ -46,6 +46,7 @@ Future<ImageChoice> chooseImage(
   required VendorImage now,
   List<Brand>? brands,
   String words = '',
+  String automatic = 'Automatic',
 }) async {
   // Taken now: the page may be gone by the time a picture is chosen.
   final PhotoStore? photos = ref.read(photoStoreProvider);
@@ -57,7 +58,7 @@ Future<ImageChoice> chooseImage(
     useSafeArea: true,
     backgroundColor: Colors.transparent,
     builder: (BuildContext ctx) =>
-        _Sheet(title: title, now: now, photos: photos != null, search: search, brands: brands, words: words),
+        _Sheet(title: title, now: now, photos: photos != null, search: search, brands: brands, words: words, automatic: automatic),
   );
   if (picked == null) return ImageChoice.none;
   if (picked is VendorImage) return ImageChoice(picked);
@@ -123,7 +124,10 @@ Future<Uint8List> squarePng(Uint8List bytes, {int side = 256}) async {
 }
 
 class _Sheet extends StatefulWidget {
-  const _Sheet({required this.title, required this.now, required this.photos, required this.brands, required this.words, this.search});
+  const _Sheet({required this.title, required this.now, required this.photos, required this.brands, required this.words, required this.automatic, this.search});
+
+  /// What having no picture is called here.
+  final String automatic;
   final String title;
   final VendorImage now;
   final bool photos;
@@ -205,7 +209,7 @@ class _SheetState extends State<_Sheet> {
             if (widget.photos)
               BrandTile(label: 'Photo', icon: LucideIcons.image, selected: now is PhotoImage, onTap: () => done('photo')),
             BrandTile(
-              label: 'Automatic',
+              label: widget.automatic,
               icon: LucideIcons.wandSparkles,
               selected: now is AutomaticImage,
               onTap: () => done(const AutomaticImage()),

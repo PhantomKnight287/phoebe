@@ -715,6 +715,10 @@ domain logic can be built against hand-written `ParsedTxn` objects).
   optional description (schema v12), 158 icons in groups with search
   (`iconGroups`; never remove one), and a small plus instead of a big button.
   Days of another year show the year everywhere.
+- 2026-12-26 (user request) A category can have a photo or an app logo in place of
+  its icon (`categories.image`, schema v13), chosen with the same sheet as shops
+  and banks. Draw categories with `CategoryIcon`, `CategoryGlyph` or `TxnIcon`,
+  never `categoryIcon` alone. Category pictures are round, shop logos square.
 - A migration step must not read a table through drift's classes: they know
   columns that later steps add. Use plain SQL.
 - Never run several `flutter test` processes at once: they break each other's
