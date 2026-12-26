@@ -94,6 +94,7 @@ class _NfcTestScreenState extends ConsumerState<NfcTestScreen> with WidgetsBindi
           network: CardNetwork.values.where((CardNetwork n) => n.name == m['network']).firstOrNull,
           type: m['type'],
           label: m['label'],
+          memory: m['memory'],
         ),
       );
     });
@@ -168,6 +169,11 @@ class _NfcTestScreenState extends ConsumerState<NfcTestScreen> with WidgetsBindi
           Text('Type: ${r.type ?? 'not given'}', style: PhoebeText.body(t)),
           Text('Chip calls itself: ${r.label ?? 'nothing'}', style: PhoebeText.body(t)),
           Text(known == null ? 'Not in Phoebe yet' : 'In Phoebe as ${accountLabel(known)}', style: PhoebeText.body(t)),
+          if ((r.memory ?? '').isNotEmpty) ...<Widget>[
+            const SizedBox(height: 6),
+            Text('What it remembers', style: PhoebeText.label(t)),
+            Text(r.memory!, style: PhoebeText.caption(t)),
+          ],
         ],
       ),
     );
@@ -175,9 +181,12 @@ class _NfcTestScreenState extends ConsumerState<NfcTestScreen> with WidgetsBindi
 }
 
 class _Read {
-  const _Read({required this.last4, this.network, this.type, this.label});
+  const _Read({required this.last4, this.network, this.type, this.label, this.memory});
   final String last4;
   final CardNetwork? network;
   final String? type;
   final String? label;
+
+  /// Balance and past payments, as the chip gives them.
+  final String? memory;
 }
