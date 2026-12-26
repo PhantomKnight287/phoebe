@@ -10,6 +10,7 @@ import '../db/database.dart';
 import '../db/tables.dart';
 import 'categorization_repository.dart';
 import 'transactions_repository.dart';
+import 'transit_repository.dart';
 
 /// "Card bill payment?" with what the Review card needs to ask it.
 class BillAsk {
@@ -249,6 +250,7 @@ class TransfersRepository {
         final Txn credit = await _one(l.inTxnId!);
         if (l.type == TransferType.walletTopup && l.matchedBy == MatchedBy.auto) {
           await _txns.delete(credit.id);
+          await (_db.delete(_db.transactions)..where((Transactions t) => t.refNo.equals(rechargeFeeRef(l.outTxnId)))).go();
           return;
         }
         final Account a =

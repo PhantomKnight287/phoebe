@@ -28,6 +28,8 @@ import 'data/repositories/credit_lines_repository.dart';
 import 'data/repositories/settings_repository.dart';
 import 'data/repositories/transactions_repository.dart';
 import 'data/repositories/transfers_repository.dart';
+import 'data/repositories/transit_repository.dart';
+import 'platform/card_reader.dart';
 import 'domain/brands.dart';
 import 'domain/enums.dart';
 import 'domain/parsing/parsers/all.dart';
@@ -48,6 +50,13 @@ final Provider<int Function()> clockProvider = Provider<int Function()>(
 
 final Provider<Authenticator> authenticatorProvider = Provider<Authenticator>(
   (Ref ref) => LocalAuthenticator(),
+);
+
+/// Null where there is no card reader (tests).
+final Provider<CardReader?> cardReaderProvider = Provider<CardReader?>((Ref ref) => null);
+
+final Provider<TransitRepository> transitRepositoryProvider = Provider<TransitRepository>(
+  (Ref ref) => TransitRepository(ref.watch(databaseProvider), now: ref.watch(clockProvider)),
 );
 
 /// Null where logos are not wanted (tests): the usual icons show.

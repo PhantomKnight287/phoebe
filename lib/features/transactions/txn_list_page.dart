@@ -2,7 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/db/database.dart';
+import '../../data/repositories/accounts_repository.dart';
 import '../../data/repositories/transactions_repository.dart';
+import '../../data/repositories/transit_repository.dart';
 import '../../domain/enums.dart';
 import '../../providers.dart';
 import '../../ui/haptics.dart';
@@ -10,10 +12,13 @@ import '../../ui/icons.dart';
 import '../../ui/theme/tokens.dart';
 import '../../ui/theme/typography.dart';
 import '../../ui/widgets/amounts.dart';
+import '../../ui/widgets/keys.dart';
 import '../../ui/widgets/privacy.dart';
 import '../../ui/widgets/raised.dart';
 import '../../ui/widgets/rows.dart';
 import '../accounts/account_form_screen.dart';
+import '../accounts/accounts_screen.dart' show updatedLabel;
+import '../accounts/card_taps.dart';
 import '../common/budget_line.dart';
 import '../common/month_pill.dart';
 import '../common/txn_format.dart';
@@ -66,7 +71,14 @@ class AccountScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final Account? a =
         ref.watch(activeAccountsProvider).value?.where((Account a) => a.id == accountId).firstOrNull;
+    final TransitCard? metro = ref
+        .watch(accountSummariesProvider)
+        .value
+        ?.where((AccountSummary s) => s.account.id == accountId)
+        .firstOrNull
+        ?.transit;
     return TxnListPage(
+      under: metro == null ? null : (_) => _MetroCard(metro),
       title: a == null ? '' : accountName(a),
       subtitle: (a?.last4 ?? '').isEmpty ? null : '••${a!.last4}',
       showAccount: false,
@@ -80,6 +92,42 @@ class AccountScreen extends ConsumerWidget {
           : () => Navigator.of(context).push(
                 MaterialPageRoute<void>(builder: (_) => AccountFormScreen(existing: a)),
               ),
+    );
+  }
+}
+
+/// What is on a metro card, and what is not yet.
+class _MetroCard extends ConsumerWidget {
+  const _MetroCard(this.card);
+  final TransitCard card;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final PhoebeTokens t = context.tokens;
+    final TextStyle small = PhoebeText.label(t);
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Wrap(children: <Widget>[
+            AmountText(card.chipPaise, sensitive: true, style: small),
+            Text(' on the card · ${updatedLabel(card.readAt, ref.watch(clockProvider)())}', style: small),
+          ]),
+          if (card.waitingPaise > 0)
+            Wrap(children: <Widget>[
+              AmountText(card.waitingPaise, sensitive: true, style: small),
+              Text(' more once you update the card at a station', style: small),
+            ]),
+          Text('Hold the card to the phone to add new rides.', style: PhoebeText.caption(t)),
+          if (card.unexplainedPaise > 0) ...<Widget>[
+            const SizedBox(height: 12),
+            Text('The card was recharged, but Phoebe never saw the payment.', style: PhoebeText.body(t)),
+            const SizedBox(height: 8),
+            GhostKey(label: 'Add the recharge', onTap: () => askRecharge(context, ref, card)),
+          ],
+        ],
+      ),
     );
   }
 }

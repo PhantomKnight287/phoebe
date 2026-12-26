@@ -304,6 +304,14 @@ class TransactionsRepository {
           final int? other = l.outTxnId == id ? l.inTxnId : l.outTxnId;
           if (other != null && l.type != TransferType.refund && !await _captured(other)) ids.add(other);
         }
+        // A metro card recharge takes its fee with it.
+        final List<Txn> fees = await (_db.select(_db.transactions)
+              ..where((Transactions t) => t.refNo.isIn(<String>[
+                    'fee:$id',
+                    for (final TransferLink l in links) 'fee:${l.outTxnId}',
+                  ])))
+            .get();
+        ids.addAll(fees.map((Txn t) => t.id));
         await (_db.delete(_db.transferLinks)
               ..where((TransferLinks l) => l.outTxnId.isIn(ids) | l.inTxnId.isIn(ids)))
             .go();

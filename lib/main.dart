@@ -15,10 +15,12 @@ import 'data/logos/logo_store.dart';
 import 'data/logos/photo_store.dart';
 import 'data/repositories/transactions_repository.dart';
 import 'data/repositories/settings_repository.dart';
+import 'features/accounts/card_taps.dart';
 import 'features/privacy/reveal.dart';
 import 'features/review/review_screen.dart';
 import 'features/transactions/add_transaction_screen.dart';
 import 'features/shell/app_shell.dart';
+import 'platform/card_reader.dart';
 import 'platform/app_paths.dart';
 import 'platform/home_widgets.dart';
 import 'platform/mail_password.dart';
@@ -67,6 +69,7 @@ Future<void> main() async {
         logoStoreProvider.overrideWithValue(LogoStore(Directory('$filesDir/logos'))),
         logoSearchProvider.overrideWithValue(LogoSearch()),
         photoStoreProvider.overrideWithValue(PhotoStore(Directory('$filesDir/vendor_images'))),
+        cardReaderProvider.overrideWithValue(CardReader()),
         marketRateProvider.overrideWithValue(fetchMarketRate),
         mailPasswordProvider.overrideWithValue(const SecureMailPassword()),
         notePosterProvider.overrideWithValue(poster),
@@ -106,6 +109,7 @@ void _openFromWidget(String? what) {
 }
 
 final GlobalKey<NavigatorState> _navigator = GlobalKey<NavigatorState>();
+final GlobalKey<ScaffoldMessengerState> _messenger = GlobalKey<ScaffoldMessengerState>();
 
 /// A tapped notification: the Review queue, straight on the category picker
 /// when it was about one transaction.
@@ -170,6 +174,7 @@ class _PhoebeAppState extends ConsumerState<PhoebeApp> with WidgetsBindingObserv
       child: MaterialApp(
         title: 'Phoebe',
         navigatorKey: _navigator,
+        scaffoldMessengerKey: _messenger,
         // For the calendar and clock pickers.
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         supportedLocales: phoebeLocales,
@@ -178,7 +183,7 @@ class _PhoebeAppState extends ConsumerState<PhoebeApp> with WidgetsBindingObserv
         themeMode: ThemeMode.dark,
         darkTheme: buildPhoebeTheme(),
         builder: (BuildContext context, Widget? child) =>
-            DeviceClock(child: ShowcaseScope(child: IdleMasker(controller: _privacy, child: child!))),
+            DeviceClock(child: ShowcaseScope(child: CardTaps(messenger: _messenger, child: IdleMasker(controller: _privacy, child: child!)))),
         home: const AppShell(),
       ),
     );

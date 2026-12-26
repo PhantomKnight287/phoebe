@@ -20,6 +20,7 @@ import '../repositories/categorization_repository.dart';
 import '../repositories/raw_events_repository.dart';
 import '../repositories/transactions_repository.dart';
 import '../repositories/transfers_repository.dart';
+import '../repositories/transit_repository.dart';
 import 'raw_inbox_source.dart';
 
 /// What the last processing run did, shown in the debug inbox.
@@ -305,6 +306,7 @@ class InboxProcessor {
     await _processAll(again, categorizer);
     await _transfers.apply();
     await learnFromBank(_db);
+    await TransitRepository(_db, now: _now).matchRecharges();
   }
 
   /// Events whose card product nobody knew yet, in this pass.

@@ -641,17 +641,25 @@ domain logic can be built against hand-written `ParsedTxn` objects).
     It is a transfer, and no longer affects what is owed.
   - 3453's statement SMS has no total; its figure comes from payment messages.
 
-- 2026-12-26 **Tap a card, an experiment** on branch `nfc-card-test` (user said
-  yes to a test screen only): Settings > Developer > Tap a card. Reads last 4,
-  network, type and the chip's label; saves nothing. The full number must never
-  leave `nfc/EmvCard.kt` or be logged. Next: the user taps their cards. If most
-  read, build it into "+" (credit and debit forms); if not, drop the branch.
-  The bank is only known by matching the last 4 to an account: there is no list
-  of card prefixes, and none may be made up.
-  First real card (RuPay): it lists its app, then refuses GET PROCESSING OPTIONS
-  with 6987 when terminal capabilities are zeros. It asks for 9F40 DF3A 9F33 9F09
-  9F15 9A 9F21 9F37 DF16 9F1C. No public source for DF3A or DF16 was found, so
-  `EmvCard.TERMINALS` tries a few. `adb logcat -s PhoebeNfc` shows the steps.
+- 2026-12-26 **Tap a card** (branch `nfc-card-test`). Spec:
+  `docs/superpowers/specs/2026-12-26-tap-a-card-design.md`.
+  - `nfc/EmvCard.kt` reads any contactless bank card. **The full number must
+    never leave it or be logged.** RuPay refuses (6987) unless the terminal
+    fields are real values, not zeros. Read on a real card so far: only the
+    user's One Pune (RuPay prepaid). Others are to be tried by the user.
+    `adb logcat -s PhoebeNfc` shows status codes, tags and sizes.
+  - `domain/transit/one_pune.dart` decodes the card's last 9 rides, worked out
+    from the real card. It refuses the whole log if anything does not add up.
+  - `TransitRepository`: a metro card is a wallet, its state in `sync_state`
+    `transit:<account id>`. Balance = chip + waiting. Rides are never guessed: the
+    user does not always take the bus and is sometimes on leave.
+  - Recharges are bank payments to "ONE PUNE ... NCMC", or an amount that is
+    exactly a recharge the card shows. **Not seen yet:** what an online recharge
+    (bank's website, UPI) calls itself, and how the card logs a top-up.
+  - `CardTaps` listens on every screen; `cardTapClaims` lets a screen take the
+    tap. Unknown cards are ignored in silence (cards in the phone's case).
+  - Fee 1.8% up to 12 rupees plus GST, from HDFC's and Pune Metro's pages; the
+    18% GST is assumed. Editable in the wallet's form.
 - Never run several `flutter test` processes at once: they break each other's
   native libraries. One process with `-j 12` is as fast.
 
@@ -671,6 +679,7 @@ lib/domain/        pure Dart (no Flutter imports): money, time, enums,
                    parsing/ (contract, extract, ignore, registry, hash, parsers/all.dart)
 lib/data/inbox/    InboxProcessor, RawInboxSource, SmsHistoryImporter
 lib/domain/email/, lib/data/email/   alert email rules, IMAP reader, sync
+lib/domain/transit/, lib/data/repositories/transit_repository.dart   metro cards
 lib/domain/credit/, lib/data/repositories/card_facts.dart   what cards owe
 lib/domain/brands.dart, lib/data/logos/   which logos there are, and the store
 lib/platform/      method channels, raw_inbox_sqlite.dart, sms_bridge.dart

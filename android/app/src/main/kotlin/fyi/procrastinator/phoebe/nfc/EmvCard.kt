@@ -41,7 +41,7 @@ class EmvCard(private val send: (ByteArray) -> ByteArray) {
                     else -> null
                 },
                 "label" to label.ifEmpty { null },
-                "memory" to memory(fci, number).joinToString("\n"),
+                "log" to if (aid.startsWith(RUPAY)) log(fci, number).joinToString("\n") else null,
             )
         }
         if (!sawApp) throw NotABankCard()
@@ -49,55 +49,19 @@ class EmvCard(private val send: (ByteArray) -> ByteArray) {
     }
 
     /**
-     * What the card remembers: its balance and past payments, if it shows
-     * them. For the screen only, never the log. Anything holding the card
-     * number is left out.
+     * The rides a metro card remembers, as it wrote them. Bank cards are not
+     * asked. A record holding the card number is left out.
      */
-    private fun memory(fci: ByteArray, number: String): List<String> {
+    private fun log(fci: ByteArray, number: String): List<String> {
+        val where = find(fci, 0x9F4D)?.takeIf { it.size == 2 } ?: return emptyList()
+        val file = where[0].toInt() and 0xFF
+        if (file !in 1..30) return emptyList()
         val out = mutableListOf<String>()
-        fun shown(d: ByteArray) = d.toHex().let { if (number in it) "left out, has the card number" else it }
-        for ((tag, name) in BALANCES) {
-            val d = data(tag) ?: continue
-            out += "$name: " + (find(d, tag)?.let { shown(it) } ?: shown(d))
-        }
-        find(fci, 0xDF07)?.let { out += "Services DF07: ${shown(it)}" }
-        // 9F4D: which file the log is in, and how many entries it can hold.
-        val log = find(fci, 0x9F4D)
-        if (log == null || log.size != 2) return out + "Log: the card names none"
-        val file = log[0].toInt() and 0xFF
-        val most = log[1].toInt() and 0xFF
-        val format = data(0x9F4F)?.let { find(it, 0x9F4F) ?: it }
-        out += "Log: file $file, up to $most entries, " + (format?.let { "format ${wanted(it)}" } ?: "no format given")
-        if (file !in 1..30) return out
-        for (r in 1..minOf(most, 30)) {
-            val d = record(file, r)
-            if (d == null) {
-                if (r == 1) out += "Log: not readable or empty"
-                break
-            }
-            out += "$r: " + if (number in d.toHex()) shown(d) else entry(d, format)
+        for (r in 1..minOf(where[1].toInt() and 0xFF, 30)) {
+            val d = record(file, r)?.toHex() ?: break
+            if (number !in d) out += d
         }
         return out
-    }
-
-    private fun data(tag: Int): ByteArray? =
-        ask("data %X".format(tag), byteArrayOf(0x80.toByte(), 0xCA.toByte(), (tag shr 8).toByte(), tag.toByte(), 0))
-
-    /** One log entry, laid out as the card's [format] says. */
-    private fun entry(d: ByteArray, format: ByteArray?): String {
-        val fields = format?.let { asked(it) } ?: return d.toHex()
-        if (fields.sumOf { it.second } != d.size) return d.toHex()
-        var i = 0
-        return fields.joinToString("  ") { (tag, size) ->
-            val v = d.copyOfRange(i, i + size).toHex()
-            i += size
-            when (tag) {
-                0x9A -> "20${v.chunked(2).joinToString("-")}"
-                0x9F21 -> v.chunked(2).joinToString(":")
-                0x9F02 -> "amount " + (v.toLongOrNull()?.let { "%d.%02d".format(it / 100, it % 100) } ?: v)
-                else -> "%X=".format(tag) + v
-            }
-        }
     }
 
     /** The payment apps the card lists, credit and debit side by side on some. */
@@ -116,7 +80,7 @@ class EmvCard(private val send: (ByteArray) -> ByteArray) {
         for ((i, terminal) in TERMINALS.withIndex()) {
             if (i > 0) {
                 // Only worth asking again if the card looks at what differs.
-                if (pdol == null || terminal.keys.none { it in tags(pdol) }) break
+                if (pdol == null || 0x9F66 !in tags(pdol)) break
                 ask("app again", select(aid)) ?: break
             }
             open(pdol, i + 1, terminal)?.let { return it }
@@ -278,8 +242,7 @@ class EmvCard(private val send: (ByteArray) -> ByteArray) {
     private fun hex(s: String) = ByteArray(s.length / 2) { s.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
 
     private companion object {
-        /** Where cards keep an offline balance; which one varies. */
-        val BALANCES = listOf(0x9F50 to "Balance 9F50", 0x9F79 to "Balance 9F79", 0x9F5D to "Balance 9F5D")
+        const val RUPAY = "A000000524"
 
         /** A plain Indian shop terminal, as EMV Book 4 writes these fields. */
         val STANDARD = mapOf(
@@ -291,16 +254,13 @@ class EmvCard(private val send: (ByteArray) -> ByteArray) {
         )
 
         /**
-         * Terminals to be, in turn: 9F66 for Visa, 9F33 and 9F40 (what the
-         * terminal can do) and DF3A, RuPay's extension of 9F40, for RuPay.
-         * No public source gives DF3A's bits, so its values are experiments.
+         * Terminals to be, in turn. The first is what the user's RuPay card
+         * accepted; the others are for Visa cards that want another 9F66.
          */
         val TERMINALS = listOf(
-            mapOf(0x9F66 to "B6004000", 0x9F33 to "E0F8C8", 0x9F40 to "6000F0A001", 0xDF3A to "0000000000"),
-            mapOf(0x9F66 to "27004000", 0x9F33 to "E0F8C8", 0x9F40 to "FF80F0A001", 0xDF3A to "8000000000"),
-            mapOf(0x9F66 to "F0204000", 0x9F33 to "0008C8", 0x9F40 to "6000F0A001", 0xDF3A to "0000000000"),
-            mapOf(0x9F33 to "E0F8C8", 0x9F40 to "FF80F0A001", 0xDF3A to "4000000000"),
-            mapOf(0x9F33 to "E0F8C8", 0x9F40 to "FF80F0A001", 0xDF3A to "FFFFFFFFFF"),
+            mapOf(0x9F66 to "B6004000", 0x9F33 to "E0F8C8", 0x9F40 to "6000F0A001"),
+            mapOf(0x9F66 to "27004000", 0x9F33 to "E0F8C8", 0x9F40 to "6000F0A001"),
+            mapOf(0x9F66 to "F0204000", 0x9F33 to "E0F8C8", 0x9F40 to "6000F0A001"),
         )
 
         /** Asked one by one when a card gives no list. */

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/account_label.dart';
 import '../../data/db/database.dart';
 import '../../data/repositories/accounts_repository.dart';
+import '../../data/repositories/transit_repository.dart';
 import '../../domain/credit/limits.dart';
 import '../../domain/time.dart';
 import '../../providers.dart';
@@ -172,6 +173,13 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
   }
 }
 
+/// "updated today", "updated 5 days ago": when a metro card was last read.
+String updatedLabel(int at, int now) => switch ((istStartOfDay(now) - istStartOfDay(at)) ~/ dayMs) {
+      <= 0 => 'updated today',
+      1 => 'updated yesterday',
+      final int n => 'updated $n days ago',
+    };
+
 /// One account, or one shared credit limit that opens into its cards.
 class _AccountRow extends StatelessWidget {
   const _AccountRow(this.entry, {required this.now, required this.onOpen, required this.open, required this.onToggle});
@@ -190,6 +198,7 @@ class _AccountRow extends StatelessWidget {
     final int? due = entry.dueDay == null ? null : daysUntilDayOfMonth(now, entry.dueDay!);
     final int spent = entry.members.fold<int>(0, (int s, AccountSummary m) => s + m.spentThisMonthPaise);
     final TextStyle small = PhoebeText.caption(t);
+    final TransitCard? transit = entry.first.transit;
     return Column(
       children: <Widget>[
         _tappable(
@@ -226,6 +235,7 @@ class _AccountRow extends StatelessWidget {
                         if (shared) Text('${entry.members.length} cards · ', style: small),
                         AmountText(spent, whole: true, style: small),
                         Text(' this month', style: small),
+                        if (transit != null) Text(' · ${updatedLabel(transit.readAt, now)}', style: small),
                         if (due != null && !shared)
                           Text(
                             due == 0 ? ' · due today' : ' · due in $due ${due == 1 ? 'day' : 'days'}',

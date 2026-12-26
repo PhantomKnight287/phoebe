@@ -7,6 +7,7 @@ import '../db/tables.dart';
 import 'card_facts.dart';
 import 'credit_lines_repository.dart';
 import 'transactions_repository.dart';
+import 'transit_repository.dart';
 
 /// An account with its derived money figures (all integer paise).
 class AccountSummary {
@@ -16,6 +17,7 @@ class AccountSummary {
     required this.spentThisMonthPaise,
     this.line,
     this.standing,
+    this.transit,
     this.lastUsedAt,
   });
 
@@ -30,6 +32,9 @@ class AccountSummary {
   /// Credit cards only: what is owed and left on its limit, together with
   /// every card sharing that limit.
   final CardStanding? standing;
+
+  /// Metro cards only: what the card itself said when last read.
+  final TransitCard? transit;
 
   /// Bank/wallet/cash: money you have. Credit card: what is owed on its
   /// limit, 0 when unknown; see [standing].
@@ -242,13 +247,16 @@ GROUP BY a.id
             for (final CreditLine l in await _db.select(_db.creditLines).get()) l.id: l,
           };
           final Map<int, CardFacts> facts = await loadCardFacts(_db);
+          final Map<int, TransitCard> transit = await loadTransitCards(_db);
           final Map<CardFacts, CardStanding> standings = <CardFacts, CardStanding>{};
           final List<AccountSummary> out = <AccountSummary>[];
           for (final Account a in accounts) {
             final CreditLine? line = lines[a.creditLineId];
             final CardFacts? f = facts[a.id];
             out.add(f == null
-                ? _summary(a, byAccount[a.id], await _balance(a, byAccount[a.id]))
+                ? transit[a.id] != null
+                    ? _summary(a, byAccount[a.id], transit[a.id]!.chipPaise + transit[a.id]!.waitingPaise, transit[a.id])
+                    : _summary(a, byAccount[a.id], await _balance(a, byAccount[a.id]))
                 : _card(a, byAccount[a.id], line, standings.putIfAbsent(f, () => f.standing)));
           }
           return out;
@@ -281,10 +289,11 @@ GROUP BY a.id
         (int s, Txn t) => t.direction == TxnDirection.credit ? s + t.amountPaise : s - t.amountPaise);
   }
 
-  AccountSummary _summary(Account a, QueryRow? r, int balance) => AccountSummary(
+  AccountSummary _summary(Account a, QueryRow? r, int balance, [TransitCard? transit]) => AccountSummary(
         account: a,
         balancePaise: balance,
         spentThisMonthPaise: r?.read<int>('spent') ?? 0,
+        transit: transit,
         lastUsedAt: r?.readNullable<int>('last_used'),
       );
 

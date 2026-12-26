@@ -7,7 +7,7 @@ import android.nfc.tech.IsoDep
 import android.util.Log
 import java.io.IOException
 
-/** Listens for a card held to the phone while its screen is open. */
+/** Listens for a card held to the phone while the app is open. */
 class CardReader(private val activity: Activity, private val onResult: (Map<String, String?>) -> Unit) {
     private val nfc: NfcAdapter? = NfcAdapter.getDefaultAdapter(activity)
 
@@ -17,7 +17,8 @@ class CardReader(private val activity: Activity, private val onResult: (Map<Stri
         a.enableReaderMode(
             activity,
             { tag -> onResult(read(IsoDep.get(tag))) },
-            NfcAdapter.FLAG_READER_NFC_A or NfcAdapter.FLAG_READER_NFC_B or NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK,
+            NfcAdapter.FLAG_READER_NFC_A or NfcAdapter.FLAG_READER_NFC_B or NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK or
+                NfcAdapter.FLAG_READER_NO_PLATFORM_SOUNDS, // A card in the phone's case would beep all day.
             null,
         )
         return "ready"

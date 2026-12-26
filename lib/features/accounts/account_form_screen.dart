@@ -7,6 +7,7 @@ import '../../data/db/database.dart';
 import '../../data/logos/photo_store.dart';
 import '../../domain/brands.dart';
 import '../../domain/credit/limits.dart';
+import '../../domain/transit/recharge_fee.dart';
 import '../../domain/enums.dart';
 import '../../domain/vendor_image.dart';
 import '../../domain/money.dart';
@@ -15,6 +16,7 @@ import '../../data/repositories/credit_lines_repository.dart';
 import '../../providers.dart';
 import '../../ui/haptics.dart';
 import '../../ui/icons.dart';
+import '../../ui/showcase.dart';
 import '../../ui/theme/tokens.dart';
 import '../../ui/theme/typography.dart';
 import '../../ui/widgets/amounts.dart';
@@ -30,11 +32,15 @@ import 'day_picker.dart';
 /// Add an account of one [type], or edit one. Editing keeps history: "Archive"
 /// hides the account but never deletes its transactions.
 class AccountFormScreen extends ConsumerStatefulWidget {
-  const AccountFormScreen({super.key, this.existing, this.type = AccountType.bank});
+  const AccountFormScreen({super.key, this.existing, this.type = AccountType.bank, this.last4, this.network});
   final Account? existing;
 
   /// For a new account; an existing one has its own.
   final AccountType type;
+
+  /// Read from a new card itself.
+  final String? last4;
+  final CardNetwork? network;
 
   @override
   ConsumerState<AccountFormScreen> createState() => _AccountFormScreenState();
@@ -46,6 +52,12 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
   /// The account being changed: the one opened, or one Phoebe had already
   /// added from messages, found by the number typed.
   Account? _account;
+
+  /// A metro card's recharge fee, as typed; null for anything else.
+  RechargeFee? _fee;
+  final TextEditingController _feeShare = TextEditingController();
+  final TextEditingController _feeCap = TextEditingController();
+  final TextEditingController _feeGst = TextEditingController();
 
   /// What Phoebe has worked out for this card.
   CardStanding? _standing;
@@ -109,7 +121,32 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
       });
       if (a.creditLineId != null) _loadLine(a.id);
       _loadStanding(a);
+      if (a.type == AccountType.wallet) _loadFee(a.id);
+    } else if (widget.last4 != null) {
+      _last4.text = widget.last4!;
+      _network = widget.network;
+      _lookUp(widget.last4!);
     }
+  }
+
+  Future<void> _loadFee(int id) async {
+    final RechargeFee? f = (await ref.read(transitRepositoryProvider).byAccount(id))?.fee;
+    if (f == null || !mounted) return;
+    setState(() {
+      _fee = f;
+      _feeShare.text = f.basisPoints % 100 == 0 ? '${f.basisPoints ~/ 100}' : (f.basisPoints / 100).toString();
+      _feeCap.text = paiseToInput(f.capPaise);
+      _feeGst.text = '${f.gstPercent}';
+    });
+  }
+
+  /// The fee as it is typed now; null if it makes no sense.
+  RechargeFee? get _typedFee {
+    // Two decimals of a percent, read the way rupees are.
+    final int? share = parseRupeesToPaise(_feeShare.text), cap = parseRupeesToPaise(_feeCap.text);
+    final int? gst = int.tryParse(_feeGst.text.trim());
+    if (share == null || cap == null || gst == null || share > 10000 || gst > 100 || gst < 0) return null;
+    return RechargeFee(basisPoints: share, capPaise: cap, gstPercent: gst);
   }
 
   Future<void> _loadStanding(Account a) async {
@@ -151,7 +188,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
   void dispose() {
     _dropLogo(); // Left without saving.
     for (final TextEditingController c in <TextEditingController>[
-      _name, _lineName, _last4, _cards, _opening, _owed, _limit,
+      _name, _lineName, _last4, _cards, _opening, _owed, _limit, _feeShare, _feeCap, _feeGst,
     ]) {
       c.dispose();
     }
@@ -273,6 +310,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
       limit = parseRupeesToPaise(_limit.text);
       if (limit == null) return _fail('Check the credit limit');
     }
+    if (_fee != null && _typedFee == null) return _fail('Check the recharge fee');
     final String last4 = _type == AccountType.cash ? '' : _last4.text.trim();
     if (last4.isNotEmpty && !RegExp(r'^\d{4}$').hasMatch(last4)) {
       return _fail('Last 4 digits must be exactly four numbers');
@@ -339,6 +377,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
       await lines.share(id, _with!.id);
       await _updateLine((await lines.lineOf(id))!, limit);
     }
+    if (_fee != null) await ref.read(transitRepositoryProvider).setFee(id, _typedFee!);
     if (owed != null) await repo.setOwedNow(id, owed, at: _now());
     // Asked for only when editing.
     if (!_isNew) await repo.setLinkedCards(id, cards);
@@ -523,13 +562,53 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
         _owedNow(t),
         _moreSwitch(t),
         if (_more) ..._moreFields(t, nickname),
-      ] else
+      ] else if (_fee != null)
+        _rechargeFee(t)
+      else
         PhoebeTextField.money(
           controller: _opening,
           label: _editing ? "Balance before Phoebe's first entry" : 'Balance today',
           help: _editing ? 'Phoebe works out today from this and every transaction since.' : 'What is in it now.',
         ),
     ];
+  }
+
+  /// Its balance comes from the card, so what is left to say is the fee.
+  Widget _rechargeFee(PhoebeTokens t) {
+    final RechargeFee? f = _typedFee;
+    Widget number(TextEditingController c, String label) => Expanded(
+          child: PhoebeTextField(
+            controller: c,
+            label: label,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            maxLength: 6,
+            onChanged: (_) => setState(() {}),
+          ),
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text('Recharge fee', style: PhoebeText.headline(t)),
+        const SizedBox(height: 10),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            number(_feeShare, 'Percent'),
+            const SizedBox(width: 10),
+            number(_feeCap, 'At most ₹'),
+            const SizedBox(width: 10),
+            number(_feeGst, 'GST %'),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text(
+          f == null
+              ? 'Numbers only, such as 1.8, 12 and 18.'
+              : 'Loading ₹200 costs ${showRupees(f.on(20000))} extra, ₹1,000 costs ${showRupees(f.on(100000))}.',
+          style: PhoebeText.caption(t),
+        ),
+      ],
+    );
   }
 
   Widget _owedNow(PhoebeTokens t) {
