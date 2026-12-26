@@ -43,6 +43,8 @@ void main() {
     await settle(tester);
     await tester.scrollUntilVisible(find.text('Erase all data'), 200,
         scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first);
+    await tester.ensureVisible(find.text('Erase all data'));
+    await tester.pump();
     await tester.tap(find.text('Erase all data'));
     await settle(tester);
     expect(find.text('Erase everything?'), findsOneWidget);

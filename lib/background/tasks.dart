@@ -1,5 +1,6 @@
 import 'package:workmanager/workmanager.dart';
 
+import '../data/backup/backup_service.dart';
 import '../data/db/database.dart';
 import '../data/db/open.dart';
 import '../data/email/email_sync.dart';
@@ -23,6 +24,7 @@ const String processInboxTask = 'process_inbox';
 const String processInboxPeriodicTask = 'process_inbox_periodic';
 const String chooseCategoryTask = 'choose_category';
 const String imapPollTask = 'imap_poll';
+const String backupTask = 'backup';
 
 /// Registers the periodic safety net: if an expedited run was dropped, the
 /// inbox still drains within 15 minutes (plan §11).
@@ -44,6 +46,24 @@ Future<void> scheduleBackgroundWork(String filesDir) async {
     inputData: <String, Object>{'filesDir': filesDir},
     existingWorkPolicy: ExistingPeriodicWorkPolicy.update,
   );
+  await Workmanager().registerPeriodicTask(
+    backupTask,
+    backupTask,
+    frequency: const Duration(hours: 12),
+    inputData: <String, Object>{'filesDir': filesDir},
+    existingWorkPolicy: ExistingPeriodicWorkPolicy.keep,
+  );
+}
+
+/// Makes the weekly backup when it is due. Kotlin's `BackupCopyWorker` saves it.
+Future<bool> runBackup(String filesDir) async {
+  final PhoebeDatabase db = await openEncryptedDatabase(filesDir: filesDir);
+  try {
+    await BackupService(filesDir: filesDir, db: db).makeIfDue();
+    return true;
+  } finally {
+    await db.close();
+  }
 }
 
 /// Reads new bank emails with the app closed.

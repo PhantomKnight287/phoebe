@@ -7,6 +7,7 @@ import 'package:workmanager/workmanager.dart';
 import 'background/entrypoint.dart';
 import 'background/tasks.dart';
 
+import 'data/backup/backup_service.dart';
 import 'data/db/database.dart';
 import 'data/db/open.dart';
 import 'data/fx/fx_rates.dart';
@@ -69,6 +70,7 @@ Future<void> main() async {
         logoStoreProvider.overrideWithValue(LogoStore(Directory('$filesDir/logos'))),
         logoSearchProvider.overrideWithValue(LogoSearch()),
         photoStoreProvider.overrideWithValue(PhotoStore(Directory('$filesDir/vendor_images'))),
+        backupServiceProvider.overrideWithValue(BackupService(filesDir: filesDir, db: db)),
         cardReaderProvider.overrideWithValue(CardReader()),
         marketRateProvider.overrideWithValue(fetchMarketRate),
         mailPasswordProvider.overrideWithValue(const SecureMailPassword()),
@@ -140,6 +142,13 @@ class _PhoebeAppState extends ConsumerState<PhoebeApp> with WidgetsBindingObserv
     await processInboxNow(ref);
     if (mounted && (await readMailNow(ref) ?? 0) > 0 && mounted) await processInboxNow(ref);
     if (mounted) await updateHomeWidgets(ref.read(databaseProvider));
+    if (!mounted) return;
+    try {
+      await ref.read(backupServiceProvider)?.weekly();
+      if (mounted) ref.invalidate(backupStateProvider);
+    } catch (e) {
+      debugPrint('Phoebe: weekly backup failed: $e'); // Tried again next time.
+    }
   }
 
   @override

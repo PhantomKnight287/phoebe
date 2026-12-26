@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/backup/backup_service.dart';
 import '../../data/email/email_sync.dart';
 import '../../data/notify/category_notifier.dart';
 import '../../data/repositories/settings_repository.dart';
@@ -15,6 +16,8 @@ import '../../ui/widgets/picker.dart';
 import '../../ui/widgets/raised.dart';
 import '../../data/db/erase.dart';
 import '../../data/inbox/axio_import.dart';
+import '../../domain/time.dart';
+import '../backup/backup_screen.dart';
 import '../categories/categories_screen.dart';
 import '../debug_inbox/debug_inbox_screen.dart';
 import '../email/email_screen.dart';
@@ -121,6 +124,8 @@ class SettingsScreen extends ConsumerWidget {
             const SizedBox(height: 24),
             Text('Data', style: PhoebeText.label(t).copyWith(fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
+            const _BackupRow(),
+            const SizedBox(height: 10),
             const _EraseCard(),
             const SizedBox(height: 24),
             Text('Developer', style: PhoebeText.label(t).copyWith(fontWeight: FontWeight.w600)),
@@ -476,6 +481,23 @@ class _AxioImportCardState extends ConsumerState<_AxioImportCard> {
 }
 
 /// "Erase all data": confirm, then fingerprint or screen lock, then wipe.
+class _BackupRow extends ConsumerWidget {
+  const _BackupRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final BackupState? s = ref.watch(backupStateProvider).value;
+    final int now = ref.watch(clockProvider)();
+    return _NavRow(
+      label: 'Backup and restore',
+      caption: s == null || !s.isSetUp
+          ? 'Not set up. Everything is only on this phone.'
+          : s.problem ?? (s.lastAt == null ? 'Not backed up yet.' : 'Last backup: ${whenLabel(s.lastAt!, now)}.'),
+      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BackupScreen())),
+    );
+  }
+}
+
 class _EraseCard extends ConsumerStatefulWidget {
   const _EraseCard();
 
@@ -496,7 +518,7 @@ class _EraseCardState extends ConsumerState<_EraseCard> {
         title: const Text('Erase everything?'),
         content: const Text(
           'Deletes every transaction, account, category you made, note, import and captured message '
-          'from Phoebe. The SMS on your phone are not touched, and you can import them again. '
+          'from Phoebe. A backup file you saved stays where it is. The SMS on your phone are not touched, and you can import them again. '
           'This cannot be undone.',
         ),
         actions: <Widget>[
@@ -520,6 +542,8 @@ class _EraseCardState extends ConsumerState<_EraseCard> {
       await eraseAllData(ref.read(databaseProvider), ref.read(rawInboxProvider));
       await ref.read(logoStoreProvider)?.clear();
       await ref.read(photoStoreProvider)?.clear();
+      await ref.read(backupServiceProvider)?.forget();
+      ref.invalidate(backupStateProvider);
       ref.invalidate(logoProvider);
       Showcase.on.value = false; // Its setting went too.
       ref.invalidate(mailboxesProvider);

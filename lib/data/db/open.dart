@@ -4,6 +4,7 @@ import 'package:drift/drift.dart' show QueryExecutor;
 import 'package:drift/native.dart';
 
 import '../../platform/app_paths.dart';
+import '../backup/restore_swap.dart';
 import 'database.dart';
 import 'db_key.dart';
 
@@ -15,6 +16,7 @@ const String dbFileName = 'phoebe.db';
 Future<PhoebeDatabase> openEncryptedDatabase({KeyStore? keyStore, String? filesDir}) async {
   final String key = await loadOrCreateDbKey(keyStore ?? SecureKeyStore());
   final String dir = filesDir ?? await AppPaths.filesDir();
+  RestoreSwap(dir, dbFileName).finish();
   return PhoebeDatabase(encryptedExecutor(File('$dir/$dbFileName'), key));
 }
 

@@ -4,6 +4,7 @@ import 'dart:io' show File;
 import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'data/backup/backup_service.dart';
 import 'data/db/database.dart';
 import 'data/email/email_sync.dart';
 import 'data/email/mail_source.dart';
@@ -51,6 +52,12 @@ final Provider<int Function()> clockProvider = Provider<int Function()>(
 final Provider<Authenticator> authenticatorProvider = Provider<Authenticator>(
   (Ref ref) => LocalAuthenticator(),
 );
+
+/// Null in tests that do not need it.
+final Provider<BackupService?> backupServiceProvider = Provider<BackupService?>((Ref ref) => null);
+
+final FutureProvider<BackupState?> backupStateProvider =
+    FutureProvider<BackupState?>((Ref ref) async => ref.watch(backupServiceProvider)?.state());
 
 /// Null where there is no card reader (tests).
 final Provider<CardReader?> cardReaderProvider = Provider<CardReader?>((Ref ref) => null);

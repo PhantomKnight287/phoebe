@@ -8,8 +8,13 @@
     <!-- Reading a card's last 4 digits by tapping it (nfc/EmvCard.kt). -->
     <uses-permission android:name="android.permission.NFC"/>
     <uses-feature android:name="android.hardware.nfc" android:required="false"/>
+    <!-- Android would restore the encrypted database without its key, which
+         cannot leave the phone. Phoebe has its own backup. -->
     <application
         android:label="phoebe"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/no_extraction"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

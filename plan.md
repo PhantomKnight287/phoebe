@@ -530,10 +530,10 @@ The owner does not want income, net or balances visible in public. Sensitive amo
 
 ## 10. Backup
 
-- **Export:** a copy of the SQLCipher DB file plus the key wrapped with a user passphrase (Argon2id via `cryptography` package → AES-GCM), saved to a user-chosen location via SAF (e.g. a Drive-synced folder). The backup filename has a date stamp.
-- **Import:** pick the file, enter the passphrase, validate the schema version, migrate if needed and swap the DB.
+- **Export:** one file locked with a user password, written by SQLCipher (`sqlcipher_export`), with every table and the vendor pictures. Saved to a file the user creates via SAF (Drive included). See `docs/superpowers/specs/2026-12-26-backup-design.md`.
+- **Import:** pick the file, enter the password, see what is in it, validate the schema version, swap the DB at the next start (migrating if needed) and keep the old one.
 - **CSV export** of transactions for any date range.
-- A weekly automatic backup to the last chosen SAF folder is an optional toggle.
+- A weekly automatic backup to that same file is a toggle, on after setup.
 
 ---
 

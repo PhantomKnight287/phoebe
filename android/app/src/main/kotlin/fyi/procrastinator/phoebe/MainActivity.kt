@@ -1,18 +1,22 @@
 package fyi.procrastinator.phoebe
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.OpenableColumns
 import android.view.WindowManager
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import fyi.procrastinator.phoebe.backup.BackupCopy
 import fyi.procrastinator.phoebe.capture.SmsHistory
 import fyi.procrastinator.phoebe.nfc.CardReader
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
 
 // FlutterFragmentActivity (not FlutterActivity) is required by local_auth.
 class MainActivity : FlutterFragmentActivity() {
@@ -52,6 +56,71 @@ class MainActivity : FlutterFragmentActivity() {
                 }
             }.start()
         }
+
+    private var pendingPlace: MethodChannel.Result? = null
+    private val placeLauncher =
+        registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+            val result = pendingPlace ?: return@registerForActivityResult
+            pendingPlace = null
+            if (uri != null) {
+                val name = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                    ?.use { if (it.moveToFirst()) it.getString(0) else null }
+                BackupCopy.setTarget(applicationContext, uri, name ?: "Phoebe backup")
+            }
+            result.success(uri != null)
+        }
+
+    /// Where a picked backup is copied to, while its picker is open.
+    private var pendingBackup: Pair<MethodChannel.Result, String>? = null
+    private val backupLauncher =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            val (result, to) = pendingBackup ?: return@registerForActivityResult
+            pendingBackup = null
+            if (uri == null) {
+                result.success(false)
+                return@registerForActivityResult
+            }
+            Thread {
+                try {
+                    contentResolver.openInputStream(uri)!!.use { i -> File(to).outputStream().use { i.copyTo(it) } }
+                    main.post { result.success(true) }
+                } catch (e: Exception) {
+                    main.post { result.error("read", "The file could not be read", null) }
+                }
+            }.start()
+        }
+
+    private fun onBackupCall(call: io.flutter.plugin.common.MethodCall, result: MethodChannel.Result) {
+        when (call.method) {
+            "place" -> result.success(BackupCopy.target(this))
+            "placeLasts" -> result.success(BackupCopy.lasts(this))
+            "choosePlace" -> {
+                if (pendingPlace != null) return result.error("busy", "Already choosing", null)
+                pendingPlace = result
+                placeLauncher.launch("Phoebe backup.phoebe")
+            }
+            "save" -> Thread {
+                val ok = BackupCopy.run(applicationContext)
+                main.post { result.success(ok) }
+            }.start()
+            "pick" -> {
+                if (pendingBackup != null) return result.error("busy", "Already choosing", null)
+                pendingBackup = result to call.arguments as String
+                backupLauncher.launch(arrayOf("*/*"))
+            }
+            "forget" -> {
+                BackupCopy.forget(this)
+                result.success(null)
+            }
+            "restart" -> {
+                val open = packageManager.getLaunchIntentForPackage(packageName)!!
+                startActivity(Intent.makeRestartActivityTask(open.component))
+                // Every isolate must go: the database file is about to change.
+                Runtime.getRuntime().exit(0)
+            }
+            else -> result.notImplemented()
+        }
+    }
 
     private val permissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -99,6 +168,9 @@ class MainActivity : FlutterFragmentActivity() {
                     else -> result.notImplemented()
                 }
             }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "fyi.procrastinator.phoebe/backup")
+            .setMethodCallHandler(::onBackupCall)
+        BackupCopy.schedule(applicationContext)
         val nfc = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "fyi.procrastinator.phoebe/nfc")
         val cards = CardReader(this) { found -> main.post { nfc.invokeMethod("card", found) } }
         nfc.setMethodCallHandler { call, result ->

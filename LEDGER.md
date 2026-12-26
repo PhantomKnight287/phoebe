@@ -33,7 +33,7 @@ Last updated: 2026-12-26 (credit cards session). Update the date each time.
 | M6 Email (IMAP) | **Done in code and tests** (2026-12-25), installed; user to connect their mailbox (checklist below) |
 | M7 Home and Insights (and widgets) | **Done in code and tests** (2026-12-25); widgets drawn on the phone, not yet placed by the user |
 | M7A Groups and Funds | **Done in code and tests** (2026-12-25); user to try |
-| M8 Statements, backup, polish | Not started. Needs a real card statement |
+| M8 Statements, backup, polish | Backup done in code and tests (2026-12-26). Statements need a real card statement |
 
 ## Current milestone: M2 (SMS capture, parser framework, debug inbox)
 
@@ -192,7 +192,7 @@ Why it matters: HDFC stops UPI SMS for payments up to Rs 500 on 1 Jan 2027
       merchant (P2M).
 - [ ] `CHANGELOG.md` entry once checked.
 
-Next unblocked work: M8, encrypted backup and restore first.
+Next unblocked work: M8, CSV export; then the rules screen.
 
 ## M1 checklist (finished 2026-12-21; kept for reference)
 
@@ -679,6 +679,21 @@ domain logic can be built against hand-written `ParsedTxn` objects).
   - No emails exist for IMPS received or for payments to 3453: SMS only. Bills of
     3453 and Axis come as PDF attachments (M8).
   - Not tried: "Read older emails" on the real mailbox. Do it after backup exists.
+- 2026-12-26 **Backup and restore** (branch `backup`). Spec:
+  `docs/superpowers/specs/2026-12-26-backup-design.md`. Settings > Backup and restore.
+  - One file the user creates (Drive allows files, not folders), locked with
+    their password by SQLCipher itself. No new dependency. Dart makes and checks
+    `backup.ready`; Kotlin `BackupCopy` saves it and reads it back.
+  - Weekly, and never over a backup with twice the payments.
+  - A restore is prepared, then swapped in at the next start
+    (`RestoreSwap.finish`, called before the database opens). The old data stays
+    in `before-restore.db` for "Go back".
+  - Android's own backup is now off: it would restore the database without its
+    key, and Phoebe would not open.
+  - **To do on the phone, by the user:** set it up, save to Drive, see a weekly
+    run, and try a restore. Not yet seen: whether Drive lets Phoebe write to the
+    same file again (`placeLasts`).
+  - Still open in M8: CSV export, statements (needs a PDF), onboarding.
 - Never run several `flutter test` processes at once: they break each other's
   native libraries. One process with `-j 12` is as fast.
 
@@ -698,6 +713,7 @@ lib/domain/        pure Dart (no Flutter imports): money, time, enums,
                    parsing/ (contract, extract, ignore, registry, hash, parsers/all.dart)
 lib/data/inbox/    InboxProcessor, RawInboxSource, SmsHistoryImporter
 lib/domain/email/, lib/data/email/   alert email rules, IMAP reader, sync
+lib/data/backup/, android/.../backup/   backup file, weekly copy, restore
 lib/domain/transit/, lib/data/repositories/transit_repository.dart   metro cards
 lib/domain/credit/, lib/data/repositories/card_facts.dart   what cards owe
 lib/domain/brands.dart, lib/data/logos/   which logos there are, and the store

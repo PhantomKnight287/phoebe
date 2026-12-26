@@ -17,6 +17,8 @@ void callbackDispatcher() {
         return runProcessInbox(dir);
       case imapPollTask:
         return runImapPoll(dir);
+      case backupTask:
+        return runBackup(dir);
       case chooseCategoryTask:
         return runChooseCategory(dir, txnId: input!['txn'] as int, categoryId: input['category'] as int);
       default:
