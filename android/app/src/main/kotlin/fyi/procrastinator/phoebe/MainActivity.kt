@@ -97,7 +97,7 @@ class MainActivity : FlutterFragmentActivity() {
             "choosePlace" -> {
                 if (pendingPlace != null) return result.error("busy", "Already choosing", null)
                 pendingPlace = result
-                placeLauncher.launch("Phoebe backup.phoebe")
+                placeLauncher.launch("Phoebe backup.db")
             }
             "save" -> Thread {
                 val ok = BackupCopy.run(applicationContext)

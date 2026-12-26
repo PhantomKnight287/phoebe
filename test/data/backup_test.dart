@@ -42,10 +42,10 @@ void main() {
   }
 
   Future<BackupInfo> make() => BackupFile.create(
-      dbPath: '${tmp.path}/phoebe.db', hexKey: key, password: password, picturesDir: '${tmp.path}/pics', out: '${tmp.path}/b.phoebe', now: 77);
+      dbPath: '${tmp.path}/phoebe.db', hexKey: key, password: password, picturesDir: '${tmp.path}/pics', out: '${tmp.path}/b.db', now: 77);
 
   Future<void> convert(String pass, {int schema = 99}) => BackupFile.convert(
-      path: '${tmp.path}/b.phoebe', password: pass, hexKey: otherPhone, out: '${tmp.path}/new/part.db', picturesDir: '${tmp.path}/new/pics', schema: schema);
+      path: '${tmp.path}/b.db', password: pass, hexKey: otherPhone, out: '${tmp.path}/new/part.db', picturesDir: '${tmp.path}/new/pics', schema: schema);
 
   test('acceptance: on another phone, everything is there exactly', () async {
     final Map<String, List<String>> before = await fill();
@@ -72,12 +72,12 @@ void main() {
   test('without the password the file says nothing', () async {
     await fill();
     await make();
-    final List<int> raw = File('${tmp.path}/b.phoebe').readAsBytesSync();
+    final List<int> raw = File('${tmp.path}/b.db').readAsBytesSync();
     final String text = String.fromCharCodes(raw);
     for (final String s in <String>['SQLite format', 'HDFC', 'Pune', 'transactions']) {
       expect(text, isNot(contains(s)));
     }
-    await expectLater(BackupFile.read('${tmp.path}/b.phoebe', 'wrong'),
+    await expectLater(BackupFile.read('${tmp.path}/b.db', 'wrong'),
         throwsA(isA<BackupProblem>().having((BackupProblem p) => p.message, 'message', contains('Wrong password'))));
   });
 
@@ -87,7 +87,7 @@ void main() {
     Directory('${tmp.path}/new').createSync();
     await expectLater(convert(password, schema: 1),
         throwsA(isA<BackupProblem>().having((BackupProblem p) => p.message, 'message', contains('newer'))));
-    final File b = File('${tmp.path}/b.phoebe');
+    final File b = File('${tmp.path}/b.db');
     final List<int> bytes = b.readAsBytesSync().toList();
     for (int i = bytes.length ~/ 2; i < bytes.length ~/ 2 + 50; i++) {
       bytes[i] ^= 0xff;

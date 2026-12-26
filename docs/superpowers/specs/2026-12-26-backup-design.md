@@ -3,7 +3,7 @@
 The user chose both on 2026-12-26: a file they save, and the same file kept up
 to date every week.
 
-- One file, `Phoebe backup.phoebe`, is a SQLCipher database locked with the
+- One file, `Phoebe backup.db`, is a SQLCipher database locked with the
   user's password: a full copy of the data and the pictures chosen for vendors.
   SQLCipher does it (`sqlcipher_export`, PBKDF2-SHA512, AES-256), so no new
   dependency, and the file can be opened without Phoebe. Differs from plan §10

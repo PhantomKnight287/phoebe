@@ -25,7 +25,7 @@ class FakeBridge implements BackupBridge {
 
   @override
   Future<bool> choosePlace() async {
-    _place = 'Phoebe backup.phoebe';
+    _place = 'Phoebe backup.db';
     return true;
   }
 

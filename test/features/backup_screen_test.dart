@@ -36,7 +36,7 @@ class _Service extends BackupService {
   Future<void> setPassword(String p) async => password = p;
   @override
   Future<bool> choosePlace() async {
-    place = 'Phoebe backup.phoebe';
+    place = 'Phoebe backup.db';
     return true;
   }
 
