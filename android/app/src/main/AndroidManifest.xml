@@ -11,7 +11,7 @@
     <!-- Android would restore the encrypted database without its key, which
          cannot leave the phone. Phoebe has its own backup. -->
     <application
-        android:label="phoebe"
+        android:label="Phoebe"
         android:allowBackup="false"
         android:fullBackupContent="false"
         android:dataExtractionRules="@xml/no_extraction"
