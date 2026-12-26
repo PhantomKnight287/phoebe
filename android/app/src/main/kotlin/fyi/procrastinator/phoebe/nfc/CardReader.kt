@@ -4,6 +4,7 @@ import android.app.Activity
 import android.nfc.NfcAdapter
 import android.nfc.TagLostException
 import android.nfc.tech.IsoDep
+import android.util.Log
 import java.io.IOException
 
 /** Listens for a card held to the phone while its screen is open. */
@@ -28,11 +29,12 @@ class CardReader(private val activity: Activity, private val onResult: (Map<Stri
 
     private fun read(card: IsoDep?): Map<String, String?> {
         if (card == null) return mapOf("error" to "not_a_card")
-        return try {
+        var chip: EmvCard? = null
+        val found = try {
             card.use {
                 it.connect()
                 it.timeout = 3000
-                EmvCard(it::transceive).read()
+                EmvCard(it::transceive).also { c -> chip = c }.read()
             }
         } catch (e: EmvCard.NotABankCard) {
             mapOf("error" to "not_a_card")
@@ -44,5 +46,9 @@ class CardReader(private val activity: Activity, private val onResult: (Map<Stri
             // The kind only: a message could quote what the card sent.
             mapOf("error" to "failed", "detail" to e.javaClass.simpleName)
         }
+        // Status codes, field names and sizes only (see EmvCard.steps).
+        val steps = chip?.steps.orEmpty()
+        steps.forEach { Log.i("PhoebeNfc", it) }
+        return found + ("steps" to steps.joinToString("\n"))
     }
 }

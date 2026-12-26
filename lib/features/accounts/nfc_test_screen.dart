@@ -28,6 +28,9 @@ class _NfcTestScreenState extends ConsumerState<NfcTestScreen> with WidgetsBindi
   String? _state;
   String? _problem;
 
+  /// What was asked of a card that gave no number, without any values.
+  String? _steps;
+
   /// Newest first.
   final List<_Read> _reads = <_Read>[];
 
@@ -69,17 +72,21 @@ class _NfcTestScreenState extends ConsumerState<NfcTestScreen> with WidgetsBindi
     final String? last4 = m['last4'];
     if (last4 == null) {
       Haptics.heavy();
-      return setState(() => _problem = switch (m['error']) {
+      return setState(() {
+        _steps = m['steps'];
+        _problem = switch (m['error']) {
             'moved' => 'Lost it. Hold the card still for a second.',
             'not_a_card' => 'That is not a bank card, or its contactless is off.',
             'failed' => 'Could not read it (${m['detail']}).',
             _ => 'The card answered but did not give its number.',
-          });
+          };
+      });
     }
     await Haptics.success();
     if (!mounted) return;
     setState(() {
       _problem = null;
+      _steps = null;
       _reads.insert(
         0,
         _Read(
@@ -136,6 +143,10 @@ class _NfcTestScreenState extends ConsumerState<NfcTestScreen> with WidgetsBindi
             if (_problem != null) ...<Widget>[
               const SizedBox(height: 16),
               Text(_problem!, style: PhoebeText.label(t).copyWith(color: t.caution)),
+              if ((_steps ?? '').isNotEmpty) ...<Widget>[
+                const SizedBox(height: 8),
+                Text(_steps!, style: PhoebeText.caption(t)),
+              ],
             ],
             const SizedBox(height: 24),
             for (final _Read r in _reads) _row(t, r, accounts),

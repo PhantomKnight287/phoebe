@@ -13,6 +13,12 @@ import java.security.SecureRandom
 class EmvCard(private val send: (ByteArray) -> ByteArray) {
     class NotABankCard : Exception()
 
+    /**
+     * What was asked, the card's status code, and which fields came back with
+     * their sizes. Never a value, so it is safe to show and to log.
+     */
+    val steps = mutableListOf<String>()
+
     private class App(val aid: ByteArray, val label: String, val priority: Int)
 
     /** last4, network, type (credit, debit, prepaid) and label; null if the chip does not say. */
@@ -20,10 +26,10 @@ class EmvCard(private val send: (ByteArray) -> ByteArray) {
         val apps = listed().ifEmpty { KNOWN.map { App(hex(it), "", 99) } }
         var sawApp = false
         for (app in apps.sortedBy { it.priority }) {
-            val fci = ok(send(select(app.aid))) ?: continue
+            val fci = ask("app ${app.aid.toHex()}", select(app.aid)) ?: continue
             sawApp = true
             val label = text(find(fci, 0x50)).ifEmpty { app.label }
-            val number = cardNumber(find(fci, 0x9F38)) ?: continue
+            val number = cardNumber(app.aid, find(fci, 0x9F38)) ?: continue
             val aid = app.aid.toHex()
             return mapOf(
                 "last4" to number.takeLast(4),
@@ -43,7 +49,7 @@ class EmvCard(private val send: (ByteArray) -> ByteArray) {
 
     /** The payment apps the card lists, credit and debit side by side on some. */
     private fun listed(): List<App> {
-        val dir = ok(send(select("2PAY.SYS.DDF01".toByteArray()))) ?: return emptyList()
+        val dir = ask("list", select("2PAY.SYS.DDF01".toByteArray())) ?: return emptyList()
         return all(dir, 0x61).mapNotNull { e ->
             val aid = find(e, 0x4F) ?: return@mapNotNull null
             val p = (find(e, 0x87)?.firstOrNull()?.toInt() ?: 0) and 0x0F
@@ -51,10 +57,29 @@ class EmvCard(private val send: (ByteArray) -> ByteArray) {
         }
     }
 
-    private fun cardNumber(pdol: ByteArray?): String? {
-        val data = answers(pdol)
+    private fun cardNumber(aid: ByteArray, pdol: ByteArray?): String? {
+        steps += "wants " + (pdol?.let { wanted(it) } ?: "nothing")
+        // Cards differ in which kind of terminal they talk to.
+        for ((i, terminal) in TERMINALS.withIndex()) {
+            if (i > 0) {
+                if (pdol == null || !wanted(pdol).contains("9F66")) break
+                ask("app again", select(aid)) ?: break
+            }
+            open(pdol, terminal)?.let { return it }
+        }
+        // Some cards refuse the question above but still show their records.
+        ask("app again", select(aid))
+        for (sfi in 1..10) for (r in 1..6) {
+            val d = record(sfi, r) ?: break
+            number(d)?.let { return it }
+        }
+        return null
+    }
+
+    private fun open(pdol: ByteArray?, terminal: String): String? {
+        val data = answers(pdol, terminal)
         val start = byteArrayOf(0x80.toByte(), 0xA8.toByte(), 0, 0, (data.size + 2).toByte(), 0x83.toByte(), data.size.toByte())
-        val opened = ok(send(start + data + byteArrayOf(0)))
+        val opened = ask("open as $terminal", start + data + byteArrayOf(0))
         if (opened != null) {
             number(opened)?.let { return it }
             // Where its records are: tag 94, or after 2 bytes in the short form.
@@ -67,16 +92,13 @@ class EmvCard(private val send: (ByteArray) -> ByteArray) {
                         record(sfi, r)?.let { number(it) }?.let { return it }
                     }
                 }
-                return null
             }
         }
-        // Some cards refuse the question above but still show their records.
-        for (sfi in 1..3) for (r in 1..4) record(sfi, r)?.let { number(it) }?.let { return it }
         return null
     }
 
     private fun record(sfi: Int, r: Int): ByteArray? =
-        ok(send(byteArrayOf(0, 0xB2.toByte(), r.toByte(), ((sfi shl 3) or 4).toByte(), 0)))
+        ask("record $sfi.$r", byteArrayOf(0, 0xB2.toByte(), r.toByte(), ((sfi shl 3) or 4).toByte(), 0))
 
     /** From tag 5A, or the start of the "track 2" copy up to its separator. */
     private fun number(d: ByteArray): String? {
@@ -91,7 +113,7 @@ class EmvCard(private val send: (ByteArray) -> ByteArray) {
     private fun digits(s: String): String? = s.takeIf { it.length in 12..19 && it.all(Char::isDigit) }
 
     /** What the card wants to know about the terminal: India, rupees, amount zero. */
-    private fun answers(pdol: ByteArray?): ByteArray {
+    private fun answers(pdol: ByteArray?, terminal: String): ByteArray {
         val out = ByteArrayOutputStream()
         if (pdol == null) return ByteArray(0)
         var i = 0
@@ -101,7 +123,7 @@ class EmvCard(private val send: (ByteArray) -> ByteArray) {
             if (i >= pdol.size) break
             val size = pdol[i++].toInt() and 0xFF
             val v = when (tag) {
-                0x9F66 -> hex("B6004000")
+                0x9F66 -> hex(terminal)
                 0x9F1A, 0x5F2A -> hex("0356")
                 0x9F35 -> hex("22")
                 0x9A -> hex(java.text.SimpleDateFormat("yyMMdd", java.util.Locale.ROOT).format(java.util.Date()))
@@ -116,6 +138,41 @@ class EmvCard(private val send: (ByteArray) -> ByteArray) {
     private fun select(name: ByteArray) =
         byteArrayOf(0, 0xA4.toByte(), 4, 0, name.size.toByte()) + name + byteArrayOf(0)
 
+    /** Sends [cmd], doing what the card asks for with 61 (more) and 6C (other size). */
+    private fun ask(name: String, cmd: ByteArray): ByteArray? {
+        var r = send(cmd)
+        fun sw(i: Int) = if (r.size >= 2) r[r.size - 2 + i].toInt() and 0xFF else 0
+        if (sw(0) == 0x6C) r = send(cmd.copyOf(cmd.size - 1) + byteArrayOf(sw(1).toByte()))
+        var body = ByteArray(0)
+        while (sw(0) == 0x61 && body.size < 4096) {
+            body += r.copyOf(r.size - 2)
+            r = send(byteArrayOf(0, 0xC0.toByte(), 0, 0, sw(1).toByte()))
+        }
+        val d = ok(r)?.let { body + it }
+        steps += "$name: %02X%02X".format(sw(0), sw(1)) + (d?.let { " " + fields(it) } ?: "")
+        return d
+    }
+
+    /** "77[82(2) 94(8)]": tags and sizes only. */
+    private fun fields(d: ByteArray): String {
+        val out = mutableListOf<String>()
+        walk(d) { tag, v, group -> out += "%X".format(tag) + if (group) "[${fields(v)}]" else "(${v.size})" }
+        return out.joinToString(" ")
+    }
+
+    /** The tags a card asks about. */
+    private fun wanted(pdol: ByteArray): String {
+        val out = mutableListOf<String>()
+        var i = 0
+        while (i < pdol.size) {
+            var tag = pdol[i++].toInt() and 0xFF
+            if (tag and 0x1F == 0x1F && i < pdol.size) tag = (tag shl 8) or (pdol[i++].toInt() and 0xFF)
+            i++
+            out += "%X".format(tag)
+        }
+        return out.joinToString(" ")
+    }
+
     /** The answer without its status, or null if the card said no. */
     private fun ok(r: ByteArray): ByteArray? {
         val n = r.size
@@ -128,6 +185,14 @@ class EmvCard(private val send: (ByteArray) -> ByteArray) {
     /** Every value of [tag], at any depth. Broken data ends the search. */
     private fun all(d: ByteArray, tag: Int): List<ByteArray> {
         val out = mutableListOf<ByteArray>()
+        walk(d) { t, v, group ->
+            if (t == tag) out += v
+            if (group) out += all(v, tag)
+        }
+        return out
+    }
+
+    private fun walk(d: ByteArray, each: (Int, ByteArray, Boolean) -> Unit) {
         var i = 0
         while (i < d.size) {
             val first = d[i++].toInt() and 0xFF
@@ -135,25 +200,22 @@ class EmvCard(private val send: (ByteArray) -> ByteArray) {
             var t = first
             if (first and 0x1F == 0x1F) {
                 do {
-                    if (i >= d.size) return out
+                    if (i >= d.size) return
                     t = (t shl 8) or (d[i].toInt() and 0xFF)
                 } while (d[i++].toInt() and 0x80 != 0)
             }
-            if (i >= d.size) return out
+            if (i >= d.size) return
             var len = d[i++].toInt() and 0xFF
             if (len and 0x80 != 0) {
                 val more = len and 0x7F
-                if (more > 2 || i + more > d.size) return out
+                if (more > 2 || i + more > d.size) return
                 len = 0
                 repeat(more) { len = (len shl 8) or (d[i++].toInt() and 0xFF) }
             }
-            if (i + len > d.size) return out
-            val v = d.copyOfRange(i, i + len)
-            if (t == tag) out += v
-            if (first and 0x20 != 0) out += all(v, tag)
+            if (i + len > d.size) return
+            each(t, d.copyOfRange(i, i + len), first and 0x20 != 0)
             i += len
         }
-        return out
     }
 
     private fun text(b: ByteArray?) =
@@ -163,6 +225,9 @@ class EmvCard(private val send: (ByteArray) -> ByteArray) {
     private fun hex(s: String) = ByteArray(s.length / 2) { s.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
 
     private companion object {
+        /** Kinds of terminal (tag 9F66) to say we are, in turn. */
+        val TERMINALS = listOf("B6004000", "27004000", "F0204000")
+
         /** Asked one by one when a card gives no list. */
         val KNOWN = listOf(
             "A0000000031010", "A0000000041010", "A0000005241010", "A0000000043060", "A00000002501", "A0000001523010",
