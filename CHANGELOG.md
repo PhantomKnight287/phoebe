@@ -7,6 +7,9 @@
 - **Tap a card** to add it. A One Pune metro card brings its rides and balance; recharges are transfers and only their fee is spending.
 - **HDFC Pixel emails:** spends, payments and bills, from a second address.
 - **Backup:** one file locked with a password, kept up to date every week, and restore with a way back. Android's own backup is off.
+- **Export** of any days as a CSV file, and a **rules** screen: see, search, change and remove what Phoebe has learned.
+- Payment apps' notifications can be collected, as examples for later.
+- Licensed under the AGPL-3.0.
 - Payments are shown to the paisa; only totals from 1,000 rupees up are rounded.
 
 ## M7 and M7A: Insights, widgets, groups and funds (2026-12-25)

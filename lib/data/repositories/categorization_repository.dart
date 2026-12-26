@@ -19,6 +19,19 @@ class ReviewItem {
   final int count;
 }
 
+/// A payee the user always wants in one category.
+class RuleView {
+  const RuleView({required this.rule, required this.category, required this.name, required this.payments});
+  final MerchantRule rule;
+  final Category category;
+
+  /// The payee as people would write it.
+  final String name;
+
+  /// How many payments to them there are.
+  final int payments;
+}
+
 /// Groups [waiting] (newest first) by merchant, since one answer settles
 /// them all. Transactions that name no merchant each stay on their own.
 List<ReviewItem> groupForReview(List<TxnView> waiting) {
@@ -194,6 +207,64 @@ class CategorizationRepository {
         final String key = merchantKey(t.merchantRaw, t.counterpartyVpa);
         await _deleteRule(key);
         await (_db.update(_db.merchants)..where((Merchants m) => m.normalizedKey.equals(key)))
+            .write(const MerchantsCompanion(defaultCategoryId: Value<int?>(null)));
+      });
+
+  /// The user's rules, by name.
+  Stream<List<RuleView>> watchRules() {
+    final JoinedSelectStatement<HasResultSet, dynamic> q = _db.select(_db.merchantRules).join(<Join>[
+      innerJoin(_db.categories, _db.categories.id.equalsExp(_db.merchantRules.categoryId)),
+    ])
+      ..where(_db.merchantRules.origin.equals(RuleOrigin.user.name));
+    return q.watch().asyncMap((List<TypedResult> rows) async {
+      final Map<String, Merchant> payees = await loadPayees(_db);
+      final Map<String, int> count = <String, int>{};
+      final Map<String, String> written = <String, String>{};
+      for (final Txn t in await _db.select(_db.transactions).get()) {
+        final String key = merchantKey(t.merchantRaw, t.counterpartyVpa);
+        count[key] = (count[key] ?? 0) + 1;
+        written[key] = displayMerchant(t.merchantRaw);
+      }
+      return <RuleView>[
+        for (final TypedResult r in rows)
+          () {
+            final MerchantRule rule = r.readTable(_db.merchantRules);
+            final String given = payees[rule.pattern]?.displayName ?? '', seen = written[rule.pattern] ?? '';
+            return RuleView(
+              rule: rule,
+              category: r.readTable(_db.categories),
+              name: given.isNotEmpty ? given : (seen.isNotEmpty ? seen : rule.pattern),
+              payments: count[rule.pattern] ?? 0,
+            );
+          }(),
+      ]..sort((RuleView a, RuleView b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    });
+  }
+
+  /// Changes a rule, and moves what it had sorted. Payments the user gave
+  /// another category stay there.
+  Future<void> changeRule(MerchantRule rule, int categoryId) => _db.transaction(() async {
+        await (_db.update(_db.merchantRules)..where((MerchantRules r) => r.id.equals(rule.id)))
+            .write(MerchantRulesCompanion(categoryId: Value<int>(categoryId)));
+        await (_db.update(_db.merchants)..where((Merchants m) => m.normalizedKey.equals(rule.pattern)))
+            .write(MerchantsCompanion(defaultCategoryId: Value<int?>(categoryId)));
+        final List<int> ids = <int>[
+          for (final Txn t in await (_db.select(_db.transactions)
+                ..where((Transactions x) => x.categoryId.equals(rule.categoryId) & x.userEdited.equals(false)))
+              .get())
+            if (merchantKey(t.merchantRaw, t.counterpartyVpa) == rule.pattern) t.id,
+        ];
+        await (_db.update(_db.transactions)..where((Transactions x) => x.id.isIn(ids))).write(TransactionsCompanion(
+          categoryId: Value<int?>(categoryId),
+          confidence: const Value<int>(100),
+          updatedAt: Value<int>(_now()),
+        ));
+      });
+
+  /// New payments to this payee are asked about again. What is sorted stays.
+  Future<void> removeRule(MerchantRule rule) => _db.transaction(() async {
+        await (_db.delete(_db.merchantRules)..where((MerchantRules r) => r.id.equals(rule.id))).go();
+        await (_db.update(_db.merchants)..where((Merchants m) => m.normalizedKey.equals(rule.pattern)))
             .write(const MerchantsCompanion(defaultCategoryId: Value<int?>(null)));
       });
 

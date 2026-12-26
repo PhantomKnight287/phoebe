@@ -27,7 +27,7 @@ Last updated: 2026-12-26 (credit cards session). Update the date each time.
 | M0 Scaffold and design system | Done, except the on-device check (see blockers) |
 | M1 Data layer and manual entry | Done in code and tests; Android debug APK builds (2026-12-22); on-device check pending |
 | M2 SMS capture, parser framework, debug inbox | **In progress.** 20 HDFC + 6 Axis parsers, dedup, linked cards, auto-created accounts; on-device check with the user pending |
-| M3 Notification listener | Not started. Needs user notification samples |
+| M3 Notification listener | Capture done (2026-12-26), off until the user allows it. Parsers need the samples it collects |
 | M4 Dedup and categorisation | **Code and tests done**; notifications never run on a phone yet (checklist below) |
 | M5 Transfers and credit cards | **Code and tests done**; checking on the phone (checklist below) |
 | M6 Email (IMAP) | **Done in code and tests** (2026-12-25), installed; user to connect their mailbox (checklist below) |
@@ -192,7 +192,7 @@ Why it matters: HDFC stops UPI SMS for payments up to Rs 500 on 1 Jan 2027
       merchant (P2M).
 - [ ] `CHANGELOG.md` entry once checked.
 
-Next unblocked work: M8, CSV export; then the rules screen.
+Next work: statements (needs PDFs), notification parsers (needs samples).
 
 ## M1 checklist (finished 2026-12-21; kept for reference)
 
@@ -699,6 +699,16 @@ domain logic can be built against hand-written `ParsedTxn` objects).
   endings. The README's screenshots come from `test/screenshots` with invented
   data. Never put a phone's screenshot there.
 - 2026-12-26 Licence is **AGPL-3.0** (user). New dependencies must be compatible.
+- 2026-12-26 **The rest of the list** (branch `finish-the-list`).
+  - CSV export (`domain/export/csv.dart`, `data/csv_export.dart`): needs the
+    fingerprint, any days, text is never taken for a formula.
+  - Rules screen (`features/rules`): the user's rules and the built-in names.
+  - M3, first half: `NoteListener` keeps notifications of the payment apps the
+    user switches on, only if they name an amount and a payment and no OTP. They
+    wait unread in the Debug inbox. **Next:** the user allows it, some days pass,
+    then parsers from those real examples. Package names were checked on the phone.
+  - Statements: waiting for the user's PDFs and their passwords. Read them with
+    Android's `PdfRenderer`; Syncfusion's licence does not fit the AGPL.
 - Never run several `flutter test` processes at once: they break each other's
   native libraries. One process with `-j 12` is as fast.
 

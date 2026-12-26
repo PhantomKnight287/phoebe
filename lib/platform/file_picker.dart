@@ -15,6 +15,20 @@ class MethodChannelTextFilePicker implements TextFilePicker {
   Future<String?> pickText() => _channel.invokeMethod<String>('pickTextFile');
 }
 
+/// Lets the user save a file wherever they like. False if they backed out.
+abstract class FileSaver {
+  Future<bool> save({required String name, required String mime, required Uint8List bytes});
+}
+
+class MethodChannelFileSaver implements FileSaver {
+  const MethodChannelFileSaver();
+  static const MethodChannel _channel = MethodChannel('fyi.procrastinator.phoebe/app');
+
+  @override
+  Future<bool> save({required String name, required String mime, required Uint8List bytes}) async =>
+      await _channel.invokeMethod<bool>('saveFile', <String, Object>{'name': name, 'mime': mime, 'bytes': bytes}) ?? false;
+}
+
 /// Lets the user pick one picture with the same system picker. Phoebe sees
 /// only that file. Null if the user backed out.
 abstract class ImageFilePicker {

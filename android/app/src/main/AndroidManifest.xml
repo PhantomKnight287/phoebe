@@ -48,6 +48,16 @@
                 <action android:name="android.provider.Telephony.SMS_RECEIVED"/>
             </intent-filter>
         </receiver>
+        <!-- Plan §5.1: payment apps' notifications, once the user allows it. -->
+        <service
+            android:name=".capture.NoteListener"
+            android:exported="true"
+            android:label="Payment notifications"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService"/>
+            </intent-filter>
+        </service>
         <!-- Plan §7.4: category buttons on notifications, with the app closed. -->
         <receiver
             android:name="com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver"
@@ -89,6 +99,18 @@
 
          In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
     <queries>
+        <!-- Keep in step with NoteFilter.APPS. -->
+        <package android:name="com.google.android.apps.nbu.paisa.user"/>
+        <package android:name="com.phonepe.app"/>
+        <package android:name="net.one97.paytm"/>
+        <package android:name="com.hdfcbank.android.now"/>
+        <package android:name="com.snapwork.hdfc"/>
+        <package android:name="com.hdfcbank.payzapp"/>
+        <package android:name="com.axis.mobile"/>
+        <package android:name="cards.scapia.android"/>
+        <package android:name="com.samsung.android.spay"/>
+        <package android:name="com.dreamplug.androidapp"/>
+        <package android:name="in.org.npci.upiapp"/>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>

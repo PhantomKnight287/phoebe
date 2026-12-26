@@ -11,6 +11,7 @@ import android.view.WindowManager
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import fyi.procrastinator.phoebe.backup.BackupCopy
+import fyi.procrastinator.phoebe.capture.NoteSettings
 import fyi.procrastinator.phoebe.capture.SmsHistory
 import fyi.procrastinator.phoebe.nfc.CardReader
 import io.flutter.embedding.android.FlutterFragmentActivity
@@ -53,6 +54,27 @@ class MainActivity : FlutterFragmentActivity() {
                     main.post { result.success(content) }
                 } catch (e: Exception) {
                     main.post { result.error("read", e.message, null) }
+                }
+            }.start()
+        }
+
+    /// What to write once the user has chosen where.
+    private var pendingSave: Pair<MethodChannel.Result, ByteArray>? = null
+    private val saveLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { done ->
+            val (result, bytes) = pendingSave ?: return@registerForActivityResult
+            pendingSave = null
+            val uri = done.data?.data
+            if (done.resultCode != RESULT_OK || uri == null) {
+                result.success(false)
+                return@registerForActivityResult
+            }
+            Thread {
+                try {
+                    contentResolver.openOutputStream(uri, "wt")!!.use { it.write(bytes) }
+                    main.post { result.success(true) }
+                } catch (e: Exception) {
+                    main.post { result.error("write", "The file could not be saved there", null) }
                 }
             }.start()
         }
@@ -160,6 +182,19 @@ class MainActivity : FlutterFragmentActivity() {
                             fileLauncher.launch(arrayOf("image/*"))
                         }
                     }
+                    "saveFile" -> {
+                        if (pendingSave != null) {
+                            result.error("busy", "Already saving", null)
+                        } else {
+                            pendingSave = result to call.argument<ByteArray>("bytes")!!
+                            saveLauncher.launch(
+                                Intent(Intent.ACTION_CREATE_DOCUMENT)
+                                    .addCategory(Intent.CATEGORY_OPENABLE)
+                                    .setType(call.argument<String>("mime"))
+                                    .putExtra(Intent.EXTRA_TITLE, call.argument<String>("name")),
+                            )
+                        }
+                    }
                     "setAllowScreenshots" -> {
                         allowScreenshots = call.arguments as? Boolean ?: false
                         applySecureFlag()
@@ -171,6 +206,22 @@ class MainActivity : FlutterFragmentActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "fyi.procrastinator.phoebe/backup")
             .setMethodCallHandler(::onBackupCall)
         BackupCopy.schedule(applicationContext)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "fyi.procrastinator.phoebe/notes")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "allowed" -> result.success(NoteSettings.allowed(this))
+                    "apps" -> result.success(NoteSettings.installed(this))
+                    "set" -> {
+                        NoteSettings.set(this, call.argument<String>("id")!!, call.argument<Boolean>("on")!!)
+                        result.success(null)
+                    }
+                    "openSettings" -> {
+                        NoteSettings.openSettings(this)
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
         val nfc = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "fyi.procrastinator.phoebe/nfc")
         val cards = CardReader(this) { found -> main.post { nfc.invokeMethod("card", found) } }
         nfc.setMethodCallHandler { call, result ->

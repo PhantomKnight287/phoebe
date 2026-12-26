@@ -83,6 +83,18 @@ const Map<String, List<String>> _billers = <String, List<String>>{
   'Water': <String>['delhi jal board', 'djb', 'bwssb', 'hmwssb', 'jal board', 'jal kal', 'water board'],
 };
 
+/// What is built in, for showing: category to the names it is known by.
+Map<String, List<String>> builtInNames() {
+  final Map<String, List<String>> out = <String, List<String>>{};
+  for (final Map<String, List<String>> m in <Map<String, List<String>>>[_anywhere, _start, _whole, _billers]) {
+    m.forEach((String c, List<String> names) => (out[c] ??= <String>[]).addAll(names));
+  }
+  for (final List<String> l in out.values) {
+    l.sort();
+  }
+  return out;
+}
+
 const Map<String, List<String>> _anywhere = <String, List<String>>{
   'Food & Dining': <String>[
     'zomato', 'swiggy', 'eatsure', 'dominos', 'dominos pizza', 'mcdonalds', 'mc donalds', 'kfc', 'burger king', 'starbucks', 'third wave',

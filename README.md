@@ -29,7 +29,7 @@ Phoebe is made for one person's money in India: HDFC and Axis accounts and cards
 
 **Reads your metro card.** Hold a One Pune card to the phone and its last rides come in, with times, fares and what is left on it. Recharge fees are worked out.
 
-**Sorts itself.** Common shops are recognised. Choose a category for a new one once and it is remembered.
+**Sorts itself.** Common shops are recognised. Choose a category for a new one once and it is remembered, as a rule you can change.
 
 **Helps you plan.** Monthly budgets, funds to set money aside, groups and trips, and payments that count in another month or are spread over several.
 
@@ -65,7 +65,7 @@ Phoebe is made for one person's money in India: HDFC and Axis accounts and cards
 - The database is encrypted with SQLCipher. Its key is made on the phone and kept in the Android Keystore.
 - Balances, income and what you owe are hidden until you unlock them, and hide again when you leave. Screenshots are blocked unless you allow them.
 - When a card is tapped, only its last 4 digits are kept. Nothing is charged.
-- Backups are one file, locked with your own password.
+- Backups are one file, locked with your own password. A spreadsheet export is there too; that one is not locked.
 
 Phoebe uses the network for four things only:
 
@@ -139,9 +139,7 @@ A few rules hold everywhere: money is whole paise, never a decimal; bank formats
 ## Not done yet
 
 - Card statements as PDF
-- CSV export
-- Payment app notifications as a source
-- A screen for the category rules
+- Payment app notifications: they can be collected (**Settings > Payment apps**), but not read yet, for want of real examples
 
 The `ios`, `web`, `macos`, `linux` and `windows` folders are Flutter's defaults and unused.
 

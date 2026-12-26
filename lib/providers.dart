@@ -38,6 +38,7 @@ import 'domain/parsing/registry.dart';
 import 'domain/time.dart';
 import 'platform/auth.dart';
 import 'platform/file_picker.dart';
+import 'platform/note_capture.dart';
 import 'platform/sms_bridge.dart';
 
 /// Overridden in `main` once the encrypted database is open.
@@ -52,6 +53,17 @@ final Provider<int Function()> clockProvider = Provider<int Function()>(
 final Provider<Authenticator> authenticatorProvider = Provider<Authenticator>(
   (Ref ref) => LocalAuthenticator(),
 );
+
+final Provider<NoteCapture> noteCaptureProvider = Provider<NoteCapture>((Ref ref) => const NoteCapture());
+final FutureProvider<bool> noteAccessProvider =
+    FutureProvider<bool>((Ref ref) => ref.watch(noteCaptureProvider).allowed());
+final FutureProvider<List<NoteApp>> noteAppsProvider =
+    FutureProvider<List<NoteApp>>((Ref ref) => ref.watch(noteCaptureProvider).apps());
+
+final StreamProvider<List<RuleView>> rulesProvider =
+    StreamProvider<List<RuleView>>((Ref ref) => ref.watch(categorizationRepositoryProvider).watchRules());
+
+final Provider<FileSaver> fileSaverProvider = Provider<FileSaver>((Ref ref) => const MethodChannelFileSaver());
 
 /// Null in tests that do not need it.
 final Provider<BackupService?> backupServiceProvider = Provider<BackupService?>((Ref ref) => null);

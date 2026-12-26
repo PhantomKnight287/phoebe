@@ -34,7 +34,7 @@ The app must keep what the old tracker did well. It recognises Indian merchants 
 | Background work | `workmanager` (periodic and one-off expedited tasks) |
 | Native capture | Kotlin: `NotificationListenerService`, SMS `BroadcastReceiver` |
 | Email | `enough_mail` (IMAP) |
-| PDF statements | `syncfusion_flutter_pdf` (supports password-protected PDFs) |
+| PDF statements | Android's own `PdfRenderer` (text and passwords since Android 15). Not `syncfusion_flutter_pdf`: it is proprietary, and Phoebe is AGPL |
 | Charts | `fl_chart`, restyled (§8.6) |
 | Icons | `lucide_icons_flutter` (one icon family only; replaces `lucide_icons`, which no longer compiles on current Flutter) |
 | Fonts | Bundled locally (no runtime font fetching): **Geist** for UI and amounts (tabular figures). |
