@@ -114,9 +114,10 @@ void main() {
     });
     await open(tester, const RulesScreen());
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('../ui/goldens/rules.png'));
+    expect(find.text('PVR Nexus'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'sharma');
     await settle(tester);
-    expect(find.text('Pvr Nexus'), findsNothing);
+    expect(find.text('PVR Nexus'), findsNothing);
     await tester.tap(find.text('Sharma Stores'));
     await settle(tester);
     await tester.tap(find.text('Remove the rule'));
