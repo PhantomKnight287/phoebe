@@ -648,6 +648,10 @@ domain logic can be built against hand-written `ParsedTxn` objects).
   read, build it into "+" (credit and debit forms); if not, drop the branch.
   The bank is only known by matching the last 4 to an account: there is no list
   of card prefixes, and none may be made up.
+  First real card (RuPay): it lists its app, then refuses GET PROCESSING OPTIONS
+  with 6987 when terminal capabilities are zeros. It asks for 9F40 DF3A 9F33 9F09
+  9F15 9A 9F21 9F37 DF16 9F1C. No public source for DF3A or DF16 was found, so
+  `EmvCard.TERMINALS` tries a few. `adb logcat -s PhoebeNfc` shows the steps.
 - Never run several `flutter test` processes at once: they break each other's
   native libraries. One process with `-j 12` is as fast.
 

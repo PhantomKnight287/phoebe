@@ -62,10 +62,11 @@ class EmvCard(private val send: (ByteArray) -> ByteArray) {
         // Cards differ in which kind of terminal they talk to.
         for ((i, terminal) in TERMINALS.withIndex()) {
             if (i > 0) {
-                if (pdol == null || !wanted(pdol).contains("9F66")) break
+                // Only worth asking again if the card looks at what differs.
+                if (pdol == null || terminal.keys.none { it in tags(pdol) }) break
                 ask("app again", select(aid)) ?: break
             }
-            open(pdol, terminal)?.let { return it }
+            open(pdol, i + 1, terminal)?.let { return it }
         }
         // Some cards refuse the question above but still show their records.
         ask("app again", select(aid))
@@ -76,10 +77,10 @@ class EmvCard(private val send: (ByteArray) -> ByteArray) {
         return null
     }
 
-    private fun open(pdol: ByteArray?, terminal: String): String? {
+    private fun open(pdol: ByteArray?, attempt: Int, terminal: Map<Int, String>): String? {
         val data = answers(pdol, terminal)
         val start = byteArrayOf(0x80.toByte(), 0xA8.toByte(), 0, 0, (data.size + 2).toByte(), 0x83.toByte(), data.size.toByte())
-        val opened = ask("open as $terminal", start + data + byteArrayOf(0))
+        val opened = ask("open as terminal $attempt", start + data + byteArrayOf(0))
         if (opened != null) {
             number(opened)?.let { return it }
             // Where its records are: tag 94, or after 2 bytes in the short form.
@@ -113,22 +114,18 @@ class EmvCard(private val send: (ByteArray) -> ByteArray) {
     private fun digits(s: String): String? = s.takeIf { it.length in 12..19 && it.all(Char::isDigit) }
 
     /** What the card wants to know about the terminal: India, rupees, amount zero. */
-    private fun answers(pdol: ByteArray?, terminal: String): ByteArray {
+    private fun answers(pdol: ByteArray?, terminal: Map<Int, String>): ByteArray {
         val out = ByteArrayOutputStream()
         if (pdol == null) return ByteArray(0)
-        var i = 0
-        while (i < pdol.size) {
-            var tag = pdol[i++].toInt() and 0xFF
-            if (tag and 0x1F == 0x1F && i < pdol.size) tag = (tag shl 8) or (pdol[i++].toInt() and 0xFF)
-            if (i >= pdol.size) break
-            val size = pdol[i++].toInt() and 0xFF
-            val v = when (tag) {
-                0x9F66 -> hex(terminal)
-                0x9F1A, 0x5F2A -> hex("0356")
-                0x9F35 -> hex("22")
-                0x9A -> hex(java.text.SimpleDateFormat("yyMMdd", java.util.Locale.ROOT).format(java.util.Date()))
-                0x9F37 -> ByteArray(size).also { SecureRandom().nextBytes(it) }
-                else -> ByteArray(0)
+        for ((tag, size) in asked(pdol)) {
+            val now = java.util.Date()
+            fun clock(f: String) = hex(java.text.SimpleDateFormat(f, java.util.Locale.ROOT).format(now))
+            val v = when {
+                tag in terminal -> hex(terminal.getValue(tag))
+                tag == 0x9A -> clock("yyMMdd")
+                tag == 0x9F21 -> clock("HHmmss")
+                tag == 0x9F37 -> ByteArray(size).also { SecureRandom().nextBytes(it) }
+                else -> STANDARD[tag]?.let { hex(it) } ?: ByteArray(0)
             }
             out.write(v.copyOf(size))
         }
@@ -160,18 +157,21 @@ class EmvCard(private val send: (ByteArray) -> ByteArray) {
         return out.joinToString(" ")
     }
 
-    /** The tags a card asks about. */
-    private fun wanted(pdol: ByteArray): String {
-        val out = mutableListOf<String>()
+    /** The tags a card asks about, with the size it wants for each. */
+    private fun asked(pdol: ByteArray): List<Pair<Int, Int>> {
+        val out = mutableListOf<Pair<Int, Int>>()
         var i = 0
         while (i < pdol.size) {
             var tag = pdol[i++].toInt() and 0xFF
             if (tag and 0x1F == 0x1F && i < pdol.size) tag = (tag shl 8) or (pdol[i++].toInt() and 0xFF)
-            i++
-            out += "%X".format(tag)
+            if (i < pdol.size) out += tag to (pdol[i++].toInt() and 0xFF)
         }
-        return out.joinToString(" ")
+        return out
     }
+
+    private fun tags(pdol: ByteArray) = asked(pdol).map { it.first }
+
+    private fun wanted(pdol: ByteArray) = asked(pdol).joinToString(" ") { "%X(%d)".format(it.first, it.second) }
 
     /** The answer without its status, or null if the card said no. */
     private fun ok(r: ByteArray): ByteArray? {
@@ -225,8 +225,27 @@ class EmvCard(private val send: (ByteArray) -> ByteArray) {
     private fun hex(s: String) = ByteArray(s.length / 2) { s.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
 
     private companion object {
-        /** Kinds of terminal (tag 9F66) to say we are, in turn. */
-        val TERMINALS = listOf("B6004000", "27004000", "F0204000")
+        /** A plain Indian shop terminal, as EMV Book 4 writes these fields. */
+        val STANDARD = mapOf(
+            0x9F1A to "0356", 0x5F2A to "0356", // India, rupees
+            0x9F35 to "22", // attended, online and offline
+            0x9F15 to "5411", // a grocery shop
+            0x9F09 to "0002",
+            0x9F1C to "3030303030303031",
+        )
+
+        /**
+         * Terminals to be, in turn: 9F66 for Visa, 9F33 and 9F40 (what the
+         * terminal can do) and DF3A, RuPay's extension of 9F40, for RuPay.
+         * No public source gives DF3A's bits, so its values are experiments.
+         */
+        val TERMINALS = listOf(
+            mapOf(0x9F66 to "B6004000", 0x9F33 to "E0F8C8", 0x9F40 to "6000F0A001", 0xDF3A to "0000000000"),
+            mapOf(0x9F66 to "27004000", 0x9F33 to "E0F8C8", 0x9F40 to "FF80F0A001", 0xDF3A to "8000000000"),
+            mapOf(0x9F66 to "F0204000", 0x9F33 to "0008C8", 0x9F40 to "6000F0A001", 0xDF3A to "0000000000"),
+            mapOf(0x9F33 to "E0F8C8", 0x9F40 to "FF80F0A001", 0xDF3A to "4000000000"),
+            mapOf(0x9F33 to "E0F8C8", 0x9F40 to "FF80F0A001", 0xDF3A to "FFFFFFFFFF"),
+        )
 
         /** Asked one by one when a card gives no list. */
         val KNOWN = listOf(
