@@ -722,6 +722,13 @@ domain logic can be built against hand-written `ParsedTxn` objects).
   never `categoryIcon` alone. Category pictures are round, shop logos square.
 - A migration step must not read a table through drift's classes: they know
   columns that later steps add. Use plain SQL.
+- 2026-12-26 **Release 0.1.0**, signed with a real key: `~/keystores/phoebe/` on the
+  user's Mac (never in the repository; `android/key.properties` points to it).
+  Losing it means no update can ever install over a release again.
+  **The user's phone still has a debug-signed Phoebe.** Until they have moved
+  (backup, uninstall, install, restore), build for it with
+  `PHOEBE_DEBUG_SIGNED=1 flutter build apk --release --target-platform android-arm64`.
+  Never uninstall it for them.
 - Never run several `flutter test` processes at once: they break each other's
   native libraries. One process with `-j 12` is as fast.
 

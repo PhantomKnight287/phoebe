@@ -88,17 +88,11 @@ Phoebe uses the network for four things only:
 
 Every format comes from a real message and has a test with an anonymised sample. A message Phoebe cannot read is never guessed at: it waits in **Settings > Debug inbox**.
 
-## Build it
+## Install it
 
-You need Flutter 3.50 or newer, the Android SDK (API 37), and a phone with Android 10 or newer.
+Take the APK from the [latest release](https://web.ghost.procrastinator.fyi/phantomknight287/phoebe/releases). Nearly every phone needs `arm64-v8a`. Android 10 or newer.
 
-```sh
-flutter pub get
-flutter build apk --release --target-platform android-arm64
-adb install -r build/app/outputs/flutter-apk/app-release.apk
-```
-
-Use release builds on a phone; debug builds stutter. Release builds are signed with this machine's debug key, so a build from another computer will not install over yours. Make a backup before you move.
+Android holds back SMS and notification access from apps installed this way. If Phoebe cannot be allowed to read SMS, open **Android settings > Apps > Phoebe > ⋮ > Allow restricted settings** first.
 
 **First start**
 
@@ -106,6 +100,19 @@ Use release builds on a phone; debug builds stutter. Release builds are signed w
 2. **Settings > Bank emails**, with an [app password](https://support.google.com/accounts/answer/185833) for Gmail.
 3. **Accounts > +** for anything missing: tap a card, or choose what it is.
 4. **Settings > Backup and restore**, and write the password down.
+
+## Build it
+
+You need Flutter 3.50 or newer and the Android SDK (API 37).
+
+```sh
+flutter pub get
+flutter build apk --release --split-per-abi
+```
+
+The files are in `build/app/outputs/flutter-apk/`. Use release builds on a phone; debug builds stutter.
+
+Without `android/key.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) a build is signed with your machine's debug key. Android will not install a build over one signed with another key, and uninstalling deletes the data: make a backup in Phoebe first, then restore it.
 
 ## Work on it
 
