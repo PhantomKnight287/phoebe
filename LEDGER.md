@@ -757,6 +757,7 @@ domain logic can be built against hand-written `ParsedTxn` objects).
     that is busy picks the change up. Never use `whenFree` fire-and-forget
     from a screen: its timer outlives the screen (and broke widget tests).
   - Not verified on the phone (no logs); the code path is certain and tested.
+  - **Released v0.1.2** on Ghost (same signing key as 0.1.1; installs over it).
 
 ## Repo map
 
