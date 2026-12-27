@@ -486,8 +486,11 @@ class _SmsCaptureCardState extends ConsumerState<_SmsCaptureCard> {
     });
     String result;
     try {
-      final int n = await ref.read(smsHistoryImporterProvider).run();
-      result = n == 1 ? 'Queued 1 message.' : 'Queued $n messages.';
+      final ({int queued, bool processed}) r = await ref.read(smsHistoryImporterProvider).run();
+      final String n = r.queued == 1 ? '1 message' : '${r.queued} messages';
+      result = r.processed
+          ? 'Imported $n.'
+          : 'Found $n. Another run is still busy; they will show once it finishes.';
       await Haptics.success();
     } catch (e) {
       result = 'Import failed: $e';

@@ -4,7 +4,7 @@ This file is the memory of the project. Whoever (human or agent) works next
 reads it **first**, does the next task, and updates it **last**. Conversation
 context does not survive; this file does.
 
-Last updated: 2026-12-26 (credit cards session). Update the date each time.
+Last updated: 2026-12-27 (busy pipeline lock). Update the date each time.
 
 ## How to resume (do this every session)
 
@@ -737,6 +737,26 @@ domain logic can be built against hand-written `ParsedTxn` objects).
   (`--split-per-abi`, arm64) and no longer with `PHOEBE_DEBUG_SIGNED`.
 - Never run several `flutter test` processes at once: they break each other's
   native libraries. One process with `-j 12` is as fast.
+- **Flaky under `-j 12`** (2026-12-27, about half of full runs, before and after
+  0.1.2; they pass alone): `bank_logo_test.dart` and `vendor_image_test.dart`
+  (`photo:` expected, null). Likely their short `runAsync` settles. Not fixed.
+- 2026-12-27 **A busy pipeline lock no longer looks like "done"** (0.1.2).
+  After the restore, "Import past bank SMS" showed nothing until pressed several
+  times: the start-up catch-up (cursor reset to 0, every SMS) held `inbox_lock`,
+  and `SmsHistoryImporter.run()` ignored `processor.run()` returning false, so
+  the SMS stayed in `raw_inbox.db`. The same silent skip was in the account
+  saves (`retryFailed()`: failed messages stayed failed for good), Debug inbox >
+  Try again, and the background `process_inbox` task.
+  - `InboxProcessor.whenFree(op)` retries a locked operation every 2 s for up
+    to 100 s (past `lockStaleMs`, so a killed run's lock is taken over). Used
+    where a person waits (import button, Try again: both say when it stays
+    busy) and by the background task, which then returns false so WorkManager
+    retries (`BackgroundWorker`: false => `Result.retry()`).
+  - Account changes do not wait: `retryFailed()` sets `accounts_changed` in
+    `sync_state`, and every locked operation ends by honouring it, so the run
+    that is busy picks the change up. Never use `whenFree` fire-and-forget
+    from a screen: its timer outlives the screen (and broke widget tests).
+  - Not verified on the phone (no logs); the code path is certain and tested.
 
 ## Repo map
 

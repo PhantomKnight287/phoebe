@@ -1,12 +1,16 @@
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phoebe/data/db/database.dart';
+import 'package:phoebe/data/db/tables.dart';
+import 'package:phoebe/data/inbox/inbox_processor.dart';
 import 'package:phoebe/data/notify/category_notifier.dart';
 import 'package:phoebe/domain/enums.dart';
+import 'package:phoebe/domain/parsing/parser.dart';
+import 'package:phoebe/domain/parsing/registry.dart';
 import 'package:phoebe/features/debug_inbox/debug_inbox_screen.dart';
 import 'package:phoebe/features/settings/settings_screen.dart';
 import 'package:phoebe/platform/file_picker.dart';
@@ -37,12 +41,16 @@ void main() {
     }
   }
 
-  Future<void> pump(WidgetTester tester) async {
+  Future<void> pump(WidgetTester tester, {InboxProcessor? processor}) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(ProviderScope(
-      overrides: [databaseProvider.overrideWithValue(db), clockProvider.overrideWithValue(() => 10)],
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        clockProvider.overrideWithValue(() => 10),
+        if (processor != null) inboxProcessorProvider.overrideWithValue(processor),
+      ],
       child: MaterialApp(theme: buildPhoebeTheme(), home: const DebugInboxScreen()),
     ));
     await settle(tester);
@@ -121,6 +129,49 @@ void main() {
     await teardown(tester);
   });
 
+  group('Try again while another run holds the pipeline', () {
+    const String busy = 'Another run is still busy; try again in a minute.';
+    InboxProcessor patient(Duration patience) => InboxProcessor(db, ParserRegistry(const <TxnParser>[]),
+        now: () => 10, lockPatience: patience, lockPoll: const Duration(milliseconds: 5));
+    Future<void> hold() =>
+        db.into(db.syncState).insert(SyncStateCompanion.insert(key: InboxProcessor.lockKey, value: 'other|0'));
+
+    Future<void> tryAgain(WidgetTester tester) async {
+      await tester.tap(find.text('Rs.10 something unknown'));
+      for (int i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      await tester.tap(find.text('Try again'));
+      for (int i = 0; i < 4; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+    }
+
+    testWidgets('says so when the run stays busy', (WidgetTester tester) async {
+      await event('Rs.10 something unknown', RawStatus.failed, error: 'No parser matched');
+      await hold();
+      await pump(tester, processor: patient(const Duration(milliseconds: 30)));
+      await tryAgain(tester);
+      expect(find.text(busy), findsOneWidget);
+      expect(find.text('Copy message'), findsNothing, reason: 'the sheet closed');
+      await teardown(tester);
+    });
+
+    testWidgets('waits for it to finish, then tries without a word', (WidgetTester tester) async {
+      await event('Rs.10 something unknown', RawStatus.failed, error: 'No parser matched');
+      await hold();
+      await pump(tester, processor: patient(const Duration(seconds: 5)));
+      Future<void>.delayed(const Duration(milliseconds: 40), () async {
+        await (db.delete(db.syncState)..where((SyncState s) => s.key.equals(InboxProcessor.lockKey))).go();
+      }).ignore();
+      await tryAgain(tester);
+      expect(find.text(busy), findsNothing);
+      expect(find.text('Copy message'), findsNothing, reason: 'the sheet closed');
+      await teardown(tester);
+    });
+  });
+
   group('settings', () {
     Future<FakeSms> pumpSettings(WidgetTester tester, {TextFilePicker? picker, _Notes? notes}) async {
       final FakeSms sms = FakeSms();
@@ -153,7 +204,7 @@ void main() {
       await tester.tap(find.text('Import past bank SMS'));
       await settle(tester);
       expect(sms.imports, 1);
-      expect(find.text('Queued 3 messages.'), findsOneWidget);
+      expect(find.text('Imported 3 messages.'), findsOneWidget);
       await teardown(tester);
     });
 

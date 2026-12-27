@@ -80,14 +80,30 @@ class ImportResult {
 /// own database transaction, and an event that already has a transaction is
 /// never given another.
 class InboxProcessor {
-  InboxProcessor(this._db, this._registry, {int Function()? now})
-      : _now = now ?? (() => DateTime.now().millisecondsSinceEpoch),
+  InboxProcessor(
+    this._db,
+    this._registry, {
+    int Function()? now,
+    this.lockPatience = const Duration(milliseconds: lockStaleMs + 10 * 1000),
+    this.lockPoll = const Duration(seconds: 2),
+  })  : _now = now ?? (() => DateTime.now().millisecondsSinceEpoch),
         _raw = RawEventsRepository(_db),
         _txns = TransactionsRepository(_db, now: now),
         _cats = CategorizationRepository(_db, now: now),
         _transfers = TransfersRepository(_db, now: now);
 
   static const String lockKey = 'inbox_lock';
+
+  /// Set when an account changes; the next run that gets the lock reads
+  /// failed events again, even if the change's own retry found it busy.
+  static const String accountsChangedKey = 'accounts_changed';
+
+  /// How long [whenFree] waits for a busy run. Longer than [lockStaleMs], so
+  /// a killed run's lock goes stale and is taken over within it.
+  final Duration lockPatience;
+
+  /// How often [whenFree] looks again.
+  final Duration lockPoll;
 
   /// The parser ids the last run used. When it changes (an app update with
   /// new or fixed parsers), every unparsed event is read again.
@@ -134,6 +150,34 @@ class InboxProcessor {
         await processPending();
       }, summarise: true);
 
+  /// Runs [op], one of the locked operations, until it gets the lock: for
+  /// a person waiting on a button, where "busy" must not look like "done".
+  /// False if a run was still busy after [lockPatience].
+  Future<bool> whenFree(Future<bool> Function(InboxProcessor p) op) async {
+    final Stopwatch waited = Stopwatch()..start();
+    while (true) {
+      if (await op(this)) return true;
+      if (waited.elapsed >= lockPatience) return false;
+      await Future<void>.delayed(lockPoll);
+    }
+  }
+
+  /// Reads failed events again if an account changed since the last look.
+  /// Every locked operation ends with this, so a change made while a run is
+  /// busy is picked up by that run.
+  Future<void> _retryIfAccountsChanged() async {
+    while (true) {
+      final int cleared = await (_db.delete(_db.syncState)
+            ..where((SyncState s) => s.key.equals(accountsChangedKey)))
+          .go();
+      if (cleared == 0) return;
+      // Cleared before the reset: a change after this point marks it again,
+      // and the loop looks again.
+      await _raw.resetFailed();
+      await processPending();
+    }
+  }
+
   Future<void> _retryIfParsersChanged() async {
     final String current = '${<String>[..._registry.parserIds, ..._registry.billParserIds].join(',')}|resolver:$resolverVersion';
     final SyncStateData? stored = await (_db.select(_db.syncState)
@@ -155,10 +199,13 @@ class InboxProcessor {
 
   /// Tries failed events again after an account changed. Ignored ones (OTPs,
   /// promos) do not depend on accounts, and there are thousands of them.
-  Future<bool> retryFailed() => _locked(() async {
-        await _raw.resetFailed();
-        await processPending();
-      });
+  /// Marks the change first: if a run is busy, it does this as it finishes.
+  Future<bool> retryFailed() async {
+    await _db.into(_db.syncState).insertOnConflictUpdate(
+          SyncStateCompanion.insert(key: accountsChangedKey, value: '${_now()}'),
+        );
+    return _locked(() async {});
+  }
 
   Future<bool> reprocessOne(int rawEventId) => _locked(() async {
         await _raw.resetOne(rawEventId);
@@ -780,6 +827,7 @@ GROUP BY t.account_id ORDER BY uses DESC LIMIT 1
     String? error;
     try {
       await body();
+      await _retryIfAccountsChanged();
     } catch (e) {
       error = '$e';
       rethrow;

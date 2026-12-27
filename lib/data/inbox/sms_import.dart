@@ -33,14 +33,16 @@ class SmsHistoryImporter {
     return r.imported;
   }
 
-  /// Returns how many messages were queued.
-  Future<int> run() async {
+  /// How many messages were queued, and whether they were processed (and so
+  /// show in the app). Waits for a run that is busy; if it stays busy, the
+  /// messages stay queued for the next one.
+  Future<({int queued, bool processed})> run() async {
     final int after = int.tryParse(await settings.get(cursorKey) ?? '') ?? 0;
     final SmsImportResult r = await bridge.importHistory(afterId: after);
     // The rows are already durable in the raw inbox, so moving the cursor
     // now cannot lose messages.
     if (r.maxId > after) await settings.set(cursorKey, '${r.maxId}');
-    await processor.run(inbox);
-    return r.imported;
+    final bool processed = await processor.whenFree((InboxProcessor p) => p.run(inbox));
+    return (queued: r.imported, processed: processed);
   }
 }

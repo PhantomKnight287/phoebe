@@ -124,11 +124,16 @@ Future<void> _syncNotes(PhoebeDatabase db, String filesDir) async {
 
 /// The `process_inbox` task body for a background isolate. Opens its own
 /// connection to the encrypted database and closes it when done.
+///
+/// A run that is busy elsewhere (the open app) may have drained the queue
+/// before a new SMS arrived, so this waits for it rather than skipping, and
+/// if it stays busy returns false: WorkManager then tries again later.
 Future<bool> runProcessInbox(String filesDir) async {
   final PhoebeDatabase db = await openEncryptedDatabase(filesDir: filesDir);
   try {
-    await InboxProcessor(db, ParserRegistry(allParsers))
-        .run(SqliteRawInbox('$filesDir/${SqliteRawInbox.fileName}'));
+    final bool ran = await InboxProcessor(db, ParserRegistry(allParsers))
+        .whenFree((InboxProcessor p) => p.run(SqliteRawInbox('$filesDir/${SqliteRawInbox.fileName}')));
+    if (!ran) return false;
     await repriceEstimates(db, fetchMarketRate);
     await FundsRepository(db).applyAutomatic();
     await _syncNotes(db, filesDir);

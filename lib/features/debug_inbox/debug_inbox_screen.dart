@@ -270,8 +270,18 @@ Future<void> _showEvent(BuildContext context, RawEvent e, int now) {
                       child: GhostKey(
                         label: 'Try again',
                         onTap: () async {
-                          await ref.read(inboxProcessorProvider).reprocessOne(e.id);
-                          if (ctx.mounted) Navigator.of(ctx).pop();
+                          final bool ran =
+                              await ref.read(inboxProcessorProvider).whenFree((InboxProcessor p) => p.reprocessOne(e.id));
+                          if (!ctx.mounted) return;
+                          final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(ctx);
+                          Navigator.of(ctx).pop();
+                          if (!ran) {
+                            messenger?.showSnackBar(SnackBar(
+                              behavior: SnackBarBehavior.floating,
+                              backgroundColor: t.surface,
+                              content: Text('Another run is still busy; try again in a minute.', style: PhoebeText.body(t)),
+                            ));
+                          }
                         },
                       ),
                     ),

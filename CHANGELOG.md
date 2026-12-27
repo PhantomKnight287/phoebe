@@ -1,5 +1,7 @@
 # Changelog
 
+**0.1.2** (2026-12-27): when processing is already running, importing past SMS, Try again and the background task wait for it instead of quietly doing nothing, and say so if it stays busy. Messages that failed for want of an account are read again after an account change even if processing was busy then.
+
 **0.1.1** (2026-12-26): restoring a backup no longer freezes before the restart.
 
 **0.1.0** (2026-12-26) is the first release, with everything below.

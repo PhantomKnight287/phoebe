@@ -1,6 +1,7 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phoebe/data/db/database.dart';
+import 'package:phoebe/data/db/tables.dart';
 import 'package:phoebe/data/inbox/inbox_processor.dart';
 import 'package:phoebe/data/inbox/raw_inbox_source.dart';
 import 'package:phoebe/data/inbox/sms_import.dart';
@@ -58,15 +59,45 @@ void main() {
     final SmsHistoryImporter importer =
         SmsHistoryImporter(bridge: bridge, settings: settings, processor: proc, inbox: inbox);
 
-    expect(await importer.run(), 2);
+    expect(await importer.run(), (queued: 2, processed: true));
     expect(await settings.get(SmsHistoryImporter.cursorKey), '2');
     expect(inbox.rows, isEmpty);
     expect(await db.select(db.rawEvents).get(), hasLength(2));
 
     bridge.phone[3] = 'three';
-    expect(await importer.run(), 1);
+    expect(await importer.run(), (queued: 1, processed: true));
     expect(bridge.cursors, <int>[0, 2]);
     expect(await db.select(db.rawEvents).get(), hasLength(3));
+  });
+
+  group('while another run holds the pipeline', () {
+    Future<void> hold() => db
+        .into(db.syncState)
+        .insert(SyncStateCompanion.insert(key: InboxProcessor.lockKey, value: 'other|0'));
+    Future<void> release() =>
+        (db.delete(db.syncState)..where((SyncState s) => s.key.equals(InboxProcessor.lockKey))).go();
+    SmsHistoryImporter make(MemInbox inbox, Duration patience) => SmsHistoryImporter(
+          bridge: FakeBridge(inbox, <int, String>{1: 'one', 2: 'two'}),
+          settings: SettingsRepository(db),
+          processor: InboxProcessor(db, ParserRegistry(const <TxnParser>[]),
+              now: () => 1, lockPatience: patience, lockPoll: const Duration(milliseconds: 5)),
+          inbox: inbox,
+        );
+
+    test('the import waits for it, then shows the messages', () async {
+      final MemInbox inbox = MemInbox();
+      await hold();
+      Future<void>.delayed(const Duration(milliseconds: 30), release).ignore();
+      expect(await make(inbox, const Duration(seconds: 5)).run(), (queued: 2, processed: true));
+      expect(await db.select(db.rawEvents).get(), hasLength(2));
+    });
+
+    test('the import says when it could not process yet', () async {
+      final MemInbox inbox = MemInbox();
+      await hold();
+      expect(await make(inbox, const Duration(milliseconds: 30)).run(), (queued: 2, processed: false));
+      expect(inbox.rows, hasLength(2), reason: 'still queued for the next run');
+    });
   });
 
   group('catchUp on opening the app', () {
