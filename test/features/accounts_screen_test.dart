@@ -16,6 +16,7 @@ import 'package:phoebe/features/common/txn_format.dart';
 import 'package:phoebe/features/transactions/txn_list_page.dart';
 import 'package:phoebe/providers.dart';
 import 'package:phoebe/ui/theme/theme.dart';
+import 'package:phoebe/ui/theme/tokens.dart';
 import 'package:phoebe/ui/widgets/brand_logo.dart';
 import 'package:phoebe/ui/widgets/privacy.dart';
 
@@ -124,6 +125,35 @@ void main() {
     await settle(tester);
     expect(find.text(formatRupees(2500000)), findsOneWidget, reason: 'still free');
     privacy.mask(); // Stops its timer.
+    await close(tester);
+  });
+
+  testWidgets('below its reserve the usable amount is in caution; funds beyond what is usable say so', (WidgetTester tester) async {
+    late int fund;
+    late FundsRepository funds;
+    await tester.runAsync(() async {
+      final AccountsRepository accounts = AccountsRepository(db);
+      await accounts.add(AccountsCompanion.insert(
+          name: 'Short', type: AccountType.bank, openingBalancePaise: const Value<int>(500000), reservePaise: const Value<int>(1000000)));
+      await accounts.add(AccountsCompanion.insert(
+          name: 'Exact', type: AccountType.bank, openingBalancePaise: const Value<int>(300000), reservePaise: const Value<int>(300000)));
+      funds = FundsRepository(db);
+      fund = await funds.save(name: 'Trip', icon: 'plane', colorToken: 'teal');
+      await funds.add(fund, 100);
+    });
+    addTearDown(privacy.mask);
+    privacy.reveal();
+    await open(tester, const AccountsScreen());
+    final Color caution = tester.element(find.byType(AccountsScreen)).tokens.caution;
+    expect(tester.widgetList<Text>(find.text(formatRupees(0))).where((Text w) => w.style?.color == caution), hasLength(1));
+
+    await tester.tap(find.text('Funds'));
+    await settle(tester);
+    expect(find.text('You have set aside more than you can use.'), findsOneWidget);
+    await tester.runAsync(() => funds.takeOut(fund, 100));
+    await settle(tester);
+    expect(find.textContaining('You have set aside more'), findsNothing);
+    privacy.mask();
     await close(tester);
   });
 

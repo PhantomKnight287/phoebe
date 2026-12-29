@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:sqlite3/sqlite3.dart';
 
+import '../data/db/busy.dart';
 import '../data/inbox/raw_inbox_source.dart';
 import '../domain/enums.dart';
 
@@ -29,7 +30,7 @@ CREATE TABLE IF NOT EXISTS raw_inbox (
     if (!File(path).existsSync()) return null;
     final Database db = sqlite3.open(path, mode: OpenMode.readWrite);
     try {
-      db.execute('PRAGMA busy_timeout = 5000');
+      waitWhenBusy(db);
       db.execute(schema);
       return f(db);
     } finally {

@@ -9,6 +9,7 @@ import '../data/fx/fx_rates.dart';
 import '../data/fx/reprice.dart';
 import '../data/inbox/inbox_processor.dart';
 import '../data/notify/category_notifier.dart';
+import '../data/notify/reserve_alerts.dart';
 import '../data/repositories/categorization_repository.dart';
 import '../data/repositories/funds_repository.dart';
 import '../data/repositories/settings_repository.dart';
@@ -120,6 +121,7 @@ Future<void> _syncNotes(PhoebeDatabase db, String filesDir) async {
   final LocalNotePoster poster = LocalNotePoster(filesDir);
   await poster.init();
   await CategoryNotifier(CategorizationRepository(db), poster, SettingsRepository(db)).sync();
+  await ReserveAlerts(db).sync(poster);
 }
 
 /// The `process_inbox` task body for a background isolate. Opens its own

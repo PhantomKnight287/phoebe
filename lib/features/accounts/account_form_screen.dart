@@ -304,7 +304,8 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
       opening = p;
     }
     int reserve = 0;
-    if (!_isCard && _reserve.text.trim().isNotEmpty) {
+    // What is on a metro card is only for rides.
+    if (!_isCard && _fee == null && _reserve.text.trim().isNotEmpty) {
       final int? p = parseRupeesToPaise(_reserve.text);
       if (p == null) return _fail('Check the reserve');
       reserve = p;
@@ -581,7 +582,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
           label: _editing ? "Balance before Phoebe's first entry" : 'Balance today',
           help: _editing ? 'Phoebe works out today from this and every transaction since.' : 'What is in it now.',
         ),
-      if (!_isCard)
+      if (!_isCard && _fee == null)
         PhoebeTextField.money(
           controller: _reserve,
           label: 'Reserve (optional)',

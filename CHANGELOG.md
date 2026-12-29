@@ -3,6 +3,8 @@
 ## Reserve (2026-12-29)
 
 - A bank account, wallet or cash can have a **reserve**, such as a minimum balance. It stays in the balance but is never counted as usable or free money (schema v12).
+- An account that falls below its reserve is said once, in Review and in a notification without amounts.
+- Waiting for a busy database now lasts as long as meant in debug builds and tests too.
 
 ## Cards, metro, email and backup (2026-12-26)
 

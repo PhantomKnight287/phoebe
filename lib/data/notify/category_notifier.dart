@@ -12,23 +12,28 @@ class NoteAction {
   final String label;
 }
 
-/// One "what was this?" notification.
+/// What a notification is about; each can be turned off in Android.
+enum NoteChannel { category, reserve }
+
+/// One notification, such as "what was this?".
 class CategoryNote {
   const CategoryNote({
     required this.id,
     required this.title,
     required this.body,
     this.txnId,
+    this.channel = NoteChannel.category,
     this.actions = const <NoteAction>[],
   });
   final int id;
   final int? txnId;
+  final NoteChannel channel;
   final String title;
   final String body;
   final List<NoteAction> actions;
 }
 
-/// The phone's notification shade, limited to our channel.
+/// The phone's notification shade, limited to our channels.
 abstract interface class NotePoster {
   Future<bool> enabled();
   Future<Set<int>> active();
@@ -77,7 +82,8 @@ class CategoryNotifier {
 
   /// Android adds its own header (id 0) when it groups our notifications;
   /// id 1 was a summary in older versions and is cleared if still up.
-  static bool _ours(int id) => id != 0;
+  /// Negative ids are accounts below their reserve.
+  static bool _ours(int id) => id > 0;
 
   Future<void> sync() async {
     if (!await _poster.enabled()) return;

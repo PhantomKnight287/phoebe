@@ -377,7 +377,8 @@ Funds are **virtual envelopes** on top of real money. They don't move money betw
 
 **Unallocated money**
 - `unallocated = Σ(usable money of bank + wallet + cash accounts) − Σ(fund balances)`. Credit cards are excluded because they're liabilities.
-- **Reserve:** an account can have an amount that must stay in it, such as a bank's minimum balance (`accounts.reserve_paise`). `usable = balance − min(reserve, max(balance, 0))`, per account: an account holding less than its reserve has nothing usable, and the shortfall is not taken from other accounts. The account still shows its full balance, with the usable part under it.
+- **Reserve:** an account can have an amount that must stay in it, such as a bank's minimum balance (`accounts.reserve_paise`). `usable = balance − min(reserve, max(balance, 0))`, per account: an account holding less than its reserve has nothing usable, and the shortfall is not taken from other accounts. The account still shows its full balance, with the usable part under it. Metro cards have no reserve.
+- **Below the reserve:** Review shows a card until it is answered or the money is back, and one notification says so without an amount (§8.11), again only after the account has recovered. It has its own Android channel.
 - Show it at the top of the Funds screen. If it's negative ("you've earmarked more than you have"), show it in `caution` with one line of explanation. Never block the action.
 
 **Targets**: optional target amount and date. Show a thin progress bar and "₹6,000/month to reach by Jun 2027" (computed from the remaining amount and the months left). No celebratory animations.

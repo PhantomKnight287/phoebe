@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:sqlite3/sqlite3.dart';
 
+import '../db/busy.dart';
 import '../db/db_key.dart';
 
 /// Why a backup could not be made or read, in words for the user.
@@ -37,7 +38,7 @@ class BackupFile {
     try {
       if (db.select('PRAGMA cipher_version').isEmpty) throw StateError('SQLCipher is not available');
       db.execute(hexKey != null ? keyPragma(hexKey) : "PRAGMA key = '${_clean(password!).replaceAll("'", "''")}'");
-      db.execute('PRAGMA busy_timeout = 5000');
+      waitWhenBusy(db);
       return db;
     } catch (_) {
       db.close();

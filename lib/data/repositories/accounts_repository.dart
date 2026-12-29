@@ -50,6 +50,8 @@ class AccountSummary {
   /// taken from other accounts.
   int get reservedPaise => isCard ? 0 : min(account.reservePaise, max(balancePaise, 0));
 
+  bool get belowReserve => !isCard && account.reservePaise > 0 && balancePaise < account.reservePaise;
+
   /// The balance without what has to stay.
   int get usablePaise => balancePaise - reservedPaise;
 }
@@ -272,6 +274,20 @@ GROUP BY a.id
           return out;
         });
   }
+
+  /// Active accounts that hold less than their reserve. Works out balances
+  /// only when some account has one.
+  Stream<List<AccountSummary>> watchBelowReserve() => _db
+      .customSelect(
+        'SELECT id FROM accounts WHERE is_archived = 0 AND reserve_paise > 0',
+        readsFrom: <ResultSetImplementation<dynamic, dynamic>>{_db.accounts, _db.transactions},
+      )
+      .watch()
+      .asyncMap((List<QueryRow> rows) async => rows.isEmpty
+          ? const <AccountSummary>[]
+          : (await watchSummaries(monthStart: 0, monthEnd: 0).first)
+              .where((AccountSummary s) => s.belowReserve)
+              .toList());
 
   /// What the bank last said beats adding everything up from the start.
   Future<int> _balance(Account a, QueryRow? r) async {

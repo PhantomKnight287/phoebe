@@ -274,7 +274,7 @@ class _AccountRow extends StatelessWidget {
                             entry.first.usablePaise,
                             sensitive: true,
                             whole: true,
-                            style: small.copyWith(color: entry.first.balancePaise < a.reservePaise ? t.caution : null),
+                            style: small.copyWith(color: entry.first.belowReserve ? t.caution : null),
                           ),
                           Text(' usable', style: small),
                         ],

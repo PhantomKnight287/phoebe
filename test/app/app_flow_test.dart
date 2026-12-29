@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phoebe/data/db/database.dart';
+import 'package:phoebe/data/notify/category_notifier.dart';
 import 'package:phoebe/data/repositories/transactions_repository.dart';
 import 'package:phoebe/domain/enums.dart';
 import 'package:phoebe/domain/time.dart';
@@ -18,6 +19,8 @@ import 'package:phoebe/features/transactions/txn_list_page.dart';
 import 'package:phoebe/main.dart';
 import 'package:phoebe/platform/auth.dart';
 import 'package:phoebe/providers.dart';
+
+import '../helpers/fake_poster.dart';
 
 class FakeAuth implements Authenticator {
   bool result = true;
@@ -38,7 +41,7 @@ void main() {
     auth = FakeAuth();
   });
 
-  Future<void> pumpApp(WidgetTester tester) async {
+  Future<void> pumpApp(WidgetTester tester, {NotePoster poster = const NoNotes()}) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
@@ -47,6 +50,7 @@ void main() {
         overrides: [
           databaseProvider.overrideWithValue(db),
           authenticatorProvider.overrideWithValue(auth),
+          notePosterProvider.overrideWithValue(poster),
         ],
         child: const PhoebeApp(),
       ),
@@ -74,6 +78,35 @@ void main() {
     expect(find.text('Spent'), findsOneWidget);
     expect(find.text('Tap + to add your first transaction.'), findsOneWidget);
     expect(find.text('Activity'), findsOneWidget);
+    await teardown(tester);
+  });
+
+  testWidgets('a payment that breaks a reserve is told once the balance has settled', (WidgetTester tester) async {
+    final FakePoster poster = FakePoster();
+    late int id;
+    Future<void> move(TxnDirection d) => tester.runAsync(() => TransactionsRepository(db).add(NewTransaction(
+        accountId: id, direction: d, amountPaise: 80000, occurredAt: DateTime.now().millisecondsSinceEpoch,
+        kind: TxnKind.transfer)));
+    await tester.runAsync(() async => id = await db.into(db.accounts).insert(AccountsCompanion.insert(
+        name: 'HDFC', type: AccountType.bank, openingBalancePaise: const Value<int>(100000), reservePaise: const Value<int>(50000))));
+    await pumpApp(tester, poster: poster);
+    await settle(tester);
+    await tester.pump(const Duration(seconds: 3));
+    await settle(tester);
+
+    await move(TxnDirection.debit);
+    await settle(tester);
+    await move(TxnDirection.credit);
+    await settle(tester);
+    await tester.pump(const Duration(seconds: 3));
+    await settle(tester);
+    expect(poster.posts, isEmpty, reason: 'it was back before it settled');
+
+    await move(TxnDirection.debit);
+    await settle(tester);
+    await tester.pump(const Duration(seconds: 3));
+    await settle(tester);
+    expect(poster.shown.values.single.channel, NoteChannel.reserve);
     await teardown(tester);
   });
 
