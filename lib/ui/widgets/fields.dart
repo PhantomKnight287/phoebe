@@ -22,6 +22,7 @@ class PhoebeTextField extends StatelessWidget {
     this.onSubmitted,
     this.obscure = false,
     this.help,
+    this.leading,
   }) : money = false;
 
   /// Rupees: commas appear as they are typed.
@@ -38,6 +39,7 @@ class PhoebeTextField extends StatelessWidget {
   })  : money = true,
         keyboardType = const TextInputType.numberWithOptions(decimal: true),
         maxLength = null,
+        leading = null,
         obscure = false;
 
   final TextEditingController controller;
@@ -57,12 +59,56 @@ class PhoebeTextField extends StatelessWidget {
   /// What the field means, in one line under it.
   final String? help;
 
+  /// Beside the input, under the label.
+  final Widget? leading;
+
   @override
   Widget build(BuildContext context) {
     final PhoebeTokens t = context.tokens;
     final OutlineInputBorder border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(Dim.radiusInput),
       borderSide: BorderSide(color: t.edge),
+    );
+    final Widget input = _MaskedInShowcase(
+      active: money,
+      controller: controller,
+      field: (ValueChanged<String> typed) => TextField(
+      obscureText: obscure,
+      autocorrect: !obscure,
+      enableSuggestions: !obscure,
+      controller: controller,
+      inputFormatters: money ? <TextInputFormatter>[MoneyInputFormatter()] : null,
+      autofocus: autofocus,
+      keyboardType: keyboardType,
+      maxLength: maxLength,
+      onChanged: (String s) {
+        typed(s);
+        onChanged?.call(s);
+      },
+      onSubmitted: onSubmitted,
+      textInputAction: textInputAction,
+      cursorColor: t.accent,
+      style: PhoebeText.body(t),
+      decoration: InputDecoration(
+        hintText: hint,
+        hintStyle: PhoebeText.body(t).copyWith(color: t.textTertiary),
+        // Not `prefixText`, which hides while the field is empty.
+        prefixIcon: money
+            ? Padding(
+                padding: const EdgeInsets.only(left: 16, right: 6),
+                child: Text('₹', style: PhoebeText.body(t).copyWith(color: t.textSecondary)),
+              )
+            : null,
+        prefixIconConstraints: const BoxConstraints(),
+        counterText: '',
+        filled: true,
+        fillColor: t.surfaceInset,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        border: border,
+        enabledBorder: border,
+        focusedBorder: border.copyWith(borderSide: BorderSide(color: t.accent)),
+      ),
+    ),
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -72,47 +118,10 @@ class PhoebeTextField extends StatelessWidget {
           Text(label!, style: PhoebeText.label(t)),
           const SizedBox(height: 6),
         ],
-        _MaskedInShowcase(
-          active: money,
-          controller: controller,
-          field: (ValueChanged<String> typed) => TextField(
-          obscureText: obscure,
-          autocorrect: !obscure,
-          enableSuggestions: !obscure,
-          controller: controller,
-          inputFormatters: money ? <TextInputFormatter>[MoneyInputFormatter()] : null,
-          autofocus: autofocus,
-          keyboardType: keyboardType,
-          maxLength: maxLength,
-          onChanged: (String s) {
-            typed(s);
-            onChanged?.call(s);
-          },
-          onSubmitted: onSubmitted,
-          textInputAction: textInputAction,
-          cursorColor: t.accent,
-          style: PhoebeText.body(t),
-          decoration: InputDecoration(
-            hintText: hint,
-            hintStyle: PhoebeText.body(t).copyWith(color: t.textTertiary),
-            // Not `prefixText`, which hides while the field is empty.
-            prefixIcon: money
-                ? Padding(
-                    padding: const EdgeInsets.only(left: 16, right: 6),
-                    child: Text('₹', style: PhoebeText.body(t).copyWith(color: t.textSecondary)),
-                  )
-                : null,
-            prefixIconConstraints: const BoxConstraints(),
-            counterText: '',
-            filled: true,
-            fillColor: t.surfaceInset,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            border: border,
-            enabledBorder: border,
-            focusedBorder: border.copyWith(borderSide: BorderSide(color: t.accent)),
-          ),
-        ),
-        ),
+        if (leading == null)
+          input
+        else
+          Row(children: <Widget>[leading!, const SizedBox(width: 10), Expanded(child: input)]),
         if (help != null) ...<Widget>[
           const SizedBox(height: 6),
           Text(help!, style: PhoebeText.caption(t)),

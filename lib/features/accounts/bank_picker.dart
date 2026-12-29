@@ -117,32 +117,24 @@ class _BankPickerState extends ConsumerState<BankPicker> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: <Widget>[
-            Semantics(
-              container: true, // Or the list folds it into the field.
-              button: canChoose,
-              label: 'Choose logo',
-              excludeSemantics: true,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTapDown: canChoose ? (_) => Haptics.selection() : null,
-                onTap: canChoose ? _chooseLogo : null,
-                child: logo(_name.text, 48, chosen: widget.logo),
-              ),
+        PhoebeTextField(
+          controller: _name,
+          label: widget.wallets ? 'Wallet provider' : 'Bank',
+          hint: widget.wallets ? 'e.g. Paytm' : 'e.g. HDFC Bank',
+          maxLength: 40,
+          onChanged: (String s) => widget.onChanged(s.trim()),
+          leading: Semantics(
+            container: true, // Or the list folds it into the field.
+            button: canChoose,
+            label: 'Choose logo',
+            excludeSemantics: true,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTapDown: canChoose ? (_) => Haptics.selection() : null,
+              onTap: canChoose ? _chooseLogo : null,
+              child: logo(_name.text, 48, chosen: widget.logo),
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: PhoebeTextField(
-                controller: _name,
-                label: widget.wallets ? 'Wallet provider' : 'Bank',
-                hint: widget.wallets ? 'e.g. Paytm' : 'e.g. HDFC Bank',
-                maxLength: 40,
-                onChanged: (String s) => widget.onChanged(s.trim()),
-              ),
-            ),
-          ],
+          ),
         ),
         if (suggestions.isNotEmpty) ...<Widget>[
           const SizedBox(height: 8),
@@ -154,11 +146,13 @@ class _BankPickerState extends ConsumerState<BankPicker> {
             ],
           ),
         ],
-        const SizedBox(height: 6),
-        Text(
-          _problem ?? (canChoose ? 'Tap the picture to choose any logo.' : ''),
-          style: PhoebeText.caption(t).copyWith(color: _problem == null ? null : t.caution),
-        ),
+        if (_problem != null || canChoose) ...<Widget>[
+          const SizedBox(height: 6),
+          Text(
+            _problem ?? 'Tap the picture to choose any logo.',
+            style: PhoebeText.caption(t).copyWith(color: _problem == null ? null : t.caution),
+          ),
+        ],
       ],
     );
   }
