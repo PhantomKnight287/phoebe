@@ -19,6 +19,19 @@ class ReviewItem {
   final int count;
 }
 
+/// A payee the user always wants in one category.
+class RuleView {
+  const RuleView({required this.rule, required this.category, required this.name, required this.payments});
+  final MerchantRule rule;
+  final Category category;
+
+  /// The payee as people would write it.
+  final String name;
+
+  /// How many payments to them there are.
+  final int payments;
+}
+
 /// Groups [waiting] (newest first) by merchant, since one answer settles
 /// them all. Transactions that name no merchant each stay on their own.
 List<ReviewItem> groupForReview(List<TxnView> waiting) {
@@ -194,6 +207,119 @@ class CategorizationRepository {
         final String key = merchantKey(t.merchantRaw, t.counterpartyVpa);
         await _deleteRule(key);
         await (_db.update(_db.merchants)..where((Merchants m) => m.normalizedKey.equals(key)))
+            .write(const MerchantsCompanion(defaultCategoryId: Value<int?>(null)));
+      });
+
+  static bool _about(MerchantRule r, Txn t) =>
+      Categorizer.applies(r.matchType, r.pattern, merchant: t.merchantRaw, vpa: t.counterpartyVpa);
+
+  /// The user's rules, by name.
+  Stream<List<RuleView>> watchRules() {
+    final JoinedSelectStatement<HasResultSet, dynamic> q = _db.select(_db.merchantRules).join(<Join>[
+      innerJoin(_db.categories, _db.categories.id.equalsExp(_db.merchantRules.categoryId)),
+    ])
+      ..where(_db.merchantRules.origin.equals(RuleOrigin.user.name));
+    return q.watch().asyncMap((List<TypedResult> rows) async {
+      final Map<String, Merchant> payees = await loadPayees(_db);
+      // One payment for each payee, and how many there are.
+      final Map<String, (Txn, int)> seen = <String, (Txn, int)>{};
+      for (final Txn t in await (_db.select(_db.transactions)..where((Transactions t) => t.isHidden.equals(false))).get()) {
+        final String key = merchantKey(t.merchantRaw, t.counterpartyVpa);
+        if (key.isNotEmpty) seen[key] = (t, (seen[key]?.$2 ?? 0) + 1);
+      }
+      return <RuleView>[
+        for (final TypedResult r in rows)
+          () {
+            final MerchantRule rule = r.readTable(_db.merchantRules);
+            final bool words = rule.matchType == RuleMatchType.words;
+            final String given = payees[rule.pattern]?.displayName ?? '';
+            final Txn? one = seen[rule.pattern]?.$1;
+            final String written = one == null ? '' : displayMerchant(one.merchantRaw);
+            return RuleView(
+              rule: rule,
+              category: r.readTable(_db.categories),
+              name: words
+                  ? 'Any “${rule.pattern}”'
+                  : (given.isNotEmpty ? given : (written.isNotEmpty ? written : rule.pattern)),
+              payments: words
+                  ? seen.values
+                      .where(((Txn, int) s) => _about(rule, s.$1))
+                      .fold<int>(0, (int n, (Txn, int) s) => n + s.$2)
+                  : seen[rule.pattern]?.$2 ?? 0,
+            );
+          }(),
+      ]..sort((RuleView a, RuleView b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    });
+  }
+
+  /// Whether a payment is one that [rule] is about.
+  static bool isAbout(MerchantRule rule, TxnView v) => _about(rule, v.txn);
+
+  /// Every payee with [name] in it belongs in [categoryId]: the user's own
+  /// addition to the built-in names. Sorts the payments that were waiting or
+  /// that only a built-in name had sorted, and returns how many. A rule for one
+  /// payee alone still comes first. Throws [ArgumentError] on an unusable name.
+  Future<int> addName(String name, int categoryId) => _db.transaction(() async {
+        final String words = normalizeMerchant(name);
+        if (words.length < 3) throw ArgumentError('Use at least 3 letters.');
+        final List<MerchantRule> rules = await (_db.select(_db.merchantRules)
+              ..where((MerchantRules r) => r.origin.equals(RuleOrigin.user.name)))
+            .get();
+        if (rules.any((MerchantRule r) => r.matchType == RuleMatchType.words && r.pattern == words)) {
+          throw ArgumentError('You already have a rule for that.');
+        }
+        await _db.into(_db.merchantRules).insert(MerchantRulesCompanion.insert(
+              matchType: RuleMatchType.words,
+              pattern: words,
+              categoryId: categoryId,
+              priority: const Value<int>(-1),
+              origin: RuleOrigin.user,
+              createdAt: _now(),
+            ));
+        final Categorizer c = await load();
+        final List<int> ids = <int>[
+          for (final Txn t in await (_db.select(_db.transactions)
+                ..where((Transactions x) =>
+                    x.userEdited.equals(false) &
+                    (x.categoryId.isNull() | x.confidence.isSmallerThanValue(sourceConfidence)) &
+                    x.kind.isIn(<String>[for (final TxnKind k in guessedKinds) k.name])))
+              .get())
+            if (Categorizer.applies(RuleMatchType.words, words, merchant: t.merchantRaw, vpa: t.counterpartyVpa) &&
+                c.guess(merchant: t.merchantRaw, vpa: t.counterpartyVpa).categoryId == categoryId)
+              t.id,
+        ];
+        await _sortInto(ids, categoryId);
+        return ids.length;
+      });
+
+  Future<void> _sortInto(List<int> ids, int categoryId) =>
+      (_db.update(_db.transactions)..where((Transactions x) => x.id.isIn(ids))).write(TransactionsCompanion(
+        categoryId: Value<int?>(categoryId),
+        confidence: const Value<int>(100),
+        updatedAt: Value<int>(_now()),
+      ));
+
+  /// Changes a rule, and moves what it had sorted. Payments the user gave
+  /// another category stay there.
+  Future<void> changeRule(MerchantRule rule, int categoryId) => _db.transaction(() async {
+        await (_db.update(_db.merchantRules)..where((MerchantRules r) => r.id.equals(rule.id)))
+            .write(MerchantRulesCompanion(categoryId: Value<int>(categoryId)));
+        await (_db.update(_db.merchants)..where((Merchants m) => m.normalizedKey.equals(rule.pattern)))
+            .write(MerchantsCompanion(defaultCategoryId: Value<int?>(categoryId)));
+        // Payees with a rule of their own are not this one's.
+        final Categorizer c = await load();
+        await _sortInto(<int>[
+          for (final Txn t in await (_db.select(_db.transactions)
+                ..where((Transactions x) => x.categoryId.equals(rule.categoryId) & x.userEdited.equals(false)))
+              .get())
+            if (_about(rule, t) && c.guess(merchant: t.merchantRaw, vpa: t.counterpartyVpa).categoryId == categoryId) t.id,
+        ], categoryId);
+      });
+
+  /// New payments to this payee are asked about again. What is sorted stays.
+  Future<void> removeRule(MerchantRule rule) => _db.transaction(() async {
+        await (_db.delete(_db.merchantRules)..where((MerchantRules r) => r.id.equals(rule.id))).go();
+        await (_db.update(_db.merchants)..where((Merchants m) => m.normalizedKey.equals(rule.pattern)))
             .write(const MerchantsCompanion(defaultCategoryId: Value<int?>(null)));
       });
 

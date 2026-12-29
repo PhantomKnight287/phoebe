@@ -35,15 +35,24 @@ class PhoebeDatabase extends _$PhoebeDatabase {
   /// Bump with every schema change and add a step to [_upgradeSteps].
   /// Migrations are additive: never drop or recreate user data.
   @override
-  int get schemaVersion => 12;
+  int get schemaVersion => 14;
 
   /// `from -> to` steps, run in order.
   static final Map<int, Future<void> Function(Migrator, PhoebeDatabase)>
   _upgradeSteps = <int, Future<void> Function(Migrator, PhoebeDatabase)>{
     // v2 (M2): linked card numbers per account.
     2: (Migrator m, PhoebeDatabase db) => m.createTable(db.accountCards),
-    // v12: money an account has to keep.
-    12: (Migrator m, PhoebeDatabase db) => db._addColumn(m, db.accounts, db.accounts.reservePaise),
+    // v14: money an account has to keep. A build of this branch called it v12,
+    // so a phone that ran that one never got the real v12.
+    14: (Migrator m, PhoebeDatabase db) async {
+      await db._addColumn(m, db.accounts, db.accounts.reservePaise);
+      await db._addColumn(m, db.categories, db.categories.description);
+      await db._addColumn(m, db.categories, db.categories.image);
+    },
+    // v13: a category can have a picture.
+    13: (Migrator m, PhoebeDatabase db) => db._addColumn(m, db.categories, db.categories.image),
+    // v12: a category can say what belongs in it.
+    12: (Migrator m, PhoebeDatabase db) => db._addColumn(m, db.categories, db.categories.description),
     // v11: bills, and when a credit limit was last known to be right.
     11: (Migrator m, PhoebeDatabase db) async {
       await m.createTable(db.owedMarks);
@@ -127,8 +136,10 @@ class PhoebeDatabase extends _$PhoebeDatabase {
   /// deleted.
   Future<void> seedGroupsIfEmpty() async {
     if ((await select(groups).get()).isNotEmpty) return;
+    // In plain SQL: an upgrade runs this before later columns exist.
     final Map<String?, int> byKey = <String?, int>{
-      for (final Category c in await select(categories).get()) c.seedKey: c.id,
+      for (final QueryRow r in await customSelect('SELECT id, seed_key FROM categories').get())
+        r.readNullable<String>('seed_key'): r.read<int>('id'),
     };
     for (final (String name, String icon, String colour, List<String> cats) in <(String, String, String, List<String>)>[
       ('House', 'house', 'sand', <String>['Rent', 'Electricity', 'Gas (piped)', 'Water', 'Mobile & Internet']),

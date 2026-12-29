@@ -29,7 +29,7 @@ class Accounts extends Table {
   IntColumn get openingBalancePaise => integer().withDefault(const Constant(0))();
 
   /// Kept in the account and never counted as usable, such as a bank's
-  /// minimum balance. Never for cards (v12).
+  /// minimum balance. Never for cards (v14).
   IntColumn get reservePaise => integer().withDefault(const Constant(0))();
   IntColumn get creditLimitPaise => integer().nullable()();
 
@@ -95,6 +95,13 @@ class Categories extends Table {
   TextColumn get colorToken => text()();
   IntColumn get parentId => integer().nullable().references(Categories, #id)();
   BoolColumn get countsAsSpend => boolean().withDefault(const Constant(true))();
+
+  /// What belongs here, in the user's words; may be empty (v12).
+  TextColumn get description => text().withDefault(const Constant(''))();
+
+  /// A picture in place of the icon, see `VendorImage`; empty for the icon
+  /// (v13).
+  TextColumn get image => text().withDefault(const Constant(''))();
 
   /// The built-in category this started as (its seed name), so merchant
   /// rules still find it after a rename. Null for the user's own (v3).

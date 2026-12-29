@@ -183,30 +183,82 @@ void main() {
     }
   });
 
-  test('v11 to v12: every account stays as it was, with nothing reserved', () async {
+  test('v11 to v12: categories keep everything and have no description yet', () async {
     final Directory tmp = Directory.systemTemp.createTempSync('phoebe_mig');
     addTearDown(() => tmp.deleteSync(recursive: true));
     final File f = File('${tmp.path}/db.sqlite');
     final Database raw = sqlite3.open(f.path);
     raw.execute(File('test/data/schemas/v11.sql').readAsStringSync());
+    raw.execute("INSERT INTO categories (id, name, icon, color_token, seed_key) VALUES (1, 'My food', 'utensils', 'orange', 'Food & Dining')");
+    raw.close();
+    for (int run = 0; run < 2; run++) {
+      final PhoebeDatabase db = PhoebeDatabase(NativeDatabase(f));
+      final Category c = await db.select(db.categories).getSingle();
+      expect((c.name, c.icon, c.seedKey, c.description), ('My food', 'utensils', 'Food & Dining', ''));
+      if (run == 0) await db.customStatement('PRAGMA user_version = 11');
+      await db.close();
+    }
+  });
+
+  test('v12 to v13: categories keep their description and have no picture', () async {
+    final Directory tmp = Directory.systemTemp.createTempSync('phoebe_mig');
+    addTearDown(() => tmp.deleteSync(recursive: true));
+    final File f = File('${tmp.path}/db.sqlite');
+    final Database raw = sqlite3.open(f.path);
+    raw.execute(File('test/data/schemas/v12.sql').readAsStringSync());
+    raw.execute("INSERT INTO categories (id, name, icon, color_token, seed_key, description) VALUES (1, 'My food', 'utensils', 'orange', 'Food & Dining', 'Eating out')");
+    raw.close();
+    for (int run = 0; run < 2; run++) {
+      final PhoebeDatabase db = PhoebeDatabase(NativeDatabase(f));
+      final Category c = await db.select(db.categories).getSingle();
+      expect((c.name, c.icon, c.seedKey, c.description, c.image), ('My food', 'utensils', 'Food & Dining', 'Eating out', ''));
+      if (run == 0) await db.customStatement('PRAGMA user_version = 12');
+      await db.close();
+    }
+  });
+
+  test('v13 to v14: every account stays as it was, with nothing reserved', () async {
+    final Directory tmp = Directory.systemTemp.createTempSync('phoebe_mig');
+    addTearDown(() => tmp.deleteSync(recursive: true));
+    final File f = File('${tmp.path}/db.sqlite');
+    final Database raw = sqlite3.open(f.path);
+    raw.execute(File('test/data/schemas/v13.sql').readAsStringSync());
     raw.execute("INSERT INTO accounts (id, name, type, last4, opening_balance_paise) VALUES (1, 'Salary', 'bank', '1270', 77)");
     raw.close();
     for (int run = 0; run < 2; run++) {
       final PhoebeDatabase db = PhoebeDatabase(NativeDatabase(f));
       final Account a = await db.select(db.accounts).getSingle();
       expect((a.name, a.last4, a.openingBalancePaise, a.reservePaise), ('Salary', '1270', 77, 0));
-      if (run == 0) await db.customStatement('PRAGMA user_version = 11');
+      if (run == 0) await db.customStatement('PRAGMA user_version = 13');
       await db.close();
     }
   });
 
-  test('an encrypted v11 database, as on the phone, upgrades with its data', () async {
+  test('a phone that ran the reserve as v12 gets the columns it missed', () async {
+    final Directory tmp = Directory.systemTemp.createTempSync('phoebe_mig');
+    addTearDown(() => tmp.deleteSync(recursive: true));
+    final File f = File('${tmp.path}/db.sqlite');
+    final Database raw = sqlite3.open(f.path);
+    raw.execute(File('test/data/schemas/v11.sql').readAsStringSync());
+    raw.execute('ALTER TABLE accounts ADD COLUMN reserve_paise INTEGER NOT NULL DEFAULT 0');
+    raw.execute("INSERT INTO accounts (id, name, type, reserve_paise) VALUES (1, 'Salary', 'bank', 500)");
+    raw.execute("INSERT INTO categories (id, name, icon, color_token) VALUES (1, 'Food', 'x', 'sky')");
+    raw.execute('PRAGMA user_version = 12');
+    raw.close();
+    final PhoebeDatabase db = PhoebeDatabase(NativeDatabase(f));
+    addTearDown(db.close);
+    expect((await db.select(db.accounts).getSingle()).reservePaise, 500);
+    final Category c = await db.select(db.categories).getSingle();
+    expect((c.name, c.description, c.image), ('Food', '', ''));
+  });
+
+  test('an encrypted v13 database, as on the phone, upgrades with its data', () async {
     final Directory tmp = Directory.systemTemp.createTempSync('phoebe_mig');
     addTearDown(() => tmp.deleteSync(recursive: true));
     final File f = File('${tmp.path}/db.sqlite');
     final String key = 'ab' * 32;
     final Database raw = sqlite3.open(f.path)..execute(keyPragma(key));
-    raw.execute(File('test/data/schemas/v11.sql').readAsStringSync());
+    raw.execute(File('test/data/schemas/v13.sql').readAsStringSync());
     raw.execute("INSERT INTO accounts (id, name, type, opening_balance_paise) VALUES (1, 'Salary', 'bank', 77)");
     raw.execute("INSERT INTO transactions (id, account_id, direction, amount_paise, occurred_at, kind, created_at, updated_at) "
         "VALUES (7, 1, 'debit', 12345, 99, 'expense', 1, 1)");

@@ -19,6 +19,8 @@ class CategoriesRepository {
         ..orderBy(<OrderClauseGenerator<Categories>>[(Categories c) => OrderingTerm.asc(c.sortOrder)]))
       .get();
 
+  static String _tidy(String s) => s.trim().replaceAll(RegExp(r'\s+'), ' ');
+
   Future<String> _checkName(String name, {int? except}) async {
     final String n = name.trim().replaceAll(RegExp(r'\s+'), ' ');
     if (n.isEmpty) throw ArgumentError.value(name, 'name', 'must not be empty');
@@ -35,6 +37,8 @@ class CategoriesRepository {
     required String icon,
     required String colorToken,
     bool countsAsSpend = true,
+    String description = '',
+    String image = '',
   }) async {
     final String n = await _checkName(name);
     final Expression<int> maxOrder = _db.categories.sortOrder.max();
@@ -45,17 +49,21 @@ class CategoriesRepository {
           icon: icon,
           colorToken: colorToken,
           countsAsSpend: Value<bool>(countsAsSpend),
+          description: Value<String>(_tidy(description)),
+          image: Value<String>(image),
           sortOrder: Value<int>(next),
         ));
   }
 
-  Future<void> update(int id, {String? name, String? icon, String? colorToken, bool? countsAsSpend}) async {
+  Future<void> update(int id, {String? name, String? icon, String? colorToken, bool? countsAsSpend, String? description, String? image}) async {
     final String? n = name == null ? null : await _checkName(name, except: id);
     await (_db.update(_db.categories)..where((Categories c) => c.id.equals(id))).write(CategoriesCompanion(
       name: n == null ? const Value<String>.absent() : Value<String>(n),
       icon: icon == null ? const Value<String>.absent() : Value<String>(icon),
       colorToken: colorToken == null ? const Value<String>.absent() : Value<String>(colorToken),
       countsAsSpend: countsAsSpend == null ? const Value<bool>.absent() : Value<bool>(countsAsSpend),
+      description: description == null ? const Value<String>.absent() : Value<String>(_tidy(description)),
+      image: image == null ? const Value<String>.absent() : Value<String>(image),
     ));
   }
 

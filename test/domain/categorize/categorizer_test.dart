@@ -86,6 +86,13 @@ void main() {
       ]).guess(merchant: 'XYZ Shop');
       expect(g.categoryId, ids['Rent']);
     });
+    test('what a payee is known by', () {
+      String? by(String m, {String? vpa}) => Categorizer.builtInFor(m, vpa)?.pattern;
+      expect(by('ZOMATO LTD'), 'zomato');
+      expect(by('Swiggy Instamart'), 'swiggy instamart');
+      expect(by('payzomato@hdfcbank'), isNotNull);
+      expect(by('Sharma Stores'), isNull);
+    });
     test('match types', () {
       int? of(RuleMatchType t, String p, String m, {String? vpa}) =>
           make(rules: <UserRule>[rule(p, 'Rent', type: t)]).guess(merchant: m, vpa: vpa).categoryId;
@@ -93,6 +100,8 @@ void main() {
       expect(of(RuleMatchType.exact, 'qq', 'QQ two'), isNull);
       expect(of(RuleMatchType.prefix, 'qq', 'QQ two'), ids['Rent']);
       expect(of(RuleMatchType.contains, 'wo', 'QQ two'), ids['Rent']);
+      expect(of(RuleMatchType.words, 'two', 'QQ two'), ids['Rent']);
+      expect(of(RuleMatchType.words, 'wo', 'QQ two'), isNull, reason: 'whole words only');
       expect(of(RuleMatchType.regex, r'^q+ t', 'QQ two'), ids['Rent']);
       expect(of(RuleMatchType.regex, r'(', 'QQ two'), isNull, reason: 'a broken pattern is skipped');
       expect(of(RuleMatchType.vpa, 'landlord@ybl', 'Mr L', vpa: 'Landlord@ybl'), ids['Rent']);

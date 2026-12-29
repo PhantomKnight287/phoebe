@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -14,6 +15,7 @@ import '../../ui/theme/tokens.dart';
 import '../../ui/theme/typography.dart';
 import '../../ui/widgets/picker.dart';
 import '../../ui/widgets/raised.dart';
+import '../../data/csv_export.dart';
 import '../../data/db/erase.dart';
 import '../../data/inbox/axio_import.dart';
 import '../../domain/time.dart';
@@ -21,6 +23,8 @@ import '../backup/backup_screen.dart';
 import '../categories/categories_screen.dart';
 import '../debug_inbox/debug_inbox_screen.dart';
 import '../email/email_screen.dart';
+import '../notes/note_apps_screen.dart';
+import '../rules/rules_screen.dart';
 import '../transactions/note_sheet.dart';
 import '../debug_kitchen_sink/kitchen_sink_screen.dart';
 import '../../ui/showcase.dart';
@@ -106,6 +110,14 @@ class SettingsScreen extends ConsumerWidget {
                 MaterialPageRoute<void>(builder: (_) => const CategoriesScreen()),
               ),
             ),
+            const SizedBox(height: 10),
+            _NavRow(
+              label: 'Rules',
+              caption: 'Who always goes in which category.',
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const RulesScreen()),
+              ),
+            ),
             const SizedBox(height: 24),
             Text('Capture', style: PhoebeText.label(t).copyWith(fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
@@ -116,6 +128,14 @@ class SettingsScreen extends ConsumerWidget {
             const SizedBox(height: 10),
             const _EmailRow(),
             const SizedBox(height: 10),
+            _NavRow(
+              label: 'Payment apps',
+              caption: 'Collect their notifications, so Phoebe can learn to read them.',
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const NoteAppsScreen()),
+              ),
+            ),
+            const SizedBox(height: 10),
             const _OwnVpasRow(),
             const SizedBox(height: 10),
             const _WidgetsRow(),
@@ -125,6 +145,8 @@ class SettingsScreen extends ConsumerWidget {
             Text('Data', style: PhoebeText.label(t).copyWith(fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             const _BackupRow(),
+            const SizedBox(height: 10),
+            const ExportRow(),
             const SizedBox(height: 10),
             const _EraseCard(),
             const SizedBox(height: 24),
@@ -191,6 +213,85 @@ class _ShowcaseSwitch extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Payments as a spreadsheet. Unlike a backup it is not locked, so it needs
+/// the fingerprint and says so.
+class ExportRow extends ConsumerStatefulWidget {
+  const ExportRow({super.key});
+
+  @override
+  ConsumerState<ExportRow> createState() => _ExportRowState();
+}
+
+class _ExportRowState extends ConsumerState<ExportRow> {
+  String? _status;
+  bool _busy = false;
+
+  Future<void> _export() async {
+    if (_busy) return;
+    final MonthRange now = MonthRange.containing(ref.read(clockProvider)());
+    final MonthRange last = now.previous;
+    final (String, int?, int?)? range = await showPicker<(String, int?, int?)>(
+      context,
+      title: 'Which payments?',
+      options: <PickerOption<(String, int?, int?)>>[
+        for (final (String label, String name, int? from, int? to) in <(String, String, int?, int?)>[
+          ('${now.label} ${now.year}', '${now.label} ${now.year}', now.start, now.end),
+          ('${last.label} ${last.year}', '${last.label} ${last.year}', last.start, last.end),
+          ('All of ${now.year}', '${now.year}', MonthRange(now.year, 1).start, MonthRange(now.year + 1, 1).start),
+          ('Everything', 'all', null, null),
+        ])
+          PickerOption<(String, int?, int?)>(value: (name, from, to), label: label),
+        const PickerOption<(String, int?, int?)>(value: ('', null, null), label: 'Choose the days…'),
+      ],
+    );
+    if (range == null || !mounted) return;
+    var (String name, int? from, int? to) = range;
+    if (name.isEmpty) {
+      final DateTime today = istWall(ref.read(clockProvider)());
+      final DateTimeRange? days = await showDateRangePicker(
+        context: context,
+        firstDate: DateTime(2015),
+        lastDate: DateTime(today.year, today.month, today.day),
+      );
+      if (days == null || !mounted) return;
+      from = fromIst(days.start.year, days.start.month, days.start.day);
+      to = fromIst(days.end.year, days.end.month, days.end.day) + dayMs;
+      name = '${fullDateLabel(from)} to ${fullDateLabel(to - dayMs)}';
+    }
+    if (!await ref.read(authenticatorProvider).authenticate('Export your payments') || !mounted) return;
+    setState(() => _busy = true);
+    String result;
+    try {
+      final ({Uint8List bytes, int count}) f =
+          await exportCsv(ref.read(transactionsRepositoryProvider), from: from, to: to);
+      if (f.count == 0) {
+        result = 'No payments in that time.';
+      } else if (await ref.read(fileSaverProvider).save(name: 'Phoebe payments $name.csv', mime: 'text/csv', bytes: f.bytes)) {
+        result = 'Saved ${f.count} ${f.count == 1 ? 'payment' : 'payments'}. Anyone with the file can read it.';
+        await Haptics.success();
+      } else {
+        result = 'Not saved.';
+      }
+    } catch (_) {
+      Haptics.heavy();
+      result = 'The file could not be saved there.';
+    }
+    if (mounted) {
+      setState(() {
+        _busy = false;
+        _status = result;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => _NavRow(
+        label: 'Export as a spreadsheet',
+        caption: _status ?? 'A CSV file for Excel or Google Sheets. It is not locked.',
+        onTap: _export,
+      );
 }
 
 class _NavRow extends StatelessWidget {
@@ -385,8 +486,11 @@ class _SmsCaptureCardState extends ConsumerState<_SmsCaptureCard> {
     });
     String result;
     try {
-      final int n = await ref.read(smsHistoryImporterProvider).run();
-      result = n == 1 ? 'Queued 1 message.' : 'Queued $n messages.';
+      final ({int queued, bool processed}) r = await ref.read(smsHistoryImporterProvider).run();
+      final String n = r.queued == 1 ? '1 message' : '${r.queued} messages';
+      result = r.processed
+          ? 'Imported $n.'
+          : 'Found $n. Another run is still busy; they will show once it finishes.';
       await Haptics.success();
     } catch (e) {
       result = 'Import failed: $e';

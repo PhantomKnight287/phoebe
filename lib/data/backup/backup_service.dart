@@ -221,8 +221,11 @@ class BackupService {
     );
     // The same password goes on protecting this phone's backups.
     await _password.write(password.trim());
-    await _db.close();
-    _swap.prepare(next);
+    // Never close the database here: with screens listening to it that can
+    // wait for ever. The app is about to end, and the swap comes after.
+    final File old = _file('before.part');
+    await BackupFile.copy(dbPath: '$filesDir/phoebe.db', hexKey: await _hexKey(), out: old.path);
+    _swap.prepare(next, old: old);
     dropPicked();
     await _bridge.restart();
   }
@@ -233,7 +236,6 @@ class BackupService {
 
   /// Back to the data from before the last restore, and restarts the app.
   Future<void> goBack() async {
-    await _db.close();
     _swap.prepareGoingBack();
     await _bridge.restart();
   }

@@ -32,6 +32,7 @@ import 'data/repositories/transactions_repository.dart';
 import 'data/repositories/transfers_repository.dart';
 import 'data/repositories/transit_repository.dart';
 import 'platform/card_reader.dart';
+import 'domain/categorize/categorizer.dart';
 import 'domain/brands.dart';
 import 'domain/enums.dart';
 import 'domain/parsing/parsers/all.dart';
@@ -39,6 +40,7 @@ import 'domain/parsing/registry.dart';
 import 'domain/time.dart';
 import 'platform/auth.dart';
 import 'platform/file_picker.dart';
+import 'platform/note_capture.dart';
 import 'platform/sms_bridge.dart';
 
 /// Overridden in `main` once the encrypted database is open.
@@ -53,6 +55,29 @@ final Provider<int Function()> clockProvider = Provider<int Function()>(
 final Provider<Authenticator> authenticatorProvider = Provider<Authenticator>(
   (Ref ref) => LocalAuthenticator(),
 );
+
+final Provider<NoteCapture> noteCaptureProvider = Provider<NoteCapture>((Ref ref) => const NoteCapture());
+final FutureProvider<bool> noteAccessProvider =
+    FutureProvider<bool>((Ref ref) => ref.watch(noteCaptureProvider).allowed());
+final FutureProvider<List<NoteApp>> noteAppsProvider =
+    FutureProvider<List<NoteApp>>((Ref ref) => ref.watch(noteCaptureProvider).apps());
+
+/// How many payments each built-in name has sorted, by name.
+final builtInCountsProvider = Provider.autoDispose<Map<String, int>>((Ref ref) {
+  final Map<String, String?> known = <String, String?>{};
+  final Map<String, int> out = <String, int>{};
+  for (final TxnView v in ref.watch(allTransactionsProvider).value ?? const <TxnView>[]) {
+    final String? name = known.putIfAbsent('${v.txn.merchantRaw}\n${v.txn.counterpartyVpa}',
+        () => Categorizer.builtInFor(v.txn.merchantRaw, v.txn.counterpartyVpa)?.pattern);
+    if (name != null) out[name] = (out[name] ?? 0) + 1;
+  }
+  return out;
+});
+
+// Counted again each time it is opened.
+final rulesProvider = StreamProvider.autoDispose<List<RuleView>>((Ref ref) => ref.watch(categorizationRepositoryProvider).watchRules());
+
+final Provider<FileSaver> fileSaverProvider = Provider<FileSaver>((Ref ref) => const MethodChannelFileSaver());
 
 /// Null in tests that do not need it.
 final Provider<BackupService?> backupServiceProvider = Provider<BackupService?>((Ref ref) => null);

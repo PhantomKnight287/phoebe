@@ -27,7 +27,7 @@ Last updated: 2026-12-29 (reserve). Update the date each time.
 | M0 Scaffold and design system | Done, except the on-device check (see blockers) |
 | M1 Data layer and manual entry | Done in code and tests; Android debug APK builds (2026-12-22); on-device check pending |
 | M2 SMS capture, parser framework, debug inbox | **In progress.** 20 HDFC + 6 Axis parsers, dedup, linked cards, auto-created accounts; on-device check with the user pending |
-| M3 Notification listener | Not started. Needs user notification samples |
+| M3 Notification listener | Capture done (2026-12-26), off until the user allows it. Parsers need the samples it collects |
 | M4 Dedup and categorisation | **Code and tests done**; notifications never run on a phone yet (checklist below) |
 | M5 Transfers and credit cards | **Code and tests done**; checking on the phone (checklist below) |
 | M6 Email (IMAP) | **Done in code and tests** (2026-12-25), installed; user to connect their mailbox (checklist below) |
@@ -192,7 +192,7 @@ Why it matters: HDFC stops UPI SMS for payments up to Rs 500 on 1 Jan 2027
       merchant (P2M).
 - [ ] `CHANGELOG.md` entry once checked.
 
-Next unblocked work: M8, CSV export; then the rules screen.
+Next work: statements (needs PDFs), notification parsers (needs samples).
 
 ## M1 checklist (finished 2026-12-21; kept for reference)
 
@@ -691,22 +691,80 @@ domain logic can be built against hand-written `ParsedTxn` objects).
   - Android's own backup is now off: it would restore the database without its
     key, and Phoebe would not open.
   - Set up by the user the same day: 1,931 payments, saved and read back, and the
-    place can be written again (`placeLasts`). Still to see: a weekly run and a
-    restore on the phone. The file is named `.db` since the first one.
+    place can be written again (`placeLasts`). Still to see: a weekly run. The file is named `.db` since the first one.
   - Still open in M8: CSV export, statements (needs a PDF), onboarding.
 - 2026-12-26 Code is on the user's Ghost (their GitHub-compatible host), remote
-  `origin`, **private**: this file and `docs/refs` hold real figures and card
-  endings. The README's screenshots come from `test/screenshots` with invented
-  data. Never put a phone's screenshot there.
+  `origin`, and **public**: the user was shown what that exposes (this file,
+  `docs/refs`, card endings, ride times, their address on commits) and chose it.
+  Still never commit passwords, keys, full card numbers or real message dumps.
+  The README's screenshots come from `test/screenshots` with invented data.
 - 2026-12-26 Licence is **AGPL-3.0** (user). New dependencies must be compatible.
+- 2026-12-26 **The rest of the list** (branch `finish-the-list`).
+  - CSV export (`domain/export/csv.dart`, `data/csv_export.dart`): needs the
+    fingerprint, any days, text is never taken for a formula.
+  - Rules screen (`features/rules`): the user's rules and the built-in names.
+  - M3, first half: `NoteListener` keeps notifications of the payment apps the
+    user switches on, only if they name an amount and a payment and no OTP. They
+    wait unread in the Debug inbox. **Next:** the user allows it, some days pass,
+    then parsers from those real examples. Package names were checked on the phone.
+  - Statements: waiting for the user's PDFs and their passwords. Read them with
+    Android's `PdfRenderer`; Syncfusion's licence does not fit the AGPL.
+- 2026-12-26 (user requests) A rule opens on every payment it is about
+  (`RulePage`). Built-in names open too, and can be added to: a `words` rule
+  (whole words, priority -1, so a rule for one payee wins). Categories have an
+  optional description (schema v12), 158 icons in groups with search
+  (`iconGroups`; never remove one), and a small plus instead of a big button.
+  Days of another year show the year everywhere.
+- 2026-12-26 (user request) A category can have a photo or an app logo in place of
+  its icon (`categories.image`, schema v13), chosen with the same sheet as shops
+  and banks. Draw categories with `CategoryIcon`, `CategoryGlyph` or `TxnIcon`,
+  never `categoryIcon` alone. Category pictures are round, shop logos square.
+- A migration step must not read a table through drift's classes: they know
+  columns that later steps add. Use plain SQL.
+- 2026-12-26 **Release 0.1.0**, signed with a real key: `~/keystores/phoebe/` on the
+  user's Mac (never in the repository; `android/key.properties` points to it).
+  Losing it means no update can ever install over a release again.
+  **The user's phone still has a debug-signed Phoebe.** Until they have moved
+  (backup, uninstall, install, restore), build for it with
+  `PHOEBE_DEBUG_SIGNED=1 flutter build apk --release --target-platform android-arm64`.
+  Never uninstall it for them.
+- 2026-12-26 **Restore froze in 0.1.0** on the user's phone: `PhoebeDatabase.close()`
+  never finishes while screens listen. Fixed in 0.1.1: never close it; copy the
+  file under a write lock, prepare the swap, restart. A test keeps streams open.
+  The user then restored 1,931 payments in 11 accounts on the phone. Releases
+  v0.1.0 (cannot restore) and v0.1.1 are on Ghost.
+  The phone now runs the release-signed Phoebe, so build for it normally
+  (`--split-per-abi`, arm64) and no longer with `PHOEBE_DEBUG_SIGNED`.
 - Never run several `flutter test` processes at once: they break each other's
   native libraries. One process with `-j 12` is as fast.
-- 2026-12-29 **Reserve** (user asked): `accounts.reserve_paise`, schema v12, for
+- **Flaky under `-j 12`** (2026-12-27, about half of full runs, before and after
+  0.1.2; they pass alone): `bank_logo_test.dart` and `vendor_image_test.dart`
+  (`photo:` expected, null). Likely their short `runAsync` settles. Not fixed.
+- 2026-12-27 **A busy pipeline lock no longer looks like "done"** (0.1.2).
+  After the restore, "Import past bank SMS" showed nothing until pressed several
+  times: the start-up catch-up (cursor reset to 0, every SMS) held `inbox_lock`,
+  and `SmsHistoryImporter.run()` ignored `processor.run()` returning false, so
+  the SMS stayed in `raw_inbox.db`. The same silent skip was in the account
+  saves (`retryFailed()`: failed messages stayed failed for good), Debug inbox >
+  Try again, and the background `process_inbox` task.
+  - `InboxProcessor.whenFree(op)` retries a locked operation every 2 s for up
+    to 100 s (past `lockStaleMs`, so a killed run's lock is taken over). Used
+    where a person waits (import button, Try again: both say when it stays
+    busy) and by the background task, which then returns false so WorkManager
+    retries (`BackgroundWorker`: false => `Result.retry()`).
+  - Account changes do not wait: `retryFailed()` sets `accounts_changed` in
+    `sync_state`, and every locked operation ends by honouring it, so the run
+    that is busy picks the change up. Never use `whenFree` fire-and-forget
+    from a screen: its timer outlives the screen (and broke widget tests).
+  - Not verified on the phone (no logs); the code path is certain and tested.
+  - **Released v0.1.2** on Ghost (same signing key as 0.1.1; installs over it).
+- 2026-12-29 **Reserve** (user asked): `accounts.reserve_paise`, schema v14, for
   bank, wallet and cash. Balances are unchanged; `AccountSummary.usablePaise`
   and `moneyYouCanUse` leave it out, and Funds splits only that. A shortfall in
   one account is not taken from another. Below it: `ReserveAlerts` (Review card,
   own notification channel `below_reserve`, negative ids). In the app it waits
-  2 s for balances to settle. Not yet seen on the phone.
+  2 s for balances to settle. Not yet seen on the phone. (It was v12 on the
+  branch until `main` was merged; the v14 step also mends a phone that ran it.)
 - 2026-12-29 **`busy_timeout` does not work outside release builds** on Linux and
   Android: Dart's profiler interrupts SQLite's sleep every millisecond, so 5 s
   were over in ~50 ms ("database is locked"). Use `waitWhenBusy` (`busy.dart`).

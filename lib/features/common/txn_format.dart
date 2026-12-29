@@ -8,6 +8,7 @@ import '../../domain/time.dart';
 import '../../ui/icons.dart';
 import '../../ui/theme/tokens.dart';
 import '../../ui/widgets/rows.dart';
+import 'category_icon.dart';
 import 'vendor_logo.dart';
 import '../../ui/showcase.dart';
 
@@ -81,7 +82,7 @@ class TxnRowFor extends StatelessWidget {
       iconColor: txnColor(t, view),
       leading: VendorLogo(
         view,
-        fallback: CategoryIconButton(icon: txnIcon(view), color: txnColor(t, view), size: 36),
+        fallback: TxnIcon(view),
       ),
       credit: view.txn.direction == TxnDirection.credit,
       sensitive: isPrivateAmount(view),

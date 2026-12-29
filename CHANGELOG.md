@@ -2,9 +2,15 @@
 
 ## Reserve (2026-12-29)
 
-- A bank account, wallet or cash can have a **reserve**, such as a minimum balance. It stays in the balance but is never counted as usable or free money (schema v12).
+- A bank account, wallet or cash can have a **reserve**, such as a minimum balance. It stays in the balance but is never counted as usable or free money (schema v14).
 - An account that falls below its reserve is said once, in Review and in a notification without amounts.
 - Waiting for a busy database now lasts as long as meant in debug builds and tests too.
+
+**0.1.2** (2026-12-27): when processing is already running, importing past SMS, Try again and the background task wait for it instead of quietly doing nothing, and say so if it stays busy. Messages that failed for want of an account are read again after an account change even if processing was busy then.
+
+**0.1.1** (2026-12-26): restoring a backup no longer freezes before the restart.
+
+**0.1.0** (2026-12-26) is the first release, with everything below.
 
 ## Cards, metro, email and backup (2026-12-26)
 
@@ -13,6 +19,10 @@
 - **Tap a card** to add it. A One Pune metro card brings its rides and balance; recharges are transfers and only their fee is spending.
 - **HDFC Pixel emails:** spends, payments and bills, from a second address.
 - **Backup:** one file locked with a password, kept up to date every week, and restore with a way back. Android's own backup is off.
+- **Export** of any days as a CSV file, and a **rules** screen: see, search, change and remove what Phoebe has learned.
+- **Rules** open on their payments, and names can be added to the built-in ones. **Categories** can have a description and a photo or app logo, and there are 158 icons (schema v13).
+- Payment apps' notifications can be collected, as examples for later.
+- Licensed under the AGPL-3.0.
 - Payments are shown to the paisa; only totals from 1,000 rupees up are rounded.
 
 ## M7 and M7A: Insights, widgets, groups and funds (2026-12-25)

@@ -109,6 +109,19 @@ class BackupFile {
         }
       });
 
+  /// Copies the database file while others have it open. Nobody can write
+  /// meanwhile, so the copy is whole.
+  static Future<void> copy({required String dbPath, required String hexKey, required String out}) => Isolate.run(() {
+        final Database db = _open(dbPath, hexKey: hexKey);
+        try {
+          db.execute('BEGIN IMMEDIATE');
+          File(dbPath).copySync(out);
+          db.execute('COMMIT');
+        } finally {
+          db.close();
+        }
+      });
+
   static void _verify(Database db) {
     if (db.select('PRAGMA cipher_integrity_check').isNotEmpty ||
         db.select('PRAGMA integrity_check').first.values.first != 'ok') {

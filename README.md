@@ -29,7 +29,7 @@ Phoebe is made for one person's money in India: HDFC and Axis accounts and cards
 
 **Reads your metro card.** Hold a One Pune card to the phone and its last rides come in, with times, fares and what is left on it. Recharge fees are worked out.
 
-**Sorts itself.** Common shops are recognised. Choose a category for a new one once and it is remembered.
+**Sorts itself.** Common shops are recognised. Choose a category for a new one once and it is remembered, as a rule you can change.
 
 **Helps you plan.** Monthly budgets, funds to set money aside, groups and trips, and payments that count in another month or are spread over several.
 
@@ -65,7 +65,7 @@ Phoebe is made for one person's money in India: HDFC and Axis accounts and cards
 - The database is encrypted with SQLCipher. Its key is made on the phone and kept in the Android Keystore.
 - Balances, income and what you owe are hidden until you unlock them, and hide again when you leave. Screenshots are blocked unless you allow them.
 - When a card is tapped, only its last 4 digits are kept. Nothing is charged.
-- Backups are one file, locked with your own password.
+- Backups are one file, locked with your own password. A spreadsheet export is there too; that one is not locked.
 
 Phoebe uses the network for four things only:
 
@@ -88,17 +88,11 @@ Phoebe uses the network for four things only:
 
 Every format comes from a real message and has a test with an anonymised sample. A message Phoebe cannot read is never guessed at: it waits in **Settings > Debug inbox**.
 
-## Build it
+## Install it
 
-You need Flutter 3.50 or newer, the Android SDK (API 37), and a phone with Android 10 or newer.
+Take the APK from the [latest release](https://web.ghost.procrastinator.fyi/phantomknight287/phoebe/releases). Nearly every phone needs `arm64-v8a`. Android 10 or newer.
 
-```sh
-flutter pub get
-flutter build apk --release --target-platform android-arm64
-adb install -r build/app/outputs/flutter-apk/app-release.apk
-```
-
-Use release builds on a phone; debug builds stutter. Release builds are signed with this machine's debug key, so a build from another computer will not install over yours. Make a backup before you move.
+Android holds back SMS and notification access from apps installed this way. If Phoebe cannot be allowed to read SMS, open **Android settings > Apps > Phoebe > ⋮ > Allow restricted settings** first.
 
 **First start**
 
@@ -106,6 +100,19 @@ Use release builds on a phone; debug builds stutter. Release builds are signed w
 2. **Settings > Bank emails**, with an [app password](https://support.google.com/accounts/answer/185833) for Gmail.
 3. **Accounts > +** for anything missing: tap a card, or choose what it is.
 4. **Settings > Backup and restore**, and write the password down.
+
+## Build it
+
+You need Flutter 3.50 or newer and the Android SDK (API 37).
+
+```sh
+flutter pub get
+flutter build apk --release --split-per-abi
+```
+
+The files are in `build/app/outputs/flutter-apk/`. Use release builds on a phone; debug builds stutter.
+
+Without `android/key.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) a build is signed with your machine's debug key. Android will not install a build over one signed with another key, and uninstalling deletes the data: make a backup in Phoebe first, then restore it.
 
 ## Work on it
 
@@ -139,9 +146,7 @@ A few rules hold everywhere: money is whole paise, never a decimal; bank formats
 ## Not done yet
 
 - Card statements as PDF
-- CSV export
-- Payment app notifications as a source
-- A screen for the category rules
+- Payment app notifications: they can be collected (**Settings > Payment apps**), but not read yet, for want of real examples
 
 The `ios`, `web`, `macos`, `linux` and `windows` folders are Flutter's defaults and unused.
 

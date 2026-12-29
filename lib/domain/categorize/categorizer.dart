@@ -56,6 +56,36 @@ class Categorizer {
     return seeded;
   }
 
+  /// The built-in name [merchant] is known by, or null.
+  static SeedRule? builtInFor(String merchant, String? vpa) {
+    final String key = merchantKey(merchant, vpa);
+    final String? handle = vpaHandle(merchant.contains('@') ? merchant : vpa)?.replaceFirst(RegExp(r'^\*+'), '');
+    if (handle != null) {
+      for (final MapEntry<String, String> e in seedVpaPrefixes.entries) {
+        // "payzomato@..." is shown under the shop's plain name.
+        if (handle.startsWith(e.key)) return _best(normalizeMerchant(e.key)) ?? SeedRule(e.key, e.value);
+      }
+    }
+    return _best(key.contains('@') ? normalizeMerchant(vpaHandle(key) ?? '') : key);
+  }
+
+  /// The longest matching name wins: "swiggy instamart" over "swiggy".
+  static SeedRule? _best(String text) {
+    if (text.isEmpty) return null;
+    SeedRule? best;
+    for (final SeedRule r in seedRules) {
+      if ((best == null || r.pattern.length > best.pattern.length) && _phraseIn(r, text)) best = r;
+    }
+    return best;
+  }
+
+  /// Whether a rule of [type] for [pattern] is about this payee.
+  static bool applies(RuleMatchType type, String pattern, {required String merchant, String? vpa}) => _matches(
+        UserRule(matchType: type, pattern: pattern, categoryId: 0),
+        merchantKey(merchant, vpa),
+        (merchant.contains('@') ? merchant : vpa ?? '').trim().toLowerCase().replaceFirst(RegExp(r'^\*+'), ''),
+      );
+
   static bool _matches(UserRule r, String key, String address) {
     if (r.pattern.isEmpty) return false;
     if (r.matchType == RuleMatchType.vpa) return address == r.pattern.toLowerCase();
@@ -67,6 +97,9 @@ class Categorizer {
         return key.startsWith(r.pattern);
       case RuleMatchType.contains:
         return key.contains(r.pattern);
+      case RuleMatchType.words:
+        final String text = key.contains('@') ? normalizeMerchant(vpaHandle(key) ?? '') : key;
+        return ' $text '.contains(' ${r.pattern} ');
       case RuleMatchType.regex:
         try {
           return RegExp(r.pattern).hasMatch(key);
@@ -86,12 +119,7 @@ class Categorizer {
       }
     }
     final String text = key.contains('@') ? normalizeMerchant(vpaHandle(key) ?? '') : key;
-    if (text.isEmpty) return Guess.none;
-    // The longest matching name wins: "swiggy instamart" over "swiggy".
-    SeedRule? best;
-    for (final SeedRule r in seedRules) {
-      if ((best == null || r.pattern.length > best.pattern.length) && _phraseIn(r, text)) best = r;
-    }
+    final SeedRule? best = _best(text);
     if (best == null || best.category == null) return Guess.none;
     final bool atStart = text == best.pattern || text.startsWith('${best.pattern} ');
     return _named(best.category!, best.biller ? 90 : (atStart ? 85 : 70));

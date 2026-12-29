@@ -18,14 +18,10 @@ class RestoreSwap {
 
   bool get canGoBack => before.existsSync();
 
-  /// [next] takes over at the next start; a copy of what is there now is kept.
-  /// The database must be closed.
-  void prepare(File next) {
-    if (current.existsSync()) {
-      final File copy = File('${before.path}.part');
-      current.copySync(copy.path);
-      copy.renameSync(before.path);
-    }
+  /// [next] takes over at the next start; [old], a copy of what is there now,
+  /// is kept. The app may go on using the current file until it is gone.
+  void prepare(File next, {required File old}) {
+    old.renameSync(before.path);
     next.renameSync(ready.path);
   }
 

@@ -617,6 +617,69 @@ void main() {
           SyncStateCompanion.insert(key: InboxProcessor.lockKey, value: '${now - InboxProcessor.lockStaleMs - 1}'));
       expect(await proc.run(inbox), isTrue);
     });
+
+    group('whenFree', () {
+      Future<void> hold() =>
+          db.into(db.syncState).insert(SyncStateCompanion.insert(key: InboxProcessor.lockKey, value: 'other|${now - 1000}'));
+      Future<void> release() =>
+          (db.delete(db.syncState)..where((SyncState s) => s.key.equals(InboxProcessor.lockKey))).go();
+      InboxProcessor patient(Duration patience) => InboxProcessor(db, ParserRegistry(<TxnParser>[TestParser()]),
+          now: () => now, lockPatience: patience, lockPoll: const Duration(milliseconds: 5));
+
+      test('waits for a busy run to finish, then runs', () async {
+        await hold();
+        inbox.add('Rs.1 nope');
+        Future<void>.delayed(const Duration(milliseconds: 30), release).ignore();
+        expect(await patient(const Duration(seconds: 5)).whenFree((InboxProcessor p) => p.run(inbox)), isTrue);
+        expect(inbox.rows, isEmpty);
+      });
+
+      test('gives up, saying so, when the run stays busy', () async {
+        await hold();
+        inbox.add('Rs.1 nope');
+        expect(await patient(const Duration(milliseconds: 30)).whenFree((InboxProcessor p) => p.run(inbox)), isFalse);
+        expect(inbox.rows, hasLength(1));
+      });
+    });
+
+    test('an account change while a run is busy is retried by the next run', () async {
+      // Two cards share 1234, so the message is ambiguous until one is archived.
+      final int a1 = await account('Card A', AccountType.creditCard, '1234');
+      await account('Card B', AccountType.creditCard, '1234');
+      inbox.add('TEST debit Rs.10 card 1234', at: 5000);
+      await proc.run(inbox);
+      expect((await events()).single.status, RawStatus.failed);
+
+      await (db.update(db.accounts)..where((Accounts a) => a.id.equals(a1)))
+          .write(const AccountsCompanion(isArchived: Value<bool>(true)));
+      await db.into(db.syncState).insert(SyncStateCompanion.insert(key: InboxProcessor.lockKey, value: 'other|${now - 1000}'));
+      expect(await proc.retryFailed(), isFalse);
+
+      await (db.delete(db.syncState)..where((SyncState s) => s.key.equals(InboxProcessor.lockKey))).go();
+      expect(await proc.run(inbox), isTrue);
+      expect((await events()).single.status, RawStatus.parsed);
+    });
+
+    test('the run that held the lock picks up an account change as it finishes', () async {
+      final int a1 = await account('Card A', AccountType.creditCard, '1234');
+      await account('Card B', AccountType.creditCard, '1234');
+      inbox.add('TEST debit Rs.10 card 1234', at: 5000);
+      inbox.add('Rs.5 some unknown message', at: 6000);
+      await proc.run(inbox);
+      final List<RawEvent> before = await events();
+      expect(before.map((RawEvent e) => e.status), <RawStatus>[RawStatus.failed, RawStatus.failed]);
+
+      // The change lands while another operation holds the lock: only its mark gets through.
+      await (db.update(db.accounts)..where((Accounts a) => a.id.equals(a1)))
+          .write(const AccountsCompanion(isArchived: Value<bool>(true)));
+      await db.into(db.syncState).insert(SyncStateCompanion.insert(key: InboxProcessor.accountsChangedKey, value: '1'));
+
+      // Any locked operation ends by looking at the mark: here, retrying the other message.
+      expect(await proc.reprocessOne(before[1].id), isTrue);
+      expect((await events()).first.status, RawStatus.parsed);
+      expect((await db.select(db.syncState).get()).map((SyncStateData d) => d.key),
+          isNot(contains(InboxProcessor.accountsChangedKey)));
+    });
   });
 
   group('robustness', () {

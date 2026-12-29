@@ -7,9 +7,8 @@ import '../../ui/haptics.dart';
 import '../../ui/icons.dart';
 import '../../ui/theme/tokens.dart';
 import '../../ui/theme/typography.dart';
-import '../../ui/widgets/keys.dart';
 import '../../ui/widgets/raised.dart';
-import '../../ui/widgets/rows.dart';
+import '../common/category_icon.dart';
 import 'category_form_screen.dart';
 
 /// Every category, built-in and custom. Tap to edit; add new ones below.
@@ -44,11 +43,21 @@ class CategoriesScreen extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(width: 12),
-                Text('Categories', style: PhoebeText.title(t)),
+                Expanded(child: Text('Categories', style: PhoebeText.title(t))),
+                Semantics(
+                  button: true,
+                  label: 'Add category',
+                  child: RaisedSurface(
+                    radius: 24,
+                    width: Dim.minTouch,
+                    height: Dim.minTouch,
+                    haptic: HapticKind.selection,
+                    onTap: () => open(null),
+                    child: Center(child: Icon(LucideIcons.plus, size: 20, color: t.textPrimary)),
+                  ),
+                ),
               ],
             ),
-            const SizedBox(height: 16),
-            PrimaryKey(label: 'Add category', onTap: () => open(null)),
             const SizedBox(height: 16),
             RaisedCard(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -64,7 +73,7 @@ class CategoriesScreen extends ConsumerWidget {
                         padding: const EdgeInsets.symmetric(vertical: 6),
                         child: Row(
                           children: <Widget>[
-                            CategoryIconButton(icon: categoryIcon(c.icon), color: t.category(c.colorToken), size: 40),
+                            CategoryIcon(c, size: 40),
                             const SizedBox(width: 12),
                             Expanded(
                               child: Column(
@@ -72,6 +81,8 @@ class CategoriesScreen extends ConsumerWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: <Widget>[
                                   Text(c.name, style: PhoebeText.body(t)),
+                                  if (c.description.isNotEmpty)
+                                    Text(c.description, style: PhoebeText.caption(t)),
                                   if (!c.countsAsSpend)
                                     Text('Not counted as spending', style: PhoebeText.caption(t)),
                                 ],

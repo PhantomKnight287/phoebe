@@ -54,7 +54,8 @@ void main() {
 
     Directory('${tmp.path}/new').createSync();
     await convert(' $password ');
-    final RestoreSwap swap = RestoreSwap('${tmp.path}/new', 'phoebe.db')..prepare(File('${tmp.path}/new/part.db'));
+    final RestoreSwap swap = RestoreSwap('${tmp.path}/new', 'phoebe.db')
+      ..prepare(File('${tmp.path}/new/part.db'), old: File('${tmp.path}/new/old')..writeAsStringSync('old'));
     swap.finish();
     final PhoebeDatabase db = PhoebeDatabase(encryptedExecutor(swap.current, otherPhone));
     final Map<String, List<String>> after = await everything(db);
@@ -118,7 +119,7 @@ void main() {
       File('${tmp.path}/part').writeAsStringSync('new');
     });
     test('nothing changes until the next start; then it can be undone', () {
-      s.prepare(File('${tmp.path}/part'));
+      s.prepare(File('${tmp.path}/part'), old: s.current.copySync('${tmp.path}/old.part'));
       expect(s.current.readAsStringSync(), 'old');
       File('${s.current.path}-journal').writeAsStringSync('x');
       s.finish();
