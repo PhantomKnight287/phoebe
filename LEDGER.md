@@ -4,7 +4,7 @@ This file is the memory of the project. Whoever (human or agent) works next
 reads it **first**, does the next task, and updates it **last**. Conversation
 context does not survive; this file does.
 
-Last updated: 2026-12-29 (reserve). Update the date each time.
+Last updated: 2026-12-29 (0.1.3 released). Update the date each time.
 
 ## How to resume (do this every session)
 
@@ -765,6 +765,7 @@ domain logic can be built against hand-written `ParsedTxn` objects).
   own notification channel `below_reserve`, negative ids). In the app it waits
   2 s for balances to settle. Not yet seen on the phone. (It was v12 on the
   branch until `main` was merged; the v14 step also mends a phone that ran it.)
+  - **Released v0.1.3** on Ghost (same signing key; installs over 0.1.2).
 - 2026-12-29 **`busy_timeout` does not work outside release builds** on Linux and
   Android: Dart's profiler interrupts SQLite's sleep every millisecond, so 5 s
   were over in ~50 ms ("database is locked"). Use `waitWhenBusy` (`busy.dart`).
