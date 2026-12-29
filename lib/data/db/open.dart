@@ -5,6 +5,7 @@ import 'package:drift/native.dart';
 
 import '../../platform/app_paths.dart';
 import '../backup/restore_swap.dart';
+import 'busy.dart';
 import 'database.dart';
 import 'db_key.dart';
 
@@ -32,7 +33,7 @@ QueryExecutor encryptedExecutor(File file, String hexKey) {
       }
       rawDb.execute(keyPragma(hexKey));
       // The UI and the background task may open the file at the same time.
-      rawDb.execute('PRAGMA busy_timeout = 5000;');
+      waitWhenBusy(rawDb);
     },
   );
 }

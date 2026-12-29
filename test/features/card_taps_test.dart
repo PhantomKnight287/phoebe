@@ -178,6 +178,7 @@ void main() {
     });
     await open(tester, AccountFormScreen(existing: a));
     expect(find.text('Loading ₹200 costs ₹4.25 extra, ₹1,000 costs ₹14.16.'), findsOneWidget);
+    expect(find.text('Reserve (optional)'), findsNothing, reason: 'its money is only for rides');
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('../ui/goldens/metro_form.png'));
     Finder field(String l) => find.descendant(
         of: find.byWidgetPredicate((Widget w) => w is PhoebeTextField && w.label == l), matching: find.byType(TextField));

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/db/database.dart';
+import '../../data/repositories/accounts_repository.dart';
 import '../../data/repositories/categorization_repository.dart';
 import '../../data/repositories/credit_lines_repository.dart';
 import '../../data/repositories/funds_repository.dart';
@@ -13,9 +14,11 @@ import '../../ui/haptics.dart';
 import '../../ui/icons.dart';
 import '../../ui/theme/tokens.dart';
 import '../../ui/theme/typography.dart';
+import '../../ui/widgets/amounts.dart';
 import '../../ui/widgets/keys.dart';
 import '../../ui/widgets/raised.dart';
 import '../../ui/widgets/rows.dart';
+import '../common/account_logo.dart';
 import '../common/category_icon.dart';
 import '../common/category_picker.dart';
 import '../common/txn_format.dart';
@@ -70,6 +73,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     final int older = all.length - items.length;
     final List<BillAsk> bills = ref.watch(billQuestionsProvider).value ?? const <BillAsk>[];
     final List<FundAsk> asks = ref.watch(fundQuestionsProvider).value ?? const <FundAsk>[];
+    final List<AccountSummary> low = ref.watch(reserveQuestionsProvider).value ?? const <AccountSummary>[];
     final List<ShareSuggestion> shares =
         ref.watch(shareSuggestionsProvider).value ?? const <ShareSuggestion>[];
     final List<Category> top = ref.watch(_topProvider).value ?? const <Category>[];
@@ -102,7 +106,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
             Expanded(
               child: waiting == null
                   ? const SizedBox.shrink()
-                  : items.isEmpty && bills.isEmpty && shares.isEmpty && asks.isEmpty
+                  : items.isEmpty && bills.isEmpty && shares.isEmpty && asks.isEmpty && low.isEmpty
                       ? Center(
                           child: EmptyState(
                             message: older == 0 ? 'Nothing to review.' : 'Nothing recent to review.',
@@ -113,6 +117,8 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                       : ListView(
                           padding: const EdgeInsets.fromLTRB(Dim.screenPad, 4, Dim.screenPad, 24),
                           children: <Widget>[
+                            for (final AccountSummary s in low)
+                              _padded(_ReserveCard(s, key: ValueKey<String>('r${s.account.id}'))),
                             for (final FundAsk q in asks)
                               _padded(_FundCard(q, key: ValueKey<String>('f${q.payment.txn.id}'))),
                             for (final ShareSuggestion p in shares)
@@ -140,6 +146,60 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
 final _topProvider = FutureProvider.autoDispose<List<Category>>(
   (Ref ref) => ref.watch(categorizationRepositoryProvider).topCategories(),
 );
+
+/// An account with less than its reserve (plan §7A.2). It goes by itself once
+/// the money is back.
+class _ReserveCard extends ConsumerWidget {
+  const _ReserveCard(this.low, {super.key});
+  final AccountSummary low;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final PhoebeTokens t = context.tokens;
+    final TextStyle small = PhoebeText.caption(t);
+    return RaisedCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              AccountLogo(low.account),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Text('${accountLabel(low.account)} is below its reserve', style: PhoebeText.headline(t)),
+                    Wrap(
+                      children: <Widget>[
+                        Text('Add ', style: small),
+                        AmountText(low.account.reservePaise - low.balancePaise, sensitive: true, style: small),
+                        Text(' to have ', style: small),
+                        AmountText(low.account.reservePaise, sensitive: true, style: small),
+                        Text(' in it again.', style: small),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          GhostKey(
+            label: 'Got it',
+            height: Dim.minTouch,
+            onTap: () async {
+              await ref.read(reserveAlertsProvider).dismiss(low.account.id);
+              await Haptics.success();
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 /// "Pay from Travel?" for a payment in a fund's group (plan §7A.2).
 class _FundCard extends ConsumerWidget {

@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phoebe/data/db/database.dart';
+import 'package:phoebe/data/db/db_key.dart';
+import 'package:phoebe/data/db/open.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 void main() {
@@ -213,5 +215,59 @@ void main() {
       if (run == 0) await db.customStatement('PRAGMA user_version = 12');
       await db.close();
     }
+  });
+
+  test('v13 to v14: every account stays as it was, with nothing reserved', () async {
+    final Directory tmp = Directory.systemTemp.createTempSync('phoebe_mig');
+    addTearDown(() => tmp.deleteSync(recursive: true));
+    final File f = File('${tmp.path}/db.sqlite');
+    final Database raw = sqlite3.open(f.path);
+    raw.execute(File('test/data/schemas/v13.sql').readAsStringSync());
+    raw.execute("INSERT INTO accounts (id, name, type, last4, opening_balance_paise) VALUES (1, 'Salary', 'bank', '1270', 77)");
+    raw.close();
+    for (int run = 0; run < 2; run++) {
+      final PhoebeDatabase db = PhoebeDatabase(NativeDatabase(f));
+      final Account a = await db.select(db.accounts).getSingle();
+      expect((a.name, a.last4, a.openingBalancePaise, a.reservePaise), ('Salary', '1270', 77, 0));
+      if (run == 0) await db.customStatement('PRAGMA user_version = 13');
+      await db.close();
+    }
+  });
+
+  test('a phone that ran the reserve as v12 gets the columns it missed', () async {
+    final Directory tmp = Directory.systemTemp.createTempSync('phoebe_mig');
+    addTearDown(() => tmp.deleteSync(recursive: true));
+    final File f = File('${tmp.path}/db.sqlite');
+    final Database raw = sqlite3.open(f.path);
+    raw.execute(File('test/data/schemas/v11.sql').readAsStringSync());
+    raw.execute('ALTER TABLE accounts ADD COLUMN reserve_paise INTEGER NOT NULL DEFAULT 0');
+    raw.execute("INSERT INTO accounts (id, name, type, reserve_paise) VALUES (1, 'Salary', 'bank', 500)");
+    raw.execute("INSERT INTO categories (id, name, icon, color_token) VALUES (1, 'Food', 'x', 'sky')");
+    raw.execute('PRAGMA user_version = 12');
+    raw.close();
+    final PhoebeDatabase db = PhoebeDatabase(NativeDatabase(f));
+    addTearDown(db.close);
+    expect((await db.select(db.accounts).getSingle()).reservePaise, 500);
+    final Category c = await db.select(db.categories).getSingle();
+    expect((c.name, c.description, c.image), ('Food', '', ''));
+  });
+
+  test('an encrypted v13 database, as on the phone, upgrades with its data', () async {
+    final Directory tmp = Directory.systemTemp.createTempSync('phoebe_mig');
+    addTearDown(() => tmp.deleteSync(recursive: true));
+    final File f = File('${tmp.path}/db.sqlite');
+    final String key = 'ab' * 32;
+    final Database raw = sqlite3.open(f.path)..execute(keyPragma(key));
+    raw.execute(File('test/data/schemas/v13.sql').readAsStringSync());
+    raw.execute("INSERT INTO accounts (id, name, type, opening_balance_paise) VALUES (1, 'Salary', 'bank', 77)");
+    raw.execute("INSERT INTO transactions (id, account_id, direction, amount_paise, occurred_at, kind, created_at, updated_at) "
+        "VALUES (7, 1, 'debit', 12345, 99, 'expense', 1, 1)");
+    raw.close();
+    final PhoebeDatabase db = PhoebeDatabase(encryptedExecutor(f, key));
+    addTearDown(db.close);
+    final Account a = await db.select(db.accounts).getSingle();
+    expect((a.name, a.openingBalancePaise, a.reservePaise), ('Salary', 77, 0));
+    expect((await db.select(db.transactions).getSingle()).amountPaise, 12345);
+    expect((await db.customSelect('PRAGMA user_version').getSingle()).read<int>('user_version'), db.schemaVersion);
   });
 }

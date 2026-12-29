@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phoebe/data/db/database.dart';
 import 'package:phoebe/data/repositories/accounts_repository.dart';
 import 'package:phoebe/data/repositories/credit_lines_repository.dart';
+import 'package:phoebe/data/repositories/funds_repository.dart';
 import 'package:phoebe/data/repositories/transactions_repository.dart';
 import 'package:phoebe/domain/brands.dart';
 import 'package:phoebe/domain/enums.dart';
@@ -15,6 +16,7 @@ import 'package:phoebe/features/common/txn_format.dart';
 import 'package:phoebe/features/transactions/txn_list_page.dart';
 import 'package:phoebe/providers.dart';
 import 'package:phoebe/ui/theme/theme.dart';
+import 'package:phoebe/ui/theme/tokens.dart';
 import 'package:phoebe/ui/widgets/brand_logo.dart';
 import 'package:phoebe/ui/widgets/privacy.dart';
 
@@ -93,6 +95,65 @@ void main() {
     await settle(tester);
     expect(find.byType(TxnListPage), findsOneWidget);
     expect(find.text('••1002'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('a reserve is left out of usable and free money, and is private', (WidgetTester tester) async {
+    await tester.runAsync(() async {
+      await AccountsRepository(db).add(AccountsCompanion.insert(
+          name: 'Salary', type: AccountType.bank, openingBalancePaise: const Value<int>(5000000), reservePaise: const Value<int>(1000000)));
+      final FundsRepository funds = FundsRepository(db);
+      await funds.add(await funds.save(name: 'Trip', icon: 'plane', colorToken: 'teal'), 1500000);
+    });
+    await open(tester, const AccountsScreen());
+    expect(find.text(' usable'), findsOneWidget);
+    expect(find.text(formatRupees(4000000)), findsNothing);
+    addTearDown(privacy.mask);
+    privacy.reveal();
+    await settle(tester);
+    expect(find.text(formatRupees(5000000)), findsOneWidget);
+    expect(find.text(formatRupees(4000000)), findsOneWidget);
+
+    await tester.tap(find.text('Funds'));
+    await settle(tester);
+    expect(find.text('Money you can use'), findsOneWidget);
+    expect(find.text(' reserved in your accounts'), findsOneWidget);
+    expect(find.text(formatRupees(1000000)), findsOneWidget);
+    expect(find.text(formatRupees(2500000)), findsOneWidget, reason: 'free: 50,000 less 10,000 reserved and 15,000 set aside');
+
+    await tester.tap(find.text('Set money aside'));
+    await settle(tester);
+    expect(find.text(formatRupees(2500000)), findsOneWidget, reason: 'still free');
+    privacy.mask(); // Stops its timer.
+    await close(tester);
+  });
+
+  testWidgets('below its reserve the usable amount is in caution; funds beyond what is usable say so', (WidgetTester tester) async {
+    late int fund;
+    late FundsRepository funds;
+    await tester.runAsync(() async {
+      final AccountsRepository accounts = AccountsRepository(db);
+      await accounts.add(AccountsCompanion.insert(
+          name: 'Short', type: AccountType.bank, openingBalancePaise: const Value<int>(500000), reservePaise: const Value<int>(1000000)));
+      await accounts.add(AccountsCompanion.insert(
+          name: 'Exact', type: AccountType.bank, openingBalancePaise: const Value<int>(300000), reservePaise: const Value<int>(300000)));
+      funds = FundsRepository(db);
+      fund = await funds.save(name: 'Trip', icon: 'plane', colorToken: 'teal');
+      await funds.add(fund, 100);
+    });
+    addTearDown(privacy.mask);
+    privacy.reveal();
+    await open(tester, const AccountsScreen());
+    final Color caution = tester.element(find.byType(AccountsScreen)).tokens.caution;
+    expect(tester.widgetList<Text>(find.text(formatRupees(0))).where((Text w) => w.style?.color == caution), hasLength(1));
+
+    await tester.tap(find.text('Funds'));
+    await settle(tester);
+    expect(find.text('You have set aside more than you can use.'), findsOneWidget);
+    await tester.runAsync(() => funds.takeOut(fund, 100));
+    await settle(tester);
+    expect(find.textContaining('You have set aside more'), findsNothing);
+    privacy.mask();
     await close(tester);
   });
 

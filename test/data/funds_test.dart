@@ -133,6 +133,21 @@ void main() {
     expect(moneyYouHave(a) - (await book()).setAside, -1000);
   });
 
+  test('a reserve stays in its account: never usable, and never made up for by another account', () async {
+    Future<void> put(AccountType type, int balance, int reserve) => db.into(db.accounts).insert(AccountsCompanion.insert(
+        name: '$balance', type: type, openingBalancePaise: Value<int>(balance), reservePaise: Value<int>(reserve)));
+    await put(AccountType.bank, 5000, 2000);
+    await put(AccountType.wallet, 300, 1000); // Has less than it should keep.
+    await put(AccountType.cash, 700, 700);
+    await put(AccountType.bank, -400, 1000); // Overdrawn: nothing to hold back.
+    await put(AccountType.creditCard, 900, 900);
+    final List<AccountSummary> a = await AccountsRepository(db).watchSummaries(monthStart: 0, monthEnd: 1).first;
+    expect(a.map((AccountSummary s) => (s.reservedPaise, s.usablePaise)).take(5),
+        <Object>[(0, 10000), (2000, 3000), (300, 0), (700, 0), (0, -400)]);
+    expect(a.last.reservedPaise, 0, reason: 'cards have no reserve');
+    expect((moneyYouHave(a), moneyReserved(a), moneyYouCanUse(a)), (15600, 3000, 12600));
+  });
+
   test('allocating is all or nothing, and deleting a fund frees its money', () async {
     final int a = await fund('Travel'), b = await fund('Medical');
     await repo.allocate(<int, int>{a: 600, b: 0});

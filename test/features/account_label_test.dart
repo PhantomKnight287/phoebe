@@ -6,7 +6,7 @@ import 'package:phoebe/features/common/txn_format.dart';
 
 void main() {
   Account acc(String name, AccountType type, String? last4, {String inst = 'HDFC Bank', CardNetwork? network}) => Account(
-      id: 1, name: name, type: type, institution: inst, last4: last4, openingBalancePaise: 0, isArchived: false, network: network, sortOrder: 0);
+      id: 1, name: name, type: type, institution: inst, last4: last4, openingBalancePaise: 0, reservePaise: 0, isArchived: false, network: network, sortOrder: 0);
 
   test('an account says which bank, what it is and which number, briefly', () {
     expect(accountLabel(acc('HDFC Bank Card 3453', AccountType.creditCard, '3453')), 'HDFC Credit Card ••3453');

@@ -17,6 +17,7 @@ import 'data/logos/logo_search.dart';
 import 'data/logos/logo_store.dart';
 import 'data/logos/photo_store.dart';
 import 'data/notify/category_notifier.dart';
+import 'data/notify/reserve_alerts.dart';
 import 'data/repositories/funds_repository.dart';
 import 'data/repositories/groups_repository.dart';
 import 'data/repositories/raw_events_repository.dart';
@@ -198,6 +199,13 @@ Future<void> syncCategoryNotes(WidgetRef ref) async {
     debugPrint('Phoebe: category notifications failed: $e');
   }
 }
+
+final Provider<ReserveAlerts> reserveAlertsProvider =
+    Provider<ReserveAlerts>((Ref ref) => ReserveAlerts(ref.watch(databaseProvider)));
+
+/// Accounts below their reserve, until answered in Review.
+final StreamProvider<List<AccountSummary>> reserveQuestionsProvider =
+    StreamProvider<List<AccountSummary>>((Ref ref) => ref.watch(reserveAlertsProvider).watchQuestions());
 
 /// Older uncategorised payments (years of them after an import) do not ask
 /// for attention; Review keeps them behind a button.

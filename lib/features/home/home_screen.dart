@@ -55,7 +55,8 @@ class HomeScreen extends ConsumerWidget {
     final int others =
         (ref.watch(billQuestionsProvider).value?.length ?? 0) +
         (ref.watch(shareSuggestionsProvider).value?.length ?? 0) +
-        (ref.watch(fundQuestionsProvider).value?.length ?? 0);
+        (ref.watch(fundQuestionsProvider).value?.length ?? 0) +
+        (ref.watch(reserveQuestionsProvider).value?.length ?? 0);
     final FundBook? funds = ref.watch(fundsProvider).value;
     final int today = istStartOfDay(now);
 

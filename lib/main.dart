@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io' show Directory;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,6 +15,7 @@ import 'data/fx/fx_rates.dart';
 import 'data/logos/logo_search.dart';
 import 'data/logos/logo_store.dart';
 import 'data/logos/photo_store.dart';
+import 'data/repositories/accounts_repository.dart';
 import 'data/repositories/transactions_repository.dart';
 import 'data/repositories/settings_repository.dart';
 import 'features/accounts/card_taps.dart';
@@ -128,6 +130,7 @@ class PhoebeApp extends ConsumerStatefulWidget {
 
 class _PhoebeAppState extends ConsumerState<PhoebeApp> with WidgetsBindingObserver {
   final PrivacyController _privacy = PrivacyController();
+  Timer? _reserveSync;
 
   @override
   void initState() {
@@ -154,6 +157,7 @@ class _PhoebeAppState extends ConsumerState<PhoebeApp> with WidgetsBindingObserv
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _reserveSync?.cancel();
     _privacy.dispose();
     super.dispose();
   }
@@ -177,6 +181,19 @@ class _PhoebeAppState extends ConsumerState<PhoebeApp> with WidgetsBindingObserv
     // clears its notification at once.
     ref.listen(needsCategoryProvider, (_, AsyncValue<List<TxnView>> next) {
       if (next.hasValue) syncCategoryNotes(ref);
+    });
+    // Reading many messages takes a balance through values it never had, so
+    // only where it settles counts.
+    ref.listen(reserveQuestionsProvider, (_, AsyncValue<List<AccountSummary>> next) {
+      if (!next.hasValue) return;
+      _reserveSync?.cancel();
+      _reserveSync = Timer(const Duration(seconds: 2), () async {
+        try {
+          await ref.read(reserveAlertsProvider).sync(ref.read(notePosterProvider));
+        } catch (e) {
+          debugPrint('Phoebe: reserve notifications failed: $e');
+        }
+      });
     });
     return PrivacyScope(
       controller: _privacy,

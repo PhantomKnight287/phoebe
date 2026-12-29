@@ -8,13 +8,25 @@ import '../background/entrypoint.dart';
 import '../background/tasks.dart';
 import '../data/notify/category_notifier.dart';
 
-const String _channelId = 'needs_category';
+/// Never rename an id: Android keeps the user's choices by it.
+({String id, String name, String description}) _channel(NoteChannel c) => switch (c) {
+      NoteChannel.category => (
+          id: 'needs_category',
+          name: 'Needs a category',
+          description: 'Spending Phoebe could not sort on its own',
+        ),
+      NoteChannel.reserve => (
+          id: 'below_reserve',
+          name: 'Below reserve',
+          description: 'An account has less than you want to keep in it',
+        ),
+    };
 
 /// What a tapped notification is about.
 class NoteTap {
   const NoteTap(this.txnId);
 
-  /// Null for the summary.
+  /// Null when it is not about one payment.
   final int? txnId;
 
   static NoteTap? from(NotificationResponse? r) {
@@ -81,7 +93,7 @@ class LocalNotePoster implements NotePoster {
   @override
   Future<Set<int>> active() async => <int>{
         for (final ActiveNotification n in await _plugin.getActiveNotifications())
-          if (n.channelId == _channelId && n.id != null) n.id!,
+          if (n.id != null && NoteChannel.values.any((NoteChannel c) => _channel(c).id == n.channelId)) n.id!,
       };
 
   @override
@@ -95,9 +107,9 @@ class LocalNotePoster implements NotePoster {
         payload: jsonEncode(<String, Object?>{'txn': note.txnId, 'dir': _filesDir}),
         notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
-            _channelId,
-            'Needs a category',
-            channelDescription: 'Spending Phoebe could not sort on its own',
+            _channel(note.channel).id,
+            _channel(note.channel).name,
+            channelDescription: _channel(note.channel).description,
             onlyAlertOnce: true,
             silent: silent,
             actions: <AndroidNotificationAction>[

@@ -97,6 +97,21 @@ void main() {
     await teardown(tester);
   });
 
+  testWidgets('an account below its reserve waits in Review, amounts hidden, until it is answered', (WidgetTester tester) async {
+    await tester.runAsync(() => db.into(db.accounts).insert(AccountsCompanion.insert(
+        name: 'Salary', type: AccountType.bank, openingBalancePaise: const Value<int>(500000), reservePaise: const Value<int>(1000000))));
+    await pump(tester, (_) => HomeScreen(onOpenTab: (_) {}));
+    await tester.tap(find.text('1 thing to review'));
+    await settle(tester);
+    expect(find.textContaining('is below its reserve'), findsOneWidget);
+    expect(find.textContaining('5,000'), findsNothing);
+    expect(find.textContaining('10,000'), findsNothing);
+    await tester.tap(find.text('Got it'));
+    await settle(tester);
+    expect(find.text('Nothing to review.'), findsOneWidget);
+    await teardown(tester);
+  });
+
   testWidgets('Other… offers every category', (WidgetTester tester) async {
     await seed(tester, () => spend('XYZ', 24000));
     await pump(tester, (_) => const ReviewScreen());

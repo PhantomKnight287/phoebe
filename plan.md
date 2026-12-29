@@ -126,7 +126,7 @@ test/
 All amounts are `int` paise. All timestamps are UTC epoch millis, displayed in IST.
 
 **accounts**
-`id, name, type (bank|credit_card|wallet|cash), institution, last4 (nullable), opening_balance_paise, credit_limit_paise (cc only), statement_day (cc), due_day (cc), credit_line_id (nullable, cc only), network (visa|mastercard|rupay|amex|diners, nullable, cc only), is_archived, sort_order`
+`id, name, type (bank|credit_card|wallet|cash), institution, last4 (nullable), opening_balance_paise, reserve_paise (not cc; default 0), credit_limit_paise (cc only), statement_day (cc), due_day (cc), credit_line_id (nullable, cc only), network (visa|mastercard|rupay|amex|diners, nullable, cc only), is_archived, sort_order`
 
 **account_cards**: extra card numbers that draw on an account, e.g. a debit card on a bank account (schema v2): `account_id, last4`
 
@@ -376,7 +376,9 @@ Funds are **virtual envelopes** on top of real money. They don't move money betw
 - `never`: only manual linking.
 
 **Unallocated money**
-- `unallocated = Σ(balances of bank + wallet + cash accounts) − Σ(fund balances)`. Credit cards are excluded because they're liabilities.
+- `unallocated = Σ(usable money of bank + wallet + cash accounts) − Σ(fund balances)`. Credit cards are excluded because they're liabilities.
+- **Reserve:** an account can have an amount that must stay in it, such as a bank's minimum balance (`accounts.reserve_paise`). `usable = balance − min(reserve, max(balance, 0))`, per account: an account holding less than its reserve has nothing usable, and the shortfall is not taken from other accounts. The account still shows its full balance, with the usable part under it. Metro cards have no reserve.
+- **Below the reserve:** Review shows a card until it is answered or the money is back, and one notification says so without an amount (§8.11), again only after the account has recovered. It has its own Android channel.
 - Show it at the top of the Funds screen. If it's negative ("you've earmarked more than you have"), show it in `caution` with one line of explanation. Never block the action.
 
 **Targets**: optional target amount and date. Show a thin progress bar and "₹6,000/month to reach by Jun 2027" (computed from the remaining amount and the months left). No celebratory animations.

@@ -4,7 +4,7 @@ This file is the memory of the project. Whoever (human or agent) works next
 reads it **first**, does the next task, and updates it **last**. Conversation
 context does not survive; this file does.
 
-Last updated: 2026-12-27 (busy pipeline lock). Update the date each time.
+Last updated: 2026-12-29 (reserve). Update the date each time.
 
 ## How to resume (do this every session)
 
@@ -758,6 +758,16 @@ domain logic can be built against hand-written `ParsedTxn` objects).
     from a screen: its timer outlives the screen (and broke widget tests).
   - Not verified on the phone (no logs); the code path is certain and tested.
   - **Released v0.1.2** on Ghost (same signing key as 0.1.1; installs over it).
+- 2026-12-29 **Reserve** (user asked): `accounts.reserve_paise`, schema v14, for
+  bank, wallet and cash. Balances are unchanged; `AccountSummary.usablePaise`
+  and `moneyYouCanUse` leave it out, and Funds splits only that. A shortfall in
+  one account is not taken from another. Below it: `ReserveAlerts` (Review card,
+  own notification channel `below_reserve`, negative ids). In the app it waits
+  2 s for balances to settle. Not yet seen on the phone. (It was v12 on the
+  branch until `main` was merged; the v14 step also mends a phone that ran it.)
+- 2026-12-29 **`busy_timeout` does not work outside release builds** on Linux and
+  Android: Dart's profiler interrupts SQLite's sleep every millisecond, so 5 s
+  were over in ~50 ms ("database is locked"). Use `waitWhenBusy` (`busy.dart`).
 
 ## Repo map
 
