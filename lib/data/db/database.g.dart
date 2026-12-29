@@ -585,6 +585,18 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _reservePaiseMeta = const VerificationMeta(
+    'reservePaise',
+  );
+  @override
+  late final GeneratedColumn<int> reservePaise = GeneratedColumn<int>(
+    'reserve_paise',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   static const VerificationMeta _creditLimitPaiseMeta = const VerificationMeta(
     'creditLimitPaise',
   );
@@ -685,6 +697,7 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
     institution,
     last4,
     openingBalancePaise,
+    reservePaise,
     creditLimitPaise,
     limitAt,
     statementDay,
@@ -738,6 +751,15 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
         openingBalancePaise.isAcceptableOrUnknown(
           data['opening_balance_paise']!,
           _openingBalancePaiseMeta,
+        ),
+      );
+    }
+    if (data.containsKey('reserve_paise')) {
+      context.handle(
+        _reservePaiseMeta,
+        reservePaise.isAcceptableOrUnknown(
+          data['reserve_paise']!,
+          _reservePaiseMeta,
         ),
       );
     }
@@ -827,6 +849,10 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
         DriftSqlType.int,
         data['${effectivePrefix}opening_balance_paise'],
       )!,
+      reservePaise: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}reserve_paise'],
+      )!,
       creditLimitPaise: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}credit_limit_paise'],
@@ -884,6 +910,10 @@ class Account extends DataClass implements Insertable<Account> {
   final String institution;
   final String? last4;
   final int openingBalancePaise;
+
+  /// Kept in the account and never counted as usable, such as a bank's
+  /// minimum balance. Never for cards (v12).
+  final int reservePaise;
   final int? creditLimitPaise;
 
   /// When the user typed the limit or the bank's messages proved it; only
@@ -906,6 +936,7 @@ class Account extends DataClass implements Insertable<Account> {
     required this.institution,
     this.last4,
     required this.openingBalancePaise,
+    required this.reservePaise,
     this.creditLimitPaise,
     this.limitAt,
     this.statementDay,
@@ -928,6 +959,7 @@ class Account extends DataClass implements Insertable<Account> {
       map['last4'] = Variable<String>(last4);
     }
     map['opening_balance_paise'] = Variable<int>(openingBalancePaise);
+    map['reserve_paise'] = Variable<int>(reservePaise);
     if (!nullToAbsent || creditLimitPaise != null) {
       map['credit_limit_paise'] = Variable<int>(creditLimitPaise);
     }
@@ -963,6 +995,7 @@ class Account extends DataClass implements Insertable<Account> {
           ? const Value.absent()
           : Value(last4),
       openingBalancePaise: Value(openingBalancePaise),
+      reservePaise: Value(reservePaise),
       creditLimitPaise: creditLimitPaise == null && nullToAbsent
           ? const Value.absent()
           : Value(creditLimitPaise),
@@ -1002,6 +1035,7 @@ class Account extends DataClass implements Insertable<Account> {
       openingBalancePaise: serializer.fromJson<int>(
         json['openingBalancePaise'],
       ),
+      reservePaise: serializer.fromJson<int>(json['reservePaise']),
       creditLimitPaise: serializer.fromJson<int?>(json['creditLimitPaise']),
       limitAt: serializer.fromJson<int?>(json['limitAt']),
       statementDay: serializer.fromJson<int?>(json['statementDay']),
@@ -1026,6 +1060,7 @@ class Account extends DataClass implements Insertable<Account> {
       'institution': serializer.toJson<String>(institution),
       'last4': serializer.toJson<String?>(last4),
       'openingBalancePaise': serializer.toJson<int>(openingBalancePaise),
+      'reservePaise': serializer.toJson<int>(reservePaise),
       'creditLimitPaise': serializer.toJson<int?>(creditLimitPaise),
       'limitAt': serializer.toJson<int?>(limitAt),
       'statementDay': serializer.toJson<int?>(statementDay),
@@ -1046,6 +1081,7 @@ class Account extends DataClass implements Insertable<Account> {
     String? institution,
     Value<String?> last4 = const Value.absent(),
     int? openingBalancePaise,
+    int? reservePaise,
     Value<int?> creditLimitPaise = const Value.absent(),
     Value<int?> limitAt = const Value.absent(),
     Value<int?> statementDay = const Value.absent(),
@@ -1061,6 +1097,7 @@ class Account extends DataClass implements Insertable<Account> {
     institution: institution ?? this.institution,
     last4: last4.present ? last4.value : this.last4,
     openingBalancePaise: openingBalancePaise ?? this.openingBalancePaise,
+    reservePaise: reservePaise ?? this.reservePaise,
     creditLimitPaise: creditLimitPaise.present
         ? creditLimitPaise.value
         : this.creditLimitPaise,
@@ -1084,6 +1121,9 @@ class Account extends DataClass implements Insertable<Account> {
       openingBalancePaise: data.openingBalancePaise.present
           ? data.openingBalancePaise.value
           : this.openingBalancePaise,
+      reservePaise: data.reservePaise.present
+          ? data.reservePaise.value
+          : this.reservePaise,
       creditLimitPaise: data.creditLimitPaise.present
           ? data.creditLimitPaise.value
           : this.creditLimitPaise,
@@ -1112,6 +1152,7 @@ class Account extends DataClass implements Insertable<Account> {
           ..write('institution: $institution, ')
           ..write('last4: $last4, ')
           ..write('openingBalancePaise: $openingBalancePaise, ')
+          ..write('reservePaise: $reservePaise, ')
           ..write('creditLimitPaise: $creditLimitPaise, ')
           ..write('limitAt: $limitAt, ')
           ..write('statementDay: $statementDay, ')
@@ -1132,6 +1173,7 @@ class Account extends DataClass implements Insertable<Account> {
     institution,
     last4,
     openingBalancePaise,
+    reservePaise,
     creditLimitPaise,
     limitAt,
     statementDay,
@@ -1151,6 +1193,7 @@ class Account extends DataClass implements Insertable<Account> {
           other.institution == this.institution &&
           other.last4 == this.last4 &&
           other.openingBalancePaise == this.openingBalancePaise &&
+          other.reservePaise == this.reservePaise &&
           other.creditLimitPaise == this.creditLimitPaise &&
           other.limitAt == this.limitAt &&
           other.statementDay == this.statementDay &&
@@ -1168,6 +1211,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
   final Value<String> institution;
   final Value<String?> last4;
   final Value<int> openingBalancePaise;
+  final Value<int> reservePaise;
   final Value<int?> creditLimitPaise;
   final Value<int?> limitAt;
   final Value<int?> statementDay;
@@ -1183,6 +1227,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     this.institution = const Value.absent(),
     this.last4 = const Value.absent(),
     this.openingBalancePaise = const Value.absent(),
+    this.reservePaise = const Value.absent(),
     this.creditLimitPaise = const Value.absent(),
     this.limitAt = const Value.absent(),
     this.statementDay = const Value.absent(),
@@ -1199,6 +1244,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     this.institution = const Value.absent(),
     this.last4 = const Value.absent(),
     this.openingBalancePaise = const Value.absent(),
+    this.reservePaise = const Value.absent(),
     this.creditLimitPaise = const Value.absent(),
     this.limitAt = const Value.absent(),
     this.statementDay = const Value.absent(),
@@ -1216,6 +1262,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     Expression<String>? institution,
     Expression<String>? last4,
     Expression<int>? openingBalancePaise,
+    Expression<int>? reservePaise,
     Expression<int>? creditLimitPaise,
     Expression<int>? limitAt,
     Expression<int>? statementDay,
@@ -1233,6 +1280,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
       if (last4 != null) 'last4': last4,
       if (openingBalancePaise != null)
         'opening_balance_paise': openingBalancePaise,
+      if (reservePaise != null) 'reserve_paise': reservePaise,
       if (creditLimitPaise != null) 'credit_limit_paise': creditLimitPaise,
       if (limitAt != null) 'limit_at': limitAt,
       if (statementDay != null) 'statement_day': statementDay,
@@ -1251,6 +1299,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     Value<String>? institution,
     Value<String?>? last4,
     Value<int>? openingBalancePaise,
+    Value<int>? reservePaise,
     Value<int?>? creditLimitPaise,
     Value<int?>? limitAt,
     Value<int?>? statementDay,
@@ -1267,6 +1316,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
       institution: institution ?? this.institution,
       last4: last4 ?? this.last4,
       openingBalancePaise: openingBalancePaise ?? this.openingBalancePaise,
+      reservePaise: reservePaise ?? this.reservePaise,
       creditLimitPaise: creditLimitPaise ?? this.creditLimitPaise,
       limitAt: limitAt ?? this.limitAt,
       statementDay: statementDay ?? this.statementDay,
@@ -1300,6 +1350,9 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     }
     if (openingBalancePaise.present) {
       map['opening_balance_paise'] = Variable<int>(openingBalancePaise.value);
+    }
+    if (reservePaise.present) {
+      map['reserve_paise'] = Variable<int>(reservePaise.value);
     }
     if (creditLimitPaise.present) {
       map['credit_limit_paise'] = Variable<int>(creditLimitPaise.value);
@@ -1339,6 +1392,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
           ..write('institution: $institution, ')
           ..write('last4: $last4, ')
           ..write('openingBalancePaise: $openingBalancePaise, ')
+          ..write('reservePaise: $reservePaise, ')
           ..write('creditLimitPaise: $creditLimitPaise, ')
           ..write('limitAt: $limitAt, ')
           ..write('statementDay: $statementDay, ')
@@ -9261,6 +9315,7 @@ typedef $$AccountsTableCreateCompanionBuilder = AccountsCompanion Function({
   Value<String> institution,
   Value<String?> last4,
   Value<int> openingBalancePaise,
+  Value<int> reservePaise,
   Value<int?> creditLimitPaise,
   Value<int?> limitAt,
   Value<int?> statementDay,
@@ -9277,6 +9332,7 @@ typedef $$AccountsTableUpdateCompanionBuilder = AccountsCompanion Function({
   Value<String> institution,
   Value<String?> last4,
   Value<int> openingBalancePaise,
+  Value<int> reservePaise,
   Value<int?> creditLimitPaise,
   Value<int?> limitAt,
   Value<int?> statementDay,
@@ -9400,6 +9456,11 @@ class $$AccountsTableFilterComposer
 
   ColumnFilters<int> get openingBalancePaise => $composableBuilder(
     column: $table.openingBalancePaise,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get reservePaise => $composableBuilder(
+    column: $table.reservePaise,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -9577,6 +9638,11 @@ class $$AccountsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get reservePaise => $composableBuilder(
+    column: $table.reservePaise,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get creditLimitPaise => $composableBuilder(
     column: $table.creditLimitPaise,
     builder: (column) => ColumnOrderings(column),
@@ -9664,6 +9730,11 @@ class $$AccountsTableAnnotationComposer
 
   GeneratedColumn<int> get openingBalancePaise => $composableBuilder(
     column: $table.openingBalancePaise,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get reservePaise => $composableBuilder(
+    column: $table.reservePaise,
     builder: (column) => column,
   );
 
@@ -9832,6 +9903,7 @@ class $$AccountsTableTableManager
                 Value<String> institution = const Value.absent(),
                 Value<String?> last4 = const Value.absent(),
                 Value<int> openingBalancePaise = const Value.absent(),
+                Value<int> reservePaise = const Value.absent(),
                 Value<int?> creditLimitPaise = const Value.absent(),
                 Value<int?> limitAt = const Value.absent(),
                 Value<int?> statementDay = const Value.absent(),
@@ -9847,6 +9919,7 @@ class $$AccountsTableTableManager
                 institution: institution,
                 last4: last4,
                 openingBalancePaise: openingBalancePaise,
+                reservePaise: reservePaise,
                 creditLimitPaise: creditLimitPaise,
                 limitAt: limitAt,
                 statementDay: statementDay,
@@ -9864,6 +9937,7 @@ class $$AccountsTableTableManager
                 Value<String> institution = const Value.absent(),
                 Value<String?> last4 = const Value.absent(),
                 Value<int> openingBalancePaise = const Value.absent(),
+                Value<int> reservePaise = const Value.absent(),
                 Value<int?> creditLimitPaise = const Value.absent(),
                 Value<int?> limitAt = const Value.absent(),
                 Value<int?> statementDay = const Value.absent(),
@@ -9879,6 +9953,7 @@ class $$AccountsTableTableManager
                 institution: institution,
                 last4: last4,
                 openingBalancePaise: openingBalancePaise,
+                reservePaise: reservePaise,
                 creditLimitPaise: creditLimitPaise,
                 limitAt: limitAt,
                 statementDay: statementDay,

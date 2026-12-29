@@ -266,7 +266,20 @@ class _AccountRow extends StatelessWidget {
                       whole: true,
                       style: PhoebeText.amount(t).copyWith(fontSize: 15),
                     ),
-                    if (!entry.isCard)
+                    if (!entry.isCard && a.reservePaise > 0)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          AmountText(
+                            entry.first.usablePaise,
+                            sensitive: true,
+                            whole: true,
+                            style: small.copyWith(color: entry.first.balancePaise < a.reservePaise ? t.caution : null),
+                          ),
+                          Text(' usable', style: small),
+                        ],
+                      )
+                    else if (!entry.isCard)
                       Text('balance', style: small)
                     else if (card.owed == null)
                       Text('left', style: small)

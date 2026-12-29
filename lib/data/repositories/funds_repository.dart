@@ -30,6 +30,13 @@ int moneyYouHave(Iterable<AccountSummary> accounts) => accounts
     .where((AccountSummary a) => !a.isCard)
     .fold<int>(0, (int s, AccountSummary a) => s + a.balancePaise);
 
+/// The part of [moneyYouHave] that has to stay in its accounts.
+int moneyReserved(Iterable<AccountSummary> accounts) =>
+    accounts.fold<int>(0, (int s, AccountSummary a) => s + a.reservedPaise);
+
+/// What funds and spending can draw on.
+int moneyYouCanUse(Iterable<AccountSummary> accounts) => moneyYouHave(accounts) - moneyReserved(accounts);
+
 /// "Pay from Travel?" for a payment in the fund's group.
 class FundAsk {
   const FundAsk(this.fund, this.payment, this.balance);

@@ -318,6 +318,47 @@ void main() {
     await teardown(tester);
   });
 
+  testWidgets('a reserve is saved, shown again and cleared', (WidgetTester tester) async {
+    final AccountsRepository repo = AccountsRepository(db);
+    final Finder field = find.descendant(
+      of: find.byWidgetPredicate((Widget w) => w is PhoebeTextField && w.label == 'Reserve (optional)'),
+      matching: find.byType(EditableText),
+    );
+    late Account a;
+    Future<void> reload() => tester.runAsync(() async => a = (await repo.byId(a.id))!);
+    await tester.runAsync(() async => a = (await repo.byId(await repo.add(AccountsCompanion.insert(
+        name: 'Salary', type: AccountType.bank, openingBalancePaise: const Value<int>(5000000)))))!);
+
+    await pumpForm(tester, a);
+    await tester.enterText(field, '10000');
+    await tapOn(tester, 'Save changes');
+    await reload();
+    expect((a.reservePaise, a.openingBalancePaise), (1000000, 5000000));
+    await teardown(tester);
+
+    await pumpForm(tester, a);
+    expect(tester.widget<EditableText>(field).controller.text, '10,000');
+    await tester.enterText(field, '');
+    await tapOn(tester, 'Save changes');
+    await reload();
+    expect(a.reservePaise, 0);
+    await teardown(tester);
+  });
+
+  testWidgets('a new account starts with its reserve; a card has none', (WidgetTester tester) async {
+    await pumpForm(tester, null, type: AccountType.creditCard);
+    expect(find.text('Reserve (optional)'), findsNothing);
+    await teardown(tester);
+    await pumpForm(tester, null, type: AccountType.cash);
+    Finder field(String label) => find.descendant(
+        of: find.byWidgetPredicate((Widget w) => w is PhoebeTextField && w.label == label), matching: find.byType(EditableText));
+    await tester.enterText(field('Name'), 'Cash');
+    await tester.enterText(field('Reserve (optional)'), '500');
+    await tapOn(tester, 'Add account');
+    await tester.runAsync(() async => expect((await db.select(db.accounts).getSingle()).reservePaise, 50000));
+    await teardown(tester);
+  });
+
   testWidgets('editing keeps what is not touched, and a made-up name is not offered as a nickname',
       (WidgetTester tester) async {
     final AccountsRepository repo = AccountsRepository(db);

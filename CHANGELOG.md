@@ -1,5 +1,9 @@
 # Changelog
 
+## Reserve (2026-12-29)
+
+- A bank account, wallet or cash can have a **reserve**, such as a minimum balance. It stays in the balance but is never counted as usable or free money (schema v12).
+
 ## Cards, metro, email and backup (2026-12-26)
 
 - **Credit cards:** what is owed starts from the bank's latest bill or available limit. Bills are read, limits update themselves on proof, and with nothing reliable there is no number (schema v11).

@@ -69,6 +69,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
   final TextEditingController _last4 = TextEditingController();
   final TextEditingController _cards = TextEditingController();
   final TextEditingController _opening = TextEditingController();
+  final TextEditingController _reserve = TextEditingController();
   final TextEditingController _owed = TextEditingController();
   final TextEditingController _limit = TextEditingController();
   String _institution = '';
@@ -113,6 +114,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
       _network = a.network;
       _last4.text = a.last4 ?? '';
       _opening.text = paiseToInput(a.openingBalancePaise);
+      _reserve.text = a.reservePaise == 0 ? '' : paiseToInput(a.reservePaise);
       _limit.text = a.creditLimitPaise == null ? '' : paiseToInput(a.creditLimitPaise!);
       _statementDay = a.statementDay;
       _dueDay = a.dueDay;
@@ -172,6 +174,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
       if (_name.text.trim().isEmpty) _name.text = nicknameOf(a);
       if (_limit.text.isEmpty && a.creditLimitPaise != null) _limit.text = paiseToInput(a.creditLimitPaise!);
       if (_opening.text.isEmpty && a.openingBalancePaise != 0) _opening.text = paiseToInput(a.openingBalancePaise);
+      if (_reserve.text.isEmpty && a.reservePaise != 0) _reserve.text = paiseToInput(a.reservePaise);
       _network ??= a.network;
       _statementDay ??= a.statementDay;
       _dueDay ??= a.dueDay;
@@ -188,7 +191,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
   void dispose() {
     _dropLogo(); // Left without saving.
     for (final TextEditingController c in <TextEditingController>[
-      _name, _lineName, _last4, _cards, _opening, _owed, _limit, _feeShare, _feeCap, _feeGst,
+      _name, _lineName, _last4, _cards, _opening, _reserve, _owed, _limit, _feeShare, _feeCap, _feeGst,
     ]) {
       c.dispose();
     }
@@ -300,6 +303,12 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
       if (p == null) return _fail('Check the balance amount');
       opening = p;
     }
+    int reserve = 0;
+    if (!_isCard && _reserve.text.trim().isNotEmpty) {
+      final int? p = parseRupeesToPaise(_reserve.text);
+      if (p == null) return _fail('Check the reserve');
+      reserve = p;
+    }
     int? owed;
     if (_isCard && _owed.text.trim().isNotEmpty) {
       owed = parseRupeesToPaise(_owed.text);
@@ -353,6 +362,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
         last4: Value<String?>(l4),
         network: Value<CardNetwork?>(_isCard ? _network : null),
         openingBalancePaise: _isCard ? now.openingBalancePaise : opening,
+        reservePaise: reserve,
         creditLimitPaise: Value<int?>(_isCard ? limit : null),
         limitAt: Value<int?>(newLimit ? _now() : now.limitAt),
         statementDay: Value<int?>(_isCard ? _statementDay : null),
@@ -366,6 +376,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
         last4: Value<String?>(l4),
         network: Value<CardNetwork?>(_isCard ? _network : null),
         openingBalancePaise: Value<int>(opening),
+        reservePaise: Value<int>(reserve),
         creditLimitPaise: Value<int?>(_isCard ? limit : null),
         limitAt: Value<int?>(_isCard && limit != null ? _now() : null),
         statementDay: Value<int?>(_isCard ? _statementDay : null),
@@ -569,6 +580,12 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
           controller: _opening,
           label: _editing ? "Balance before Phoebe's first entry" : 'Balance today',
           help: _editing ? 'Phoebe works out today from this and every transaction since.' : 'What is in it now.',
+        ),
+      if (!_isCard)
+        PhoebeTextField.money(
+          controller: _reserve,
+          label: 'Reserve (optional)',
+          help: 'Stays in the account, like a minimum balance. Phoebe never counts it as money you can use.',
         ),
     ];
   }

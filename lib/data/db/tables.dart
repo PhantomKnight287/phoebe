@@ -27,6 +27,10 @@ class Accounts extends Table {
   TextColumn get institution => text().withDefault(const Constant(''))();
   TextColumn get last4 => text().nullable()();
   IntColumn get openingBalancePaise => integer().withDefault(const Constant(0))();
+
+  /// Kept in the account and never counted as usable, such as a bank's
+  /// minimum balance. Never for cards (v12).
+  IntColumn get reservePaise => integer().withDefault(const Constant(0))();
   IntColumn get creditLimitPaise => integer().nullable()();
 
   /// When the user typed the limit or the bank's messages proved it; only

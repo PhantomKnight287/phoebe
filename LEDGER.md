@@ -4,7 +4,7 @@ This file is the memory of the project. Whoever (human or agent) works next
 reads it **first**, does the next task, and updates it **last**. Conversation
 context does not survive; this file does.
 
-Last updated: 2026-12-26 (credit cards session). Update the date each time.
+Last updated: 2026-12-29 (reserve). Update the date each time.
 
 ## How to resume (do this every session)
 
@@ -701,6 +701,10 @@ domain logic can be built against hand-written `ParsedTxn` objects).
 - 2026-12-26 Licence is **AGPL-3.0** (user). New dependencies must be compatible.
 - Never run several `flutter test` processes at once: they break each other's
   native libraries. One process with `-j 12` is as fast.
+- 2026-12-29 **Reserve** (user asked): `accounts.reserve_paise`, schema v12, for
+  bank, wallet and cash. Balances are unchanged; `AccountSummary.usablePaise`
+  and `moneyYouCanUse` leave it out, and Funds splits only that. A shortfall in
+  one account is not taken from another.
 
 ## Repo map
 

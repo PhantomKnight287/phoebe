@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:drift/drift.dart';
 
 import '../../domain/credit/limits.dart';
@@ -42,6 +44,14 @@ class AccountSummary {
   final int spentThisMonthPaise;
 
   bool get isCard => account.type == AccountType.creditCard;
+
+  /// The part of the balance that has to stay in the account: its reserve, or
+  /// everything it has when that is less. Money missing from a reserve is not
+  /// taken from other accounts.
+  int get reservedPaise => isCard ? 0 : min(account.reservePaise, max(balancePaise, 0));
+
+  /// The balance without what has to stay.
+  int get usablePaise => balancePaise - reservedPaise;
 }
 
 /// What the account lists show: one account, or all the cards on one

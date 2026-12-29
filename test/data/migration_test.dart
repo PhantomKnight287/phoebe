@@ -180,4 +180,21 @@ void main() {
       await db.close();
     }
   });
+
+  test('v11 to v12: every account stays as it was, with nothing reserved', () async {
+    final Directory tmp = Directory.systemTemp.createTempSync('phoebe_mig');
+    addTearDown(() => tmp.deleteSync(recursive: true));
+    final File f = File('${tmp.path}/db.sqlite');
+    final Database raw = sqlite3.open(f.path);
+    raw.execute(File('test/data/schemas/v11.sql').readAsStringSync());
+    raw.execute("INSERT INTO accounts (id, name, type, last4, opening_balance_paise) VALUES (1, 'Salary', 'bank', '1270', 77)");
+    raw.close();
+    for (int run = 0; run < 2; run++) {
+      final PhoebeDatabase db = PhoebeDatabase(NativeDatabase(f));
+      final Account a = await db.select(db.accounts).getSingle();
+      expect((a.name, a.last4, a.openingBalancePaise, a.reservePaise), ('Salary', '1270', 77, 0));
+      if (run == 0) await db.customStatement('PRAGMA user_version = 11');
+      await db.close();
+    }
+  });
 }

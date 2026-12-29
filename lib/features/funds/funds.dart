@@ -43,14 +43,23 @@ class FundsTab extends ConsumerWidget {
     final FundBook? book = ref.watch(fundsProvider).value;
     final List<AccountSummary>? accounts = ref.watch(accountSummariesProvider).value;
     if (book == null || accounts == null) return const SizedBox.shrink();
-    final int have = moneyYouHave(accounts);
-    final int free = have - book.setAside;
+    final int usable = moneyYouCanUse(accounts);
+    final int reserved = moneyReserved(accounts);
+    final int free = usable - book.setAside;
     final TextStyle small = PhoebeText.label(t);
     return ListView(
       padding: const EdgeInsets.fromLTRB(Dim.screenPad, 8, Dim.screenPad, 24),
       children: <Widget>[
-        Text('Money you have', style: small),
-        HeroAmount(have, sensitive: true),
+        Text(reserved > 0 ? 'Money you can use' : 'Money you have', style: small),
+        HeroAmount(usable, sensitive: true),
+        if (reserved > 0)
+          Wrap(
+            children: <Widget>[
+              Text('Without ', style: small),
+              AmountText(reserved, sensitive: true, whole: true, style: small.copyWith(color: t.textPrimary)),
+              Text(' reserved in your accounts', style: small),
+            ],
+          ),
         const SizedBox(height: 8),
         if (book.funds.isEmpty)
           const EmptyState(
@@ -83,7 +92,7 @@ class FundsTab extends ConsumerWidget {
           if (free < 0)
             Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: Text('You have set aside more than you have.', style: small.copyWith(color: t.caution)),
+              child: Text('You have set aside more than you ${reserved > 0 ? 'can use' : 'have'}.', style: small.copyWith(color: t.caution)),
             ),
           const SizedBox(height: 12),
           for (final Fund f in book.funds) _FundRow(f, balance: book.balanceOf(f.id)),
@@ -393,7 +402,7 @@ class _AllocateScreenState extends ConsumerState<AllocateScreen> {
       _amounts.putIfAbsent(f.id, () => _needed(f, book.balanceOf(f.id), now) ?? 0);
     }
     final int sum = _amounts.values.fold<int>(0, (int a, int b) => a + b);
-    final int left = moneyYouHave(accounts) - book.setAside - sum;
+    final int left = moneyYouCanUse(accounts) - book.setAside - sum;
 
     Widget step(IconData icon, String label, VoidCallback onTap) => Semantics(
           button: true,
