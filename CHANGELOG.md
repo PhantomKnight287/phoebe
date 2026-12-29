@@ -6,6 +6,8 @@
 - An account that falls below its reserve is said once, in Review and in a notification without amounts.
 - Waiting for a busy database now lasts as long as meant in debug builds and tests too.
 
+**0.1.3** (2026-12-29) is the release with the reserve above.
+
 **0.1.2** (2026-12-27): when processing is already running, importing past SMS, Try again and the background task wait for it instead of quietly doing nothing, and say so if it stays busy. Messages that failed for want of an account are read again after an account change even if processing was busy then.
 
 **0.1.1** (2026-12-26): restoring a backup no longer freezes before the restart.
