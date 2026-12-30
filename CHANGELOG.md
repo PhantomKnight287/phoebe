@@ -1,5 +1,7 @@
 # Changelog
 
+**0.1.4** (2026-12-30): a One Pune card can be read again after a recharge: the empty record a recharge leaves on it made Phoebe refuse the whole card. A recharge fee taken out of the amount paid (1,000 paid, 985.80 on the card) is recognised, and no longer looks like money still waiting for the station.
+
 ## Reserve (2026-12-29)
 
 - A bank account, wallet or cash can have a **reserve**, such as a minimum balance. It stays in the balance but is never counted as usable or free money (schema v14).
