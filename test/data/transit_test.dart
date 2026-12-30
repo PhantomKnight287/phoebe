@@ -64,6 +64,54 @@ void main() {
     expect((await wallet()).balancePaise, 14080);
   });
 
+  test('the real card after a recharge: only its new rides, and what is on it', () async {
+    await transit.tap('9583', readOnePune(realLog())!);
+    now = fromIst(2026, 12, 30, 22);
+    final TapResult r = (await transit.tap('9583', readOnePune(rechargedLog())!))!;
+    expect((r.rides, r.spentPaise, r.unexplainedPaise), (6, 6 * 2250, 98580));
+    expect((await wallet()).balancePaise, 101410);
+  });
+
+  for (final (String how, String payee) in <(String, String)>[
+    ('paid to the card', 'ONE PUNE NCMC CARD TVM'),
+    ('paid to an unknown name', 'PREPAID PORTAL'),
+  ]) {
+    test('1,000 paid, 985.80 on the card: the rest is the fee ($how)', () async {
+      await transit.tap('9583', readOnePune(realLog())!);
+      now = fromIst(2026, 12, 29, 20);
+      final int p = await pay(100000, fromIst(2026, 12, 29, 19), payee);
+      await transit.matchRecharges(); // The message comes before the tap.
+      now = fromIst(2026, 12, 30, 22);
+      expect((await transit.tap('9583', readOnePune(rechargedLog())!))!.unexplainedPaise, 0);
+      await transit.matchRecharges();
+      final AccountSummary w = await wallet();
+      expect((w.balancePaise, w.transit!.waitingPaise, w.transit!.unexplainedPaise), (101410, 0, 0));
+      final List<Txn> fees = (await all()).where((Txn t) => t.kind == TxnKind.fee).toList();
+      expect(fees.map((Txn t) => (t.amountPaise, t.refNo)), <Object>[(1420, rechargeFeeRef(p))]);
+    });
+  }
+
+  test('a fee taken out goes with the newest recharge, and an older one is left alone', () async {
+    final int old = await pay(100000, fromIst(2026, 11, 28), 'ONE PUNE NCMC CARD TVM');
+    await transit.tap('9583', readOnePune(realLog())!);
+    final int p = await pay(100000, fromIst(2026, 12, 29, 19), 'ONE PUNE NCMC CARD TVM');
+    now = fromIst(2026, 12, 30, 22);
+    await transit.tap('9583', readOnePune(rechargedLog())!);
+    final List<String?> refs = (await all()).where((Txn t) => t.kind == TxnKind.fee).map((Txn t) => t.refNo).toList();
+    expect(refs, <String>[rechargeFeeRef(p)]);
+    expect(refs, isNot(contains(rechargeFeeRef(old))));
+    expect((await wallet()).balancePaise, 101410);
+  });
+
+  test('985.80 the user adds by hand is a payment of 1,000', () async {
+    await transit.tap('9583', readOnePune(realLog())!);
+    now = fromIst(2026, 12, 30, 22);
+    final TapResult r = (await transit.tap('9583', readOnePune(rechargedLog())!))!;
+    await transit.addRecharge(r.accountId, loadPaise: 98580, bankId: bank);
+    expect((await all()).where((Txn t) => t.accountId == bank).single.amountPaise, 100000);
+    expect((await wallet()).transit!.unexplainedPaise, 0);
+  });
+
   test('a ride the user deleted stays deleted', () async {
     await transit.tap('9583', readOnePune(realLog())!);
     await TransactionsRepository(db).delete((await all()).last.id);

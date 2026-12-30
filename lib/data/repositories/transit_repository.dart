@@ -311,20 +311,66 @@ class TransitRepository {
         done.add(t.id);
       }
       final TransitCard now = (await byAccount(c.accountId))!;
+      if (now.waitingPaise > 0) await _feeTakenOut(now);
       if (now.unexplainedPaise == 0) continue;
+      // What it cost, if it is what put that on the card: the fee added or taken out.
+      int? feeOf(Txn t) {
+        final ({int load, int fee})? s = c.fee.split(t.amountPaise, toTheCard: false);
+        if (s?.load == now.unexplainedPaise) return s!.fee;
+        final int fee = t.amountPaise - now.unexplainedPaise;
+        final bool whole = t.amountPaise >= 5000 && t.amountPaise % 1000 == 0;
+        return whole && fee > 0 && fee == c.fee.inside(t.amountPaise) ? fee : null;
+      }
+
       final List<Txn> exact = payments
           .where((Txn t) =>
               !done.contains(t.id) &&
               t.occurredAt >= _now() - amountWindowMs &&
               t.occurredAt <= now.lastRideAt &&
-              c.fee.split(t.amountPaise, toTheCard: false)?.load == now.unexplainedPaise)
+              feeOf(t) != null)
           .toList();
       if (exact.length != 1) continue;
       final Txn t = exact.single;
-      await _recharge(c.accountId, t, c.fee.split(t.amountPaise, toTheCard: false)!.fee);
+      await _recharge(c.accountId, t, feeOf(t)!);
       final String key = merchantKey(t.merchantRaw, t.counterpartyVpa);
       if (key.isNotEmpty) await _save(now.copyWith(payees: <String>{...now.payees, key}));
     }
+  }
+
+  /// A round payment to the card is taken for a recharge without a fee, until
+  /// the card shows less than was paid. If exactly the fee is missing, it was
+  /// taken out: it belongs to the newest such recharge the card has seen.
+  Future<void> _feeTakenOut(TransitCard c) async {
+    final List<Txn> legs = await (_db.select(_db.transactions)
+          ..where((Transactions t) =>
+              t.accountId.equals(c.accountId) &
+              t.direction.equals(TxnDirection.credit.name) &
+              t.isHidden.equals(false) &
+              t.occurredAt.isBetweenValues(c.since, c.lastRideAt))
+          ..orderBy(<OrderClauseGenerator<Transactions>>[(Transactions t) => OrderingTerm.desc(t.occurredAt)]))
+        .get();
+    for (final Txn leg in legs) {
+      if (leg.amountPaise % 1000 != 0 || c.fee.inside(leg.amountPaise) != c.waitingPaise) continue;
+      final TransferLink? link =
+          await (_db.select(_db.transferLinks)..where((TransferLinks l) => l.inTxnId.equals(leg.id))..limit(1)).getSingleOrNull();
+      if (link == null || await _feeOfLeg(leg.id) != null) continue;
+      return _addFee(c.accountId, link.outTxnId, leg.occurredAt, c.waitingPaise);
+    }
+  }
+
+  Future<void> _addFee(int wallet, int paymentId, int at, int fee) async {
+    await _db.into(_db.transactions).insert(TransactionsCompanion.insert(
+          accountId: wallet,
+          direction: TxnDirection.debit,
+          amountPaise: fee,
+          occurredAt: at,
+          kind: TxnKind.fee,
+          merchantRaw: const Value<String>('Recharge fee'),
+          categoryId: Value<int?>(await _category('Fees & Charges')),
+          refNo: Value<String?>(rechargeFeeRef(paymentId)),
+          createdAt: _now(),
+          updatedAt: _now(),
+        ));
   }
 
   /// [payment] put money on the card: a transfer, except for its [fee].
@@ -340,20 +386,7 @@ class TransitRepository {
           createdAt: n,
           updatedAt: n,
         ));
-    if (fee > 0) {
-      await _db.into(_db.transactions).insert(TransactionsCompanion.insert(
-            accountId: wallet,
-            direction: TxnDirection.debit,
-            amountPaise: fee,
-            occurredAt: payment.occurredAt,
-            kind: TxnKind.fee,
-            merchantRaw: const Value<String>('Recharge fee'),
-            categoryId: Value<int?>(await _category('Fees & Charges')),
-            refNo: Value<String?>(rechargeFeeRef(payment.id)),
-            createdAt: n,
-            updatedAt: n,
-          ));
-    }
+    if (fee > 0) await _addFee(wallet, payment.id, payment.occurredAt, fee);
     await _db.into(_db.transferLinks).insert(TransferLinksCompanion.insert(
           outTxnId: payment.id,
           inTxnId: Value<int?>(leg),
@@ -373,7 +406,7 @@ class TransitRepository {
   /// fee is worked out.
   Future<void> addRecharge(int accountId, {required int loadPaise, required int bankId}) => _db.transaction(() async {
         final TransitCard c = (await byAccount(accountId))!;
-        final int fee = c.fee.on(loadPaise);
+        final int fee = c.fee.forLoad(loadPaise);
         final int id = await TransactionsRepository(_db, now: _now).add(NewTransaction(
           accountId: bankId,
           direction: TxnDirection.debit,

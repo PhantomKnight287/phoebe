@@ -18,6 +18,22 @@ class RechargeFee {
     return (fee * (100 + gstPercent) / 1000000).round();
   }
 
+  /// The fee when it is taken out of a payment of [paidPaise] instead of added
+  /// to it. The card counts in 10 paise: 1,000 rupees put 985.80 on it.
+  int inside(int paidPaise) => (on(paidPaise) + 9) ~/ 10 * 10;
+
+  /// The fee of a recharge that put [loadPaise] on the card. An amount that is
+  /// not whole tens of rupees is what was left of a payment that was.
+  int forLoad(int loadPaise) {
+    if (loadPaise % 1000 != 0) {
+      final int most = loadPaise + inside(loadPaise * 2);
+      for (int paid = (loadPaise ~/ 1000 + 1) * 1000; paid <= most; paid += 1000) {
+        if (paid >= 5000 && paid - inside(paid) == loadPaise) return paid - loadPaise;
+      }
+    }
+    return on(loadPaise);
+  }
+
   /// The recharge inside a payment of [paidPaise], or null if it cannot be
   /// one. Recharges are whole tens of rupees, from 50. [toTheCard]: the payee is
   /// the card itself, so a round amount is a recharge without a fee, as at a

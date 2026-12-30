@@ -4,7 +4,7 @@ This file is the memory of the project. Whoever (human or agent) works next
 reads it **first**, does the next task, and updates it **last**. Conversation
 context does not survive; this file does.
 
-Last updated: 2026-12-29 (0.1.3 released). Update the date each time.
+Last updated: 2026-12-30 (metro card after a recharge). Update the date each time.
 
 ## How to resume (do this every session)
 
@@ -655,7 +655,16 @@ domain logic can be built against hand-written `ParsedTxn` objects).
     user does not always take the bus and is sometimes on leave.
   - Recharges are bank payments to "ONE PUNE ... NCMC", or an amount that is
     exactly a recharge the card shows. **Not seen yet:** what an online recharge
-    (bank's website, UPI) calls itself, and how the card logs a top-up.
+    (bank's website, UPI) calls itself.
+  - 2026-12-30, after the first top-up since: every tap was refused. A recharge
+    leaves three records without ride or amount; one starts with `01`, which
+    `readOnePune` took for a foreign card. That exact shape is now passed over.
+    The user paid 1,000 and the chip rose by **985.80**: the fee (14.16, to the
+    next 10 paise) comes out of the recharge (confirmed by the user).
+    `RechargeFee.inside` and `forLoad`; a fee on top is still recognised. A round
+    payment to the card has no fee until the card shows exactly the fee missing
+    (`_feeTakenOut`). To read a log: print `card.log` in `CardTaps` in a
+    throwaway build; never commit that line.
   - `CardTaps` listens on every screen; `cardTapClaims` lets a screen take the
     tap. Unknown cards are ignored in silence (cards in the phone's case).
   - Fee 1.8% up to 12 rupees plus GST, from HDFC's and Pune Metro's pages; the

@@ -167,7 +167,7 @@ class _RechargeSheetState extends ConsumerState<_RechargeSheet> {
     final List<Account> banks = (ref.watch(activeAccountsProvider).value ?? const <Account>[])
         .where((Account a) => a.type == AccountType.bank)
         .toList();
-    final int fee = widget.card.fee.on(parseRupeesToPaise(_load.text) ?? 0);
+    final int fee = widget.card.fee.forLoad(parseRupeesToPaise(_load.text) ?? 0);
     return SheetScaffold(
       title: 'How much did you load?',
       child: Flexible(

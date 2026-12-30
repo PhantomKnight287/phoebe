@@ -41,3 +41,25 @@ String realDate(int minute) {
 }
 
 List<String> realLog() => logOf(<(int, int, int)>[for (final (int m, int l) in realRides) (m, 2250, l)], realDate);
+
+/// What a recharge left in the log on 2026-12-29: three records
+/// that are no ride and hold no amount, newest first.
+final List<String> rechargeRecords = <String>[
+  '110000000000000000006C${'0' * 24}2612290040'.padRight(254, '0'),
+  '010000000000000000006B${'0' * 24}2612292940${'F' * 180}'.padRight(254, '0'),
+  '1100000000000000000069${'0' * 24}2612290040'.padRight(254, '0'),
+];
+
+/// (minute, left) after [realRides], as read on 2026-12-30; all 22.50. The
+/// recharge of 1,000 less its fee is between the third and the fourth.
+const List<(int, int)> rechargedRides = <(int, int)>[
+  (0x03486E, 14080), (0x034B18, 11830), (0x034E07, 9580), (0x0350B9, 105910), (0x0353A7, 103660), (0x03566D, 101410),
+];
+
+/// The log read on 2026-12-30: three rides, the recharge, one way out.
+List<String> rechargedLog() {
+  final List<String> rides = logOf(<(int, int, int)>[
+    for (final (int m, int l) in <(int, int)>[realRides.last, ...rechargedRides]) (m, 2250, l),
+  ], realDate);
+  return <String>[...rides.take(6), ...rechargeRecords, rides[6]];
+}

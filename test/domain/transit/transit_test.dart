@@ -26,6 +26,19 @@ void main() {
       expect((rides.first.at, rides.first.leftPaise), (fromIst(2026, 12, 18, 21, 13), 34330));
       expect(loadedBetween(rides), 0);
     });
+    test('the records a recharge leaves are passed over', () {
+      final List<Ride> rides = readOnePune(rechargedLog())!;
+      expect(rides.map((Ride x) => x.leftPaise), <int>[16330, 14080, 11830, 9580, 105910, 103660, 101410]);
+      expect((rides.first.at, rides.last.at), (fromIst(2026, 12, 24, 23, 24), fromIst(2026, 12, 30, 21, 33)));
+      expect(loadedBetween(rides), 98580);
+    });
+    test('a record like those but with anything in it still refuses the card', () {
+      List<String> changed(int i, String from, String to) =>
+          rechargedLog()..[i] = rechargedLog()[i].replaceFirst(from, to);
+      expect(readOnePune(changed(7, '${'0' * 24}261229', '${'0' * 8}2250${'0' * 12}261229')), null, reason: 'an amount');
+      expect(readOnePune(changed(7, 'FFFF', 'FF1F')), null, reason: 'something written in it');
+      expect(readOnePune(changed(7, '010000', '210000')), null, reason: 'another kind');
+    });
     test('anything that does not fit refuses the whole card', () {
       expect(readOnePune(<String>['1234']), null);
       expect(readOnePune(realLog()..[0] = realLog()[0].replaceAll('1B6401', '1B6402')), null, reason: 'another city');
@@ -75,6 +88,10 @@ void main() {
       expect(f.split(100000, toTheCard: true), (load: 100000, fee: 0));
       expect(f.split(100000, toTheCard: false), null);
       expect(f.split(5900, toTheCard: true), null, reason: 'the price of the card itself');
+    });
+    test('a fee taken out of the recharge, as the card showed on 2026-12-29', () {
+      expect(f.inside(100000), 1420);
+      expect((f.forLoad(98580), f.forLoad(50000), f.forLoad(12345)), (1420, 1062, f.on(12345)));
     });
     test('every recharge is found again', () {
       for (int l = 5000; l <= 1000000; l += 1000) {

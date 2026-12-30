@@ -12,6 +12,10 @@ class Ride {
   int get _before => leftPaise + farePaise;
 }
 
+/// Seen once, in the middle of a recharge: no machine, a counter, no amount, a
+/// date, and then nothing written.
+final RegExp _noRide = RegExp(r'^010{16}[0-9A-F]{4}0{24}[0-9]{6}[0-9A-F]{2}40F*0*$');
+
 /// The rides a One Pune card remembers, oldest first. Worked out from a real
 /// card (December 2026); there is no public description.
 ///
@@ -20,11 +24,15 @@ class Ride {
 /// rides before it. A block has minutes since a day the card does not name, so
 /// that day comes from the dated records, which must all agree.
 ///
+/// A recharge leaves records too, with a date but no ride and no amount: those
+/// are passed over, and the balances show what was loaded.
+///
 /// Null unless everything fits: a wrong ride is worse than none.
 List<Ride>? readOnePune(List<String> records) {
   final Map<int, (int, int)> rides = <int, (int, int)>{};
   final Set<int> firstDays = <int>{};
   for (final String r in records) {
+    if (r.length == 254 && _noRide.hasMatch(r)) continue;
     if (!RegExp(r'^11[0-9A-F]{252}$').hasMatch(r)) return null;
     final int? amount = int.tryParse(r.substring(22, 34));
     final int? yy = int.tryParse(r.substring(46, 48)),
