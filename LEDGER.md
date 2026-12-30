@@ -4,7 +4,7 @@ This file is the memory of the project. Whoever (human or agent) works next
 reads it **first**, does the next task, and updates it **last**. Conversation
 context does not survive; this file does.
 
-Last updated: 2026-12-30 (metro card after a recharge). Update the date each time.
+Last updated: 2026-12-30 (0.1.4 released). Update the date each time.
 
 ## How to resume (do this every session)
 
@@ -665,6 +665,8 @@ domain logic can be built against hand-written `ParsedTxn` objects).
     payment to the card has no fee until the card shows exactly the fee missing
     (`_feeTakenOut`). To read a log: print `card.log` in `CardTaps` in a
     throwaway build; never commit that line.
+    **Released v0.1.4** on Ghost (same signing key; installs over 0.1.3), and on
+    the user's phone. The user's tap with the fee fix is not confirmed yet.
   - `CardTaps` listens on every screen; `cardTapClaims` lets a screen take the
     tap. Unknown cards are ignored in silence (cards in the phone's case).
   - Fee 1.8% up to 12 rupees plus GST, from HDFC's and Pune Metro's pages; the
