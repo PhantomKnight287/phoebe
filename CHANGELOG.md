@@ -1,6 +1,6 @@
 # Changelog
 
-**Unreleased**
+## 0.1.5 (2027-01-01)
 
 - Phoebe looks for a newer release when it opens, at most once a day, and says so on Home. One press downloads the right file, checks it, and hands it to Android to install. What's new opens the release notes.
 - A credit card whose bill is paid in full says "bill paid" instead of "due in 3 days", until the due date has passed.
