@@ -87,16 +87,12 @@ class AppRelease {
 
       final (Uri, int)? apk = asset(file), sums = asset(_sumsFile);
       if (apk == null || sums == null) return null;
-      return AppRelease(version: version, file: file, apk: apk.$1, sums: sums.$1, bytes: apk.$2, notes: whatChanged((j['body'] as String?) ?? ''));
+      return AppRelease(version: version, file: file, apk: apk.$1, sums: sums.$1, bytes: apk.$2, notes: ((j['body'] as String?) ?? '').trim());
     } catch (_) {
       return null;
     }
   }
 }
-
-/// The part of a release's text about what changed. From "Which file?" on, it
-/// is about installing by hand, which the app does itself.
-String whatChanged(String body) => body.split(RegExp(r'^\W*Which file\?', multiLine: true)).first.trim();
 
 /// The checksum of [file] in a `sha256sum` listing.
 String? checksumFor(String listing, String file) {

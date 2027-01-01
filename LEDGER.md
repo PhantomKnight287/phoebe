@@ -816,8 +816,8 @@ domain logic can be built against hand-written `ParsedTxn` objects).
     allows 30 requests without a login. Over HTTP/1.1, all Dart can speak, a
     file took about 3 minutes (HTTP/2: under 1), so Android's DownloadManager
     fetches it: it goes on when the app is left.
-  - The release's text is shown under "What's new", up to "Which file?": put
-    what changed first and how to install after that heading.
+  - The release's whole text is shown under "What's new" (the user wants all of
+    it): put what changed first.
   - **Wording** (user, annoyed by "Your data stays"): write as a person would
     say it. No reassurance nobody asked for, no "kept", "samples", "is out".
   - **Tried on the phone** with a temporary build numbered 0.1.3: it offered the

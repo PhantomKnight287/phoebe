@@ -71,11 +71,11 @@ void main() {
     expect(AppRelease.fromApi(release('0.1.5', variants: <String>['x86_64']), 'arm64-v8a'), isNull);
   });
 
-  test('the notes are what changed, without how to install by hand', () {
-    expect(whatChanged('**Cards work.** More.\n\n**Which file?** `arm64-v8a`.\n\nSigning...'), '**Cards work.** More.');
-    expect(whatChanged('Just this.'), 'Just this.');
-    final AppRelease r = AppRelease.fromApi(release('0.1.5').replaceFirst('{', '{"body":"New things",'), 'arm64-v8a')!;
-    expect(AppRelease.fromJson(r.toJson())!.notes, 'New things');
+  test('the release notes are kept whole', () {
+    const String notes = '**Cards work.** More.\n\n**Which file?** The first.\n\nSigned.';
+    final String body = release('0.1.5').replaceFirst('{', '{"body":${jsonEncode(notes)},');
+    final AppRelease r = AppRelease.fromApi(body, 'arm64-v8a')!;
+    expect(AppRelease.fromJson(r.toJson())!.notes, notes);
   });
 
   test('drafts, previews, other places and missing checksums are not offered', () {
