@@ -11,5 +11,5 @@ Quick commands: `flutter analyze`, `flutter test`,
 
 Non-negotiables: money is integer paise; colours only from `PhoebeTokens`;
 haptics through `Haptics`; sensitive amounts masked by default; no network
-beyond IMAP, exchange rates (`lib/data/fx`: a currency and a date, nothing else) and brand logos (`lib/data/logos`: the fixed addresses in `lib/domain/brands.dart`, and Apple's app search with only the words the user typed, only when they press search, rate limited); ask before adding dependencies not listed in plan §1 or in
+beyond IMAP, Phoebe's own releases on Ghost (`lib/data/update`: asked at most once a day, the APK only when the user presses Update), exchange rates (`lib/data/fx`: a currency and a date, nothing else) and brand logos (`lib/data/logos`: the fixed addresses in `lib/domain/brands.dart`, and Apple's app search with only the words the user typed, only when they press search, rate limited); ask before adding dependencies not listed in plan §1 or in
 `LEDGER.md`; never invent bank message formats.

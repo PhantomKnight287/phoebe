@@ -22,6 +22,7 @@ import '../common/txn_format.dart';
 import '../privacy/reveal.dart';
 import '../review/review_screen.dart';
 import '../settings/settings_screen.dart';
+import '../update/update_card.dart';
 import '../transactions/day_screen.dart';
 import '../transactions/txn_list_page.dart';
 import '../transactions/txn_detail_screen.dart';
@@ -146,6 +147,7 @@ class HomeScreen extends ConsumerWidget {
               ],
             ),
           ],
+          const UpdateCard(),
           if (waiting + others > 0)
             Padding(
               padding: const EdgeInsets.only(top: 14),

@@ -18,12 +18,14 @@ import 'data/logos/photo_store.dart';
 import 'data/repositories/accounts_repository.dart';
 import 'data/repositories/transactions_repository.dart';
 import 'data/repositories/settings_repository.dart';
+import 'data/update/app_update.dart';
 import 'features/accounts/card_taps.dart';
 import 'features/privacy/reveal.dart';
 import 'features/review/review_screen.dart';
 import 'features/transactions/add_transaction_screen.dart';
 import 'features/shell/app_shell.dart';
 import 'platform/card_reader.dart';
+import 'platform/app_installer.dart';
 import 'platform/app_paths.dart';
 import 'platform/home_widgets.dart';
 import 'platform/mail_password.dart';
@@ -74,6 +76,9 @@ Future<void> main() async {
         photoStoreProvider.overrideWithValue(PhotoStore(Directory('$filesDir/vendor_images'))),
         backupServiceProvider.overrideWithValue(BackupService(filesDir: filesDir, db: db)),
         cardReaderProvider.overrideWithValue(CardReader()),
+        appUpdatesProvider.overrideWithValue(
+          AppUpdates(settings: SettingsRepository(db), installer: const AndroidInstaller()),
+        ),
         marketRateProvider.overrideWithValue(fetchMarketRate),
         mailPasswordProvider.overrideWithValue(const SecureMailPassword()),
         notePosterProvider.overrideWithValue(poster),
@@ -172,7 +177,10 @@ class _PhoebeAppState extends ConsumerState<PhoebeApp> with WidgetsBindingObserv
       _privacy.mask();
       if (state == AppLifecycleState.paused) updateHomeWidgets(ref.read(databaseProvider));
     }
-    if (state == AppLifecycleState.resumed) _refresh();
+    if (state == AppLifecycleState.resumed) {
+      ref.invalidate(appReleaseProvider); // Asks at most once a day.
+      _refresh();
+    }
   }
 
   @override

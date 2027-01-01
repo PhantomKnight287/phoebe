@@ -196,6 +196,15 @@ class _AccountRow extends StatelessWidget {
     final Account a = entry.first.account;
     final CardStanding card = entry.standing;
     final int? due = entry.dueDay == null ? null : daysUntilDayOfMonth(now, entry.dueDay!);
+    final bool paid = due != null && entry.billPaid(now);
+    final String dueText = switch (due) {
+      null => '',
+      _ when paid => 'bill paid',
+      0 => 'due today',
+      1 => 'due in 1 day',
+      final int n => 'due in $n days',
+    };
+    final Color? dueColour = due != null && due <= 5 && !paid ? t.caution : null;
     final int spent = entry.members.fold<int>(0, (int s, AccountSummary m) => s + m.spentThisMonthPaise);
     final TextStyle small = PhoebeText.caption(t);
     final TransitCard? transit = entry.first.transit;
@@ -238,16 +247,16 @@ class _AccountRow extends StatelessWidget {
                         if (transit != null) Text(' · ${updatedLabel(transit.readAt, now)}', style: small),
                         if (due != null && !shared)
                           Text(
-                            due == 0 ? ' · due today' : ' · due in $due ${due == 1 ? 'day' : 'days'}',
-                            style: small.copyWith(color: due <= 5 ? t.caution : null),
+                            ' · $dueText',
+                            style: small.copyWith(color: dueColour),
                           ),
                       ],
                     ),
                     // The line above is full with the number of cards.
                     if (due != null && shared)
                       Text(
-                        due == 0 ? 'Due today' : 'Due in $due ${due == 1 ? 'day' : 'days'}',
-                        style: small.copyWith(color: due <= 5 ? t.caution : null),
+                        '${dueText[0].toUpperCase()}${dueText.substring(1)}',
+                        style: small.copyWith(color: dueColour),
                       ),
                   ],
                 ),

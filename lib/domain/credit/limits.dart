@@ -2,15 +2,20 @@
 /// a limit (plan §6.2). Pure Dart, integer paise.
 library;
 
+import '../time.dart';
+
 /// Money moving on a card, oldest first in every list here.
 class CardMove {
-  const CardMove({required this.at, required this.paise, required this.isDebit, this.availablePaise});
+  const CardMove({required this.at, required this.paise, required this.isDebit, this.availablePaise, this.isPayment = false});
   final int at;
   final int paise;
   final bool isDebit;
 
   /// The available limit right after it, when its message said.
   final int? availablePaise;
+
+  /// Money paid towards the bill; a refund is not.
+  final bool isPayment;
 
   int get _owes => isDebit ? paise : -paise;
 }
@@ -76,6 +81,46 @@ CardStanding cardStanding({
     return CardStanding(owed: owed, left: owed > max ? 0 : max - owed, limit: max);
   }
   return CardStanding(owed: owed, left: left != null && left < 0 ? 0 : left, limit: max);
+}
+
+/// Bills are often paid without their paise.
+const int _billSlackPaise = 100;
+
+/// Whether the bill due next, on [dueDay], is already paid in full. False
+/// whenever that is not certain: a reminder too many costs nothing, a missed
+/// bill does. [onTheWay] are bank debits that pay some card which has not
+/// confirmed them yet, so they count only when they are exactly this bill.
+bool billPaid({
+  required int now,
+  required int dueDay,
+  int? statementDay,
+  int? owed,
+  required List<CardMove> moves,
+  List<OwedMark> marks = const <OwedMark>[],
+  List<CardMove> onTheWay = const <CardMove>[],
+}) {
+  int paidSince(int at) =>
+      moves.where((CardMove m) => m.isPayment && m.at > at).fold<int>(0, (int s, CardMove m) => s + m.paise);
+
+  final int today = istStartOfDay(now);
+  OwedMark? bill;
+  for (final OwedMark m in marks) {
+    if (!m.byUser && m.dueAt != null && (bill == null || m.at >= bill.at)) bill = m;
+  }
+  if (bill != null && bill.dueAt! >= today) {
+    final OwedMark b = bill;
+    return paidSince(b.at) + _billSlackPaise >= b.paise ||
+        onTheWay.any((CardMove m) => m.at > b.at && (m.paise - b.paise).abs() < _billSlackPaise);
+  }
+
+  // Nothing owed at all, after a payment this month.
+  if (owed == 0 && paidSince(today - 31 * dayMs) > 0) return true;
+  // No message about this bill: it is what was owed after the statement day.
+  if (owed == null || statementDay == null) return false;
+  final int monthBefore = today + (daysUntilDayOfMonth(now, dueDay) - 31) * dayMs;
+  final int made = monthBefore + (daysUntilDayOfMonth(monthBefore, statementDay) + 1) * dayMs;
+  final int paid = paidSince(made);
+  return paid > 0 && paid + _billSlackPaise >= owed - _since(moves, made);
 }
 
 /// A credit limit the bank's own figures prove, and when they did.

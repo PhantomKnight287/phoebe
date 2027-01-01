@@ -116,6 +116,65 @@ void main() {
       expect((e.standing.owed, e.standing.left), (0, 1000000));
     });
 
+    group('paid', () {
+      final int now = fromIst(2027, 1, 2, 12);
+      Future<bool> paid([int? when]) async => (await entries()).singleWhere((AccountEntry e) => e.isCard).billPaid(when ?? now);
+
+      test('only once the whole bill is paid, and only for that bill', () async {
+        await proc.importMessages(<RawMessage>[bill('5000.50')]);
+        expect(await paid(), isFalse);
+        await pay('6478', '3000.00');
+        expect(await paid(), isFalse, reason: 'part of it');
+        await pay('6478', '2000.00');
+        expect(await paid(), isTrue, reason: 'people leave out the paise');
+        expect(await paid(fromIst(2027, 1, 5, 23)), isTrue, reason: 'on the due day');
+        expect(await paid(fromIst(2027, 1, 6)), isFalse, reason: 'the next bill');
+      });
+
+      test('spending after the bill does not make it unpaid', () async {
+        await proc.importMessages(<RawMessage>[bill('5000.00')]);
+        await pay('6478', '5000.00');
+        await spend('6478', '900.00', '50000.00');
+        expect(await paid(), isTrue);
+      });
+
+      test('a payment before the bill, and a refund after it, do not pay it', () async {
+        await pay('6478', '5000.00');
+        await proc.importMessages(<RawMessage>[bill('5000.00')]);
+        await db.into(db.transactions).insert(TransactionsCompanion.insert(
+            accountId: await id('6478'), direction: TxnDirection.credit, amountPaise: 500000, occurredAt: at + 60000, kind: TxnKind.refund, createdAt: 1, updatedAt: 1));
+        expect(await paid(), isFalse);
+      });
+
+      test('the bank debit is enough while the card has not confirmed it, if it is exactly the bill', () async {
+        await proc.importMessages(<RawMessage>[bill('5000.00')]);
+        final int bank = await db.into(db.accounts).insert(AccountsCompanion.insert(name: 'B', type: AccountType.bank));
+        Future<void> debit(int paise) async {
+          final int t = await db.into(db.transactions).insert(TransactionsCompanion.insert(
+              accountId: bank, direction: TxnDirection.debit, amountPaise: paise, occurredAt: at + 60000, kind: TxnKind.transfer, createdAt: 1, updatedAt: 1));
+          await db.into(db.transferLinks).insert(TransferLinksCompanion.insert(outTxnId: t, type: TransferType.ccBill, matchedBy: MatchedBy.auto, createdAt: 1));
+        }
+
+        await debit(700000);
+        expect(await paid(), isFalse, reason: 'some other card');
+        await debit(500000);
+        expect(await paid(), isTrue);
+      });
+
+      test('without a bill message, from what is owed and the statement day', () async {
+        final int c = await db.into(db.accounts).insert(AccountsCompanion.insert(
+            name: 'C', type: AccountType.creditCard, openingBalancePaise: const Value<int>(300000), statementDay: const Value<int?>(20), dueDay: const Value<int?>(5)));
+        Future<void> put(int paise, TxnDirection d, TxnKind k, int when) => db.into(db.transactions).insert(
+            TransactionsCompanion.insert(accountId: c, direction: d, amountPaise: paise, occurredAt: when, kind: k, createdAt: 1, updatedAt: 1));
+        await put(50000, TxnDirection.debit, TxnKind.expense, fromIst(2026, 12, 25));
+        expect(await paid(), isFalse);
+        await put(100000, TxnDirection.credit, TxnKind.transfer, fromIst(2026, 12, 30));
+        expect(await paid(), isFalse);
+        await put(200000, TxnDirection.credit, TxnKind.transfer, fromIst(2027, 1, 1));
+        expect(await paid(), isTrue);
+      });
+    });
+
     test('a limit the user types later is theirs until newer proof', () async {
       await spend('6478', '1598.00', '53690.35');
       await proc.importMessages(<RawMessage>[bill('32309.65')]);

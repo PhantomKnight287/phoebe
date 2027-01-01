@@ -67,13 +67,14 @@ Phoebe is made for one person's money in India: HDFC and Axis accounts and cards
 - When a card is tapped, only its last 4 digits are kept. Nothing is charged.
 - Backups are one file, locked with your own password. A spreadsheet export is there too; that one is not locked.
 
-Phoebe uses the network for four things only:
+Phoebe uses the network for five things only:
 
 | What | Where | What is sent |
 |---|---|---|
 | Bank emails, if you connect a mailbox | your mail server, read-only | your login |
 | Exchange rates, for foreign payments | api.frankfurter.dev | a currency and a date |
 | Logos of known banks and shops | fixed addresses in `lib/domain/brands.dart` | nothing about you, though the logos asked for hint at where you shop |
+| A newer Phoebe, at most once a day; the APK only when you press Update | this repository's releases on Ghost | nothing |
 | Searching for another logo | Apple's app search | the words you type, only when you press search |
 
 ## What it can read
@@ -146,7 +147,7 @@ A few rules hold everywhere: money is whole paise, never a decimal; bank formats
 ## Not done yet
 
 - Card statements as PDF
-- Payment app notifications: they can be collected (**Settings > Payment apps**), but not read yet, for want of real examples
+- Payment app notifications: they can be collected (**Settings > Developer > Payment notifications**), but not read yet, for want of real examples
 
 The `ios`, `web`, `macos`, `linux` and `windows` folders are Flutter's defaults and unused.
 

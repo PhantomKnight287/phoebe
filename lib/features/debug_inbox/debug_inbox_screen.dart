@@ -179,6 +179,64 @@ final _eventsProvider = StreamProvider.family<List<RawEvent>, (int, String?)>(
       .watch(statuses: _DebugInboxScreenState._tabStatuses[f.$1], origin: f.$2),
 );
 
+/// Everything kept from one sender, newest first.
+final appMessagesProvider = StreamProvider.autoDispose.family<List<RawEvent>, String>(
+  (Ref ref, String origin) => ref.watch(rawEventsRepositoryProvider).watch(origin: origin),
+);
+
+/// The notifications Phoebe kept from one payment app.
+class AppMessagesScreen extends ConsumerWidget {
+  const AppMessagesScreen({super.key, required this.origin, required this.name});
+  final String origin;
+  final String name;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final PhoebeTokens t = context.tokens;
+    final int now = ref.watch(clockProvider)();
+    final List<RawEvent>? all = ref.watch(appMessagesProvider(origin)).value;
+    return Scaffold(
+      backgroundColor: t.bg,
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(Dim.screenPad, 8, Dim.screenPad, 24),
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Semantics(
+                  button: true,
+                  label: 'Back',
+                  child: RaisedSurface(
+                    radius: 24,
+                    width: Dim.minTouch,
+                    height: Dim.minTouch,
+                    haptic: HapticKind.selection,
+                    onTap: () => Navigator.of(context).pop(),
+                    child: Center(child: Icon(LucideIcons.arrowLeft, size: 20, color: t.textPrimary)),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: PhoebeText.title(t))),
+              ],
+            ),
+            const SizedBox(height: 20),
+            if (all != null && all.isEmpty)
+              Text(
+                'No notifications from $name yet. Phoebe saves the ones about money you paid or received.',
+                style: PhoebeText.body(t).copyWith(color: t.textSecondary),
+              ),
+            for (final RawEvent e in all ?? const <RawEvent>[])
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _EventCard(event: e, now: now),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 String _statusNote(RawEvent e) => switch (e.status) {
       RawStatus.failed => e.error ?? 'Failed',
       RawStatus.pending => 'Waiting to be processed',
@@ -214,7 +272,7 @@ class _EventCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          Text(showText(event.body), maxLines: 3, overflow: TextOverflow.ellipsis, style: PhoebeText.body(t)),
+          Text(showText(_words(event)), maxLines: 3, overflow: TextOverflow.ellipsis, style: PhoebeText.body(t)),
           const SizedBox(height: 6),
           Text(
             _statusNote(event),
@@ -228,10 +286,13 @@ class _EventCard extends StatelessWidget {
   }
 }
 
+/// A notification or an email can say the most in its title.
+String _words(RawEvent e) => e.title.isEmpty ? e.body : '${e.title}\n${e.body}';
+
 /// What "Copy message" puts on the clipboard: enough to write a fixture.
 String sampleText(RawEvent e) {
   final String when = DateFormat("yyyy-MM-dd'T'HH:mm:ss'+05:30'").format(istWall(e.receivedAt));
-  return 'Source: ${e.source.name}\nFrom: ${e.origin}\nReceived: $when\n\n${e.body}';
+  return 'Source: ${e.source.name}\nFrom: ${e.origin}\nReceived: $when\n${e.title.isEmpty ? '' : 'Title: ${e.title}\n'}\n${e.body}';
 }
 
 Future<void> _showEvent(BuildContext context, RawEvent e, int now) {
@@ -253,7 +314,7 @@ Future<void> _showEvent(BuildContext context, RawEvent e, int now) {
               const SizedBox(height: 12),
               ConstrainedBox(
                 constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.4),
-                child: SingleChildScrollView(child: SelectableText(showText(e.body), style: PhoebeText.body(t))),
+                child: SingleChildScrollView(child: SelectableText(showText(_words(e)), style: PhoebeText.body(t))),
               ),
               const SizedBox(height: 12),
               Text(

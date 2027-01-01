@@ -1,5 +1,15 @@
 # Changelog
 
+**Unreleased**
+
+- Phoebe looks for a newer release when it opens, at most once a day, and says so on Home. One press downloads the right file, checks it, and hands it to Android to install. What's new opens the release notes.
+- A credit card whose bill is paid in full says "bill paid" instead of "due in 3 days", until the due date has passed.
+- A fund's progress is a thin bar under its name, not a ring beside its amount.
+- A fund's own page is redrawn: no ring, a card in its colour with a progress bar, its target, date and group to tap and change, and a history that says what was left after each entry.
+- Payment notifications: an app's name opens the notifications kept from it.
+- "Payment apps" moved to Settings > Developer as "Payment notifications": it only collects examples and adds no payments yet.
+- The Debug inbox shows and copies a message's title too.
+
 **0.1.4** (2026-12-30): a One Pune card can be read again after a recharge: the empty record a recharge leaves on it made Phoebe refuse the whole card. A recharge fee taken out of the amount paid (1,000 paid, 985.80 on the card) is recognised, and no longer looks like money still waiting for the station.
 
 ## Reserve (2026-12-29)

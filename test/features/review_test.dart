@@ -379,7 +379,7 @@ void main() {
     expect(find.textContaining('2,000'), findsNothing, reason: 'hidden until unlocked');
     PrivacyScope.of(tester.element(find.byType(FundScreen))).reveal();
     await tester.pump();
-    expect(find.text('₹2,000'), findsOneWidget);
+    expect(find.text('₹2,000'), findsNWidgets(2), reason: 'in the fund, and after the last entry');
     expect(find.text('Indigo'), findsOneWidget);
     await teardown(tester);
   });

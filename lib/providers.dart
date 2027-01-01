@@ -31,6 +31,7 @@ import 'data/repositories/settings_repository.dart';
 import 'data/repositories/transactions_repository.dart';
 import 'data/repositories/transfers_repository.dart';
 import 'data/repositories/transit_repository.dart';
+import 'data/update/app_update.dart';
 import 'platform/card_reader.dart';
 import 'domain/categorize/categorizer.dart';
 import 'domain/brands.dart';
@@ -84,6 +85,13 @@ final Provider<BackupService?> backupServiceProvider = Provider<BackupService?>(
 
 final FutureProvider<BackupState?> backupStateProvider =
     FutureProvider<BackupState?>((Ref ref) async => ref.watch(backupServiceProvider)?.state());
+
+/// Null in tests that do not need it: nothing is asked for then.
+final Provider<AppUpdates?> appUpdatesProvider = Provider<AppUpdates?>((Ref ref) => null);
+
+/// A newer Phoebe, if there is one. Invalidated whenever the app opens.
+final FutureProvider<AppRelease?> appReleaseProvider =
+    FutureProvider<AppRelease?>((Ref ref) async => ref.watch(appUpdatesProvider)?.check());
 
 /// Null where there is no card reader (tests).
 final Provider<CardReader?> cardReaderProvider = Provider<CardReader?>((Ref ref) => null);

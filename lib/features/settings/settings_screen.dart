@@ -128,14 +128,6 @@ class SettingsScreen extends ConsumerWidget {
             const SizedBox(height: 10),
             const _EmailRow(),
             const SizedBox(height: 10),
-            _NavRow(
-              label: 'Payment apps',
-              caption: 'Collect their notifications, so Phoebe can learn to read them.',
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const NoteAppsScreen()),
-              ),
-            ),
-            const SizedBox(height: 10),
             const _OwnVpasRow(),
             const SizedBox(height: 10),
             const _WidgetsRow(),
@@ -152,6 +144,14 @@ class SettingsScreen extends ConsumerWidget {
             const SizedBox(height: 24),
             Text('Developer', style: PhoebeText.label(t).copyWith(fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
+            _NavRow(
+              label: 'Payment notifications',
+              caption: 'See what your payment apps have sent. Not added as payments yet.',
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const NoteAppsScreen()),
+              ),
+            ),
+            const SizedBox(height: 10),
             _NavRow(
               label: 'Debug inbox',
               caption: 'Messages no parser could read. Copy them to send as samples.',

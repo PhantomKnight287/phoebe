@@ -4,7 +4,7 @@ This file is the memory of the project. Whoever (human or agent) works next
 reads it **first**, does the next task, and updates it **last**. Conversation
 context does not survive; this file does.
 
-Last updated: 2026-12-30 (0.1.4 released). Update the date each time.
+Last updated: 2027-01-01 (bill paid, fund bar; on the phone, not released). Update the date each time.
 
 ## How to resume (do this every session)
 
@@ -780,6 +780,51 @@ domain logic can be built against hand-written `ParsedTxn` objects).
 - 2026-12-29 **`busy_timeout` does not work outside release builds** on Linux and
   Android: Dart's profiler interrupts SQLite's sleep every millisecond, so 5 s
   were over in ~50 ms ("database is locked"). Use `waitWhenBusy` (`busy.dart`).
+- 2027-01-01 (user reports; installed on the phone over 0.1.4, still numbered
+  0.1.4, not released). Seen there: "Bill paid" on the Axis line (the user
+  confirms paying it that day) and on Pixel 2809 (bill and payment both
+  4,501.45). Card 3453 says it too, from a payment on 26 Dec; its bill was not
+  found in the Debug inbox back to 11 Dec, so that one is **not checked**.
+  - **"Due in N days" ignored payments**: it was only the due day of the month.
+    `billPaid` (`domain/credit/limits.dart`) compares payments since the latest
+    bill with its total. Refunds do not count; a bank debit the card has not
+    confirmed counts only if it is exactly the bill. With no bill message it
+    needs a statement day and a known owed amount. Unsure means "due".
+  - No progress rings in Funds, list or page (the user dislikes them there).
+    The fund page was redrawn with them; a tall card that fills with colour was
+    tried and dropped: still an empty screen. Payment notifications > an app's
+    name opens what was kept from it (`AppMessagesScreen`).
+  - Payment app notifications moved to Settings > Developer, since they do
+    nothing for the user until there are parsers.
+  - **M3 samples, looked at on the phone** (all nine apps on for days, listener
+    bound): one in total, Samsung Wallet: "₹<amount> debited from your account.
+    Tap to view details." No account or payee, so no parser: it could only
+    guess. Nothing from GPay, PhonePe, CRED, the banks' apps or Scapia. The
+    Debug inbox hid titles, which might name the bank; it shows them now. Next:
+    read that sample's title; otherwise rely on SMS and email.
+- 2027-01-01 **Updates** (user request): `lib/data/update`, `lib/features/update`,
+  `android/.../update/Updater.kt`; new permission `REQUEST_INSTALL_PACKAGES`.
+  - On opening or resuming, at most one request per calendar day (IST), stamped
+    before asking, so offline counts too. What was found stays on Home.
+  - The variant is the one *running* (`Abi.current()`), not what the phone could
+    run: another variant has other version codes and Android may refuse it.
+  - **Releases must keep this shape** or nobody is offered them: tag `vX.Y.Z`,
+    not a draft or prerelease, files `phoebe-X.Y.Z-<abi>.apk` and
+    `SHA256SUMS.txt`, and a higher build number in `pubspec.yaml`.
+  - Files come from the API host with `Accept: application/octet-stream`. The
+    `web.` download links answered "rate limited" to a script at once; the API
+    allows 30 requests without a login. Over HTTP/1.1, all Dart can speak, a
+    file took about 3 minutes (HTTP/2: under 1), so Android's DownloadManager
+    fetches it: it goes on when the app is left.
+  - The release's text is shown under "What's new", up to "Which file?": put
+    what changed first and how to install after that heading.
+  - **Wording** (user, annoyed by "Your data stays"): write as a person would
+    say it. No reassurance nobody asked for, no "kept", "samples", "is out".
+  - **Tried on the phone** with a temporary build numbered 0.1.3: it offered the
+    real 0.1.4, downloaded it in 10 s, the checksum matched and Android's
+    installer opened. **Not seen yet:** the install itself, as the user has not
+    allowed Phoebe to install apps. Look at that with the next release.
+  - 0.1.4 and older have no updater: the first release with it is by hand.
 
 ## Repo map
 

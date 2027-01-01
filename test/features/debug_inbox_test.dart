@@ -12,10 +12,13 @@ import 'package:phoebe/domain/enums.dart';
 import 'package:phoebe/domain/parsing/parser.dart';
 import 'package:phoebe/domain/parsing/registry.dart';
 import 'package:phoebe/features/debug_inbox/debug_inbox_screen.dart';
+import 'package:phoebe/features/notes/note_apps_screen.dart';
 import 'package:phoebe/features/settings/settings_screen.dart';
 import 'package:phoebe/platform/file_picker.dart';
+import 'package:phoebe/platform/note_capture.dart';
 import 'package:phoebe/platform/sms_bridge.dart';
 import 'package:phoebe/providers.dart';
+import 'package:phoebe/ui/icons.dart';
 import 'package:phoebe/ui/theme/theme.dart';
 
 void main() {
@@ -61,6 +64,47 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pump(const Duration(milliseconds: 50));
   }
+
+  testWidgets("a notification's title is shown and copied", (WidgetTester tester) async {
+    await db.into(db.rawEvents).insert(RawEventsCompanion.insert(
+        source: RawSource.notification, origin: const Value<String>('app.one'), receivedAt: 1, title: const Value<String>('The title'), body: 'the body', contentHash: 't'));
+    await pump(tester);
+    expect(find.text('The title\nthe body'), findsOneWidget);
+    expect(sampleText((await tester.runAsync(() => db.select(db.rawEvents).getSingle()))!), endsWith('Title: The title\n\nthe body'));
+    await teardown(tester);
+  });
+
+  testWidgets('an app opens on the notifications kept from it', (WidgetTester tester) async {
+    await event('from one', RawStatus.failed, origin: 'app.one');
+    await event('from two', RawStatus.failed, origin: 'app.two');
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        clockProvider.overrideWithValue(() => 10),
+        noteAccessProvider.overrideWith((Ref ref) async => true),
+        noteAppsProvider.overrideWith((Ref ref) async => const <NoteApp>[
+              NoteApp(id: 'app.one', name: 'One', on: true),
+              NoteApp(id: 'app.none', name: 'None', on: true),
+            ]),
+      ],
+      child: MaterialApp(theme: buildPhoebeTheme(), home: const NoteAppsScreen()),
+    ));
+    await settle(tester);
+    expect(find.text('1 notification'), findsOneWidget);
+    await tester.tap(find.text('One'));
+    await settle(tester);
+    await settle(tester);
+    expect(find.text('from one'), findsOneWidget);
+    expect(find.text('from two'), findsNothing);
+    await tester.tap(find.byIcon(LucideIcons.arrowLeft).last);
+    await settle(tester);
+    await settle(tester);
+    await tester.tap(find.text('None'));
+    await settle(tester);
+    await settle(tester);
+    expect(find.textContaining('No notifications from None yet'), findsOneWidget);
+    await teardown(tester);
+  });
 
   testWidgets('lists unhandled messages by default, not parsed or ignored ones', (WidgetTester tester) async {
     await event('failed body', RawStatus.failed, error: 'No parser matched', at: 3);

@@ -14,10 +14,29 @@ class CardFacts {
   final CreditLine? line;
   final List<CardMove> moves = <CardMove>[];
   final List<OwedMark> marks = <OwedMark>[];
+
+  /// Bank debits that pay a card, not yet seen arriving on any.
+  List<CardMove> onTheWay = const <CardMove>[];
   bool _fromMessages = false;
 
   int? get limitPaise => line == null ? cards.first.creditLimitPaise : line!.limitPaise;
   int? get limitAt => line == null ? cards.first.limitAt : line!.limitAt;
+
+  int? get statementDay => line == null ? cards.first.statementDay : line!.statementDay;
+  int? get dueDay => line == null ? cards.first.dueDay : line!.dueDay;
+
+  /// Whether the bill due next is already paid, see [billPaid].
+  bool paidBy(int now) =>
+      dueDay != null &&
+      billPaid(
+        now: now,
+        dueDay: dueDay!,
+        statementDay: statementDay,
+        owed: standing.owed,
+        moves: moves,
+        marks: marks,
+        onTheWay: onTheWay,
+      );
 
   CardStanding get standing {
     final int opening = cards.fold<int>(0, (int s, Account a) => s + a.openingBalancePaise);
@@ -56,6 +75,7 @@ Future<Map<int, CardFacts>> loadCardFacts(PhoebeDatabase db) async {
   }
   for (final QueryRow r in await db.customSelect('''
 SELECT t.account_id AS a, t.occurred_at AS at, t.amount_paise AS paise, t.direction = 'debit' AS debit,
+  t.direction = 'credit' AND t.kind = 'transfer' AS payment,
   t.available_limit_paise AS available, s.transaction_id IS NOT NULL AS told
 FROM transactions t JOIN accounts c ON c.id = t.account_id
 LEFT JOIN (SELECT DISTINCT transaction_id FROM transaction_sources) s ON s.transaction_id = t.id
@@ -69,6 +89,7 @@ ORDER BY t.occurred_at, t.id
       paise: r.read<int>('paise'),
       isDebit: r.read<bool>('debit'),
       availablePaise: r.readNullable<int>('available'),
+      isPayment: r.read<bool>('payment'),
     ));
   }
   for (final OwedMarkRow m in await (db.select(db.owedMarks)
@@ -80,6 +101,17 @@ ORDER BY t.occurred_at, t.id
     out[m.accountId]?.marks
         .add(OwedMark(at: m.at, paise: m.owedPaise, byUser: m.rawEventId == null, dueAt: m.dueAt));
   }
+  final List<CardMove> onTheWay = <CardMove>[
+    for (final QueryRow r in await db.customSelect('''
+SELECT t.occurred_at AS at, t.amount_paise AS paise
+FROM transfer_links l JOIN transactions t ON t.id = l.out_txn_id
+WHERE l.type = 'ccBill' AND l.in_txn_id IS NULL AND t.is_hidden = 0
+''').get())
+      CardMove(at: r.read<int>('at'), paise: r.read<int>('paise'), isDebit: false, isPayment: true),
+  ];
+  for (final CardFacts f in out.values) {
+    f.onTheWay = onTheWay;
+  }
   return out;
 }
 
@@ -90,8 +122,8 @@ Future<void> learnFromBank(PhoebeDatabase db) async {
     final ProvenLimit? p = provenLimit(f.moves, f.marks);
     final bool newer = p != null && p.at > (f.limitAt ?? 0);
     final OwedMark? bill = f.marks.where((OwedMark m) => !m.byUser).lastOrNull;
-    final int? haveStatement = f.line == null ? f.cards.first.statementDay : f.line!.statementDay;
-    final int? haveDue = f.line == null ? f.cards.first.dueDay : f.line!.dueDay;
+    final int? haveStatement = f.statementDay;
+    final int? haveDue = f.dueDay;
     final Value<int?> limit = newer ? Value<int?>(p.paise) : const Value<int?>.absent();
     final Value<int?> limitAt = newer ? Value<int?>(p.at) : const Value<int?>.absent();
     final Value<int?> statement =

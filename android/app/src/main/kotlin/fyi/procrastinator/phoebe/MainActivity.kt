@@ -14,6 +14,7 @@ import fyi.procrastinator.phoebe.backup.BackupCopy
 import fyi.procrastinator.phoebe.capture.NoteSettings
 import fyi.procrastinator.phoebe.capture.SmsHistory
 import fyi.procrastinator.phoebe.nfc.CardReader
+import fyi.procrastinator.phoebe.update.Updater
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -144,6 +145,14 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
+    private var updater: Updater? = null
+
+    override fun onDestroy() {
+        updater?.close()
+        updater = null
+        super.onDestroy()
+    }
+
     private val permissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
             pendingPermission?.success(hasSmsPermission())
@@ -206,6 +215,11 @@ class MainActivity : FlutterFragmentActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "fyi.procrastinator.phoebe/backup")
             .setMethodCallHandler(::onBackupCall)
         BackupCopy.schedule(applicationContext)
+        updater?.close()
+        updater = Updater(this).also {
+            MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "fyi.procrastinator.phoebe/update")
+                .setMethodCallHandler(it::onCall)
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "fyi.procrastinator.phoebe/notes")
             .setMethodCallHandler { call, result ->
                 when (call.method) {

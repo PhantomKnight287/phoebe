@@ -11,13 +11,16 @@ import 'package:phoebe/data/repositories/transactions_repository.dart';
 import 'package:phoebe/domain/brands.dart';
 import 'package:phoebe/domain/enums.dart';
 import 'package:phoebe/domain/money.dart';
+import 'package:phoebe/domain/time.dart';
 import 'package:phoebe/features/accounts/accounts_screen.dart';
 import 'package:phoebe/features/common/txn_format.dart';
+import 'package:phoebe/features/funds/funds.dart';
 import 'package:phoebe/features/transactions/txn_list_page.dart';
 import 'package:phoebe/providers.dart';
 import 'package:phoebe/ui/theme/theme.dart';
 import 'package:phoebe/ui/theme/tokens.dart';
 import 'package:phoebe/ui/widgets/brand_logo.dart';
+import 'package:phoebe/ui/widgets/charts.dart';
 import 'package:phoebe/ui/widgets/privacy.dart';
 
 void main() {
@@ -153,6 +156,80 @@ void main() {
     await tester.runAsync(() => funds.takeOut(fund, 100));
     await settle(tester);
     expect(find.textContaining('You have set aside more'), findsNothing);
+    privacy.mask();
+    await close(tester);
+  });
+
+  testWidgets('a paid bill is not shown as due', (WidgetTester tester) async {
+    final int now = DateTime.now().millisecondsSinceEpoch;
+    final int dueAt = istStartOfDay(now) + 3 * dayMs;
+    late int c;
+    await tester.runAsync(() async {
+      c = await card(1, name: 'Regalia');
+      await db.update(db.accounts).write(AccountsCompanion(dueDay: Value<int?>(istWall(dueAt).day)));
+      final int raw = await db.into(db.rawEvents).insert(RawEventsCompanion.insert(source: RawSource.sms, receivedAt: 1, body: '', contentHash: 'b'));
+      await db.into(db.owedMarks).insert(OwedMarksCompanion.insert(
+          accountId: c, rawEventId: Value<int?>(raw), at: now - 10 * dayMs, owedPaise: 100000, dueAt: Value<int?>(dueAt)));
+    });
+    await open(tester, const AccountsScreen());
+    expect(find.text(' · due in 3 days'), findsOneWidget);
+    await tester.runAsync(() => db.into(db.transactions).insert(TransactionsCompanion.insert(
+        accountId: c, direction: TxnDirection.credit, amountPaise: 100000, occurredAt: now - 1000, kind: TxnKind.transfer, createdAt: 1, updatedAt: 1)));
+    await settle(tester);
+    expect(find.textContaining('due in'), findsNothing);
+    expect(find.text(' · bill paid'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('a fund row shows its target as a thin bar, gone once reached', (WidgetTester tester) async {
+    late int fund;
+    late FundsRepository funds;
+    await tester.runAsync(() async {
+      funds = FundsRepository(db);
+      fund = await funds.save(name: 'Trip', icon: 'plane', colorToken: 'teal', targetPaise: 1000);
+      await funds.add(fund, 400);
+    });
+    await open(tester, const AccountsScreen());
+    await tester.tap(find.text('Funds'));
+    await settle(tester);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(tester.widget<ProgressBar>(find.byType(ProgressBar)).fraction, 0.4);
+    await tester.runAsync(() => funds.add(fund, 600));
+    await settle(tester);
+    expect(find.text('Target reached'), findsOneWidget);
+    expect(find.byType(ProgressBar), findsNothing);
+    await close(tester);
+  });
+
+  testWidgets("a fund's own page shows its progress, what can be set, and what each entry left", (WidgetTester tester) async {
+    late int fund;
+    late FundsRepository funds;
+    await tester.runAsync(() async {
+      funds = FundsRepository(db);
+      fund = await funds.save(name: 'Trip', icon: 'plane', colorToken: 'teal', targetPaise: 100000);
+      await funds.add(fund, 100000);
+    });
+    addTearDown(privacy.mask);
+    privacy.reveal();
+    await open(tester, FundScreen(fundId: fund));
+    double level() => tester.widget<ProgressBar>(find.byType(ProgressBar)).fraction;
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(level(), 1);
+    expect(find.text('Target reached'), findsOneWidget);
+    expect(find.text('Set a date'), findsNothing, reason: 'nothing left to reach');
+    expect(find.text('Link a group'), findsOneWidget);
+    expect(find.text('Balance '), findsNothing, reason: 'one entry: it is the balance');
+
+    // One at a time: the page reads the database after each.
+    await tester.runAsync(() => funds.takeOut(fund, 40000));
+    await settle(tester);
+    await tester.runAsync(() => funds.add(fund, 1000));
+    await settle(tester);
+    expect(level(), closeTo(0.61, 0.001));
+    expect(find.text(' to go'), findsOneWidget);
+    expect(find.text('Set a date'), findsOneWidget);
+    expect(find.text('Balance '), findsNWidgets(3));
+    expect(find.text(formatRupees(60000)), findsOneWidget, reason: 'left after taking out');
     privacy.mask();
     await close(tester);
   });

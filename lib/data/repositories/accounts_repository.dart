@@ -19,6 +19,7 @@ class AccountSummary {
     required this.spentThisMonthPaise,
     this.line,
     this.standing,
+    this.facts,
     this.transit,
     this.lastUsedAt,
   });
@@ -34,6 +35,9 @@ class AccountSummary {
   /// Credit cards only: what is owed and left on its limit, together with
   /// every card sharing that limit.
   final CardStanding? standing;
+
+  /// Credit cards only: what [standing] was worked out from.
+  final CardFacts? facts;
 
   /// Metro cards only: what the card itself said when last read.
   final TransitCard? transit;
@@ -66,6 +70,9 @@ class AccountEntry {
   CreditLine? get line => first.line;
   bool get isCard => first.isCard;
   int? get dueDay => line == null ? first.account.dueDay : line!.dueDay;
+
+  /// Whether the card bill due next is already paid.
+  bool billPaid(int now) => first.facts?.paidBy(now) ?? false;
 
   /// Credit cards only.
   CardStanding get standing => first.standing ?? const CardStanding();
@@ -269,7 +276,7 @@ GROUP BY a.id
                 ? transit[a.id] != null
                     ? _summary(a, byAccount[a.id], transit[a.id]!.chipPaise + transit[a.id]!.waitingPaise, transit[a.id])
                     : _summary(a, byAccount[a.id], await _balance(a, byAccount[a.id]))
-                : _card(a, byAccount[a.id], line, standings.putIfAbsent(f, () => f.standing)));
+                : _card(a, byAccount[a.id], line, f, standings.putIfAbsent(f, () => f.standing)));
           }
           return out;
         });
@@ -323,12 +330,13 @@ GROUP BY a.id
         lastUsedAt: r?.readNullable<int>('last_used'),
       );
 
-  AccountSummary _card(Account a, QueryRow? r, CreditLine? line, CardStanding standing) => AccountSummary(
+  AccountSummary _card(Account a, QueryRow? r, CreditLine? line, CardFacts facts, CardStanding standing) => AccountSummary(
         account: a,
         balancePaise: standing.owed ?? 0,
         spentThisMonthPaise: r?.read<int>('spent') ?? 0,
         line: line,
         standing: standing,
+        facts: facts,
         lastUsedAt: r?.readNullable<int>('last_used'),
       );
 }

@@ -145,14 +145,15 @@ class _FundRow extends ConsumerWidget {
                           Text(monthly == null ? ' target' : ' a month', style: small),
                         ],
                       ),
+                    if (fund.targetPaise != null && balance < fund.targetPaise!) ...<Widget>[
+                      const SizedBox(height: 6),
+                      ProgressBar(fraction: balance / fund.targetPaise!, color: t.category(fund.colorToken), height: 4),
+                    ],
                   ],
                 ),
               ),
+              const SizedBox(width: 12),
               AmountText(balance, sensitive: true, whole: true),
-              if (fund.targetPaise != null) ...<Widget>[
-                const SizedBox(width: 10),
-                _Ring(balance / fund.targetPaise!, t.category(fund.colorToken), size: 26, stroke: 4),
-              ],
             ],
           ),
         ),
@@ -161,24 +162,108 @@ class _FundRow extends ConsumerWidget {
   }
 }
 
-class _Ring extends StatelessWidget {
-  const _Ring(this.fraction, this.color, {required this.size, required this.stroke});
-  final double fraction;
-  final Color color;
-  final double size;
-  final double stroke;
+/// What a fund holds and how far along it is, in the fund's own colour.
+class _FundCard extends StatelessWidget {
+  const _FundCard(this.fund, {required this.balance});
+  final Fund fund;
+  final int balance;
 
   @override
-  Widget build(BuildContext context) => SizedBox.square(
-        dimension: size,
-        child: CircularProgressIndicator(
-          value: fraction.clamp(0.0, 1.0),
-          strokeWidth: stroke,
-          strokeCap: StrokeCap.round,
-          color: color,
-          backgroundColor: context.tokens.surfaceRaised,
+  Widget build(BuildContext context) {
+    final PhoebeTokens t = context.tokens;
+    final Color colour = t.category(fund.colorToken);
+    final int? target = fund.targetPaise;
+    // On a coloured ground the usual grey is too weak.
+    final TextStyle on = PhoebeText.body(t);
+    final TextStyle strong = on.copyWith(fontWeight: FontWeight.w600);
+    return RaisedSurface(
+      color: Color.alphaBlend(colour.withValues(alpha: 0.18), t.surface),
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              CategoryIconButton(icon: categoryIcon(fund.icon), color: colour, size: 44),
+              const SizedBox(width: 12),
+              Expanded(child: Text(fund.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: PhoebeText.title(t))),
+            ],
+          ),
+          const SizedBox(height: 20),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: HeroAmount(balance, sensitive: true),
+          ),
+          const SizedBox(height: 4),
+          if (target == null)
+            Text('Set aside', style: on)
+          else ...<Widget>[
+            if (balance >= target)
+              Text('Target reached', style: strong)
+            else
+              Wrap(
+                children: <Widget>[
+                  AmountText(target - balance, sensitive: true, whole: true, style: strong),
+                  Text(' to go', style: on),
+                ],
+              ),
+            const SizedBox(height: 16),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: ProgressBar(
+                    fraction: balance / target,
+                    color: colour,
+                    trackColor: t.bg.withValues(alpha: 0.5),
+                    height: 10,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Text('${(balance * 100 / target).clamp(0, 100).floor()}%', style: strong),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// One fact about a fund; with [onTap], it can be changed.
+class _FactRow extends StatelessWidget {
+  const _FactRow(this.label, this.value, {this.onTap});
+  final String label;
+  final Widget value;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final PhoebeTokens t = context.tokens;
+    return Semantics(
+      button: onTap != null,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: onTap == null ? null : (_) => Haptics.light(),
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 52),
+          child: Row(
+            children: <Widget>[
+              Text(label, style: PhoebeText.body(t).copyWith(color: t.textSecondary)),
+              const SizedBox(width: 16),
+              Expanded(child: Align(alignment: Alignment.centerRight, child: value)),
+              if (onTap != null) ...<Widget>[
+                const SizedBox(width: 6),
+                Icon(LucideIcons.chevronRight, size: 16, color: t.textTertiary),
+              ],
+            ],
+          ),
         ),
-      );
+      ),
+    );
+  }
 }
 
 /// One fund: what is in it, what it needs, and its history.
@@ -194,6 +279,13 @@ class FundScreen extends ConsumerWidget {
     if (book == null || f == null) return Scaffold(backgroundColor: t.bg);
     final int balance = book.balanceOf(f.id);
     final int? monthly = _needed(f, balance, ref.watch(clockProvider)());
+    final List<FundEntry> entries = book.of(f.id).toList();
+    // Newest first, so each one's balance is the last less what came later.
+    final List<int> after = <int>[];
+    for (int i = 0, b = balance; i < entries.length; i++) {
+      after.add(b);
+      b -= fundBalance(<(FundEntryType, int)>[(entries[i].type, entries[i].amountPaise)]);
+    }
     final FundsRepository repo = ref.read(fundsRepositoryProvider);
     final TextStyle small = PhoebeText.label(t);
 
@@ -251,6 +343,27 @@ class FundScreen extends ConsumerWidget {
           ),
         );
 
+    final TextStyle value = PhoebeText.body(t).copyWith(fontWeight: FontWeight.w600);
+    Widget words(String s) => Text(s, maxLines: 1, overflow: TextOverflow.ellipsis, style: value);
+    Widget unset(String s) => Text(s, style: value.copyWith(color: t.accent));
+    void edit() => _push(context, FundFormScreen(existing: f));
+    final String? group = f.linkedGroupId == null
+        ? null
+        : ref.watch(groupsProvider).value?.groups.where((Group g) => g.id == f.linkedGroupId).firstOrNull?.name;
+    final List<Widget> facts = <Widget>[
+      _FactRow(
+        'Target',
+        f.targetPaise == null ? unset('Set a target') : AmountText(f.targetPaise!, sensitive: true, whole: true, style: value),
+        onTap: edit,
+      ),
+      if (f.targetPaise != null && balance < f.targetPaise!)
+        _FactRow('Target date', f.targetDate == null ? unset('Set a date') : words(fullDateLabel(f.targetDate!)), onTap: edit),
+      if (monthly != null && monthly > 0)
+        _FactRow('Save each month', AmountText(monthly, sensitive: true, whole: true, style: value)),
+      _FactRow('Pays for', group == null ? unset('Link a group') : words(group), onTap: edit),
+      if (entries.isNotEmpty) _FactRow('Started', words(fullDateLabel(entries.last.occurredAt))),
+    ];
+
     return Scaffold(
       backgroundColor: t.bg,
       body: SafeArea(
@@ -260,49 +373,15 @@ class FundScreen extends ConsumerWidget {
             Row(
               children: <Widget>[
                 round(LucideIcons.arrowLeft, 'Back', () => Navigator.of(context).pop()),
-                const SizedBox(width: 12),
-                Expanded(child: Text(f.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: PhoebeText.title(t))),
+                const Spacer(),
                 EyeButton(onRequestReveal: () => requestReveal(context, ref)),
                 const SizedBox(width: 8),
-                round(LucideIcons.pencil, 'Edit fund', () => _push(context, FundFormScreen(existing: f))),
+                round(LucideIcons.pencil, 'Edit fund', edit),
               ],
             ),
             const SizedBox(height: 16),
-            Row(
-              children: <Widget>[
-                if (f.targetPaise != null) ...<Widget>[
-                  _Ring(balance / f.targetPaise!, t.category(f.colorToken), size: 72, stroke: 9),
-                  const SizedBox(width: 18),
-                ],
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text('In this fund', style: small),
-                      FittedBox(fit: BoxFit.scaleDown, child: HeroAmount(balance, sensitive: true)),
-                      if (f.targetPaise != null)
-                        Wrap(
-                          children: <Widget>[
-                            Text('of ', style: small),
-                            AmountText(f.targetPaise!, sensitive: true, whole: true, style: small),
-                            Text(' · ${(balance * 100 / f.targetPaise!).clamp(0, 100).floor()}%', style: small),
-                          ],
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            if (monthly != null && monthly > 0) ...<Widget>[
-              const SizedBox(height: 8),
-              Wrap(
-                children: <Widget>[
-                  AmountText(monthly, sensitive: true, whole: true, style: small.copyWith(color: t.textPrimary)),
-                  Text(' a month reaches it by ${fullDateLabel(f.targetDate!)}', style: small),
-                ],
-              ),
-            ],
-            const SizedBox(height: 16),
+            _FundCard(f, balance: balance),
+            const SizedBox(height: 12),
             Row(
               children: <Widget>[
                 Expanded(child: PrimaryKey(label: 'Add money', height: 46, onTap: add)),
@@ -314,10 +393,35 @@ class FundScreen extends ConsumerWidget {
                 ],
               ],
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 24),
+            RaisedCard(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  for (final (int i, Widget row) in facts.indexed) ...<Widget>[if (i > 0) const HairlineDivider(), row],
+                ],
+              ),
+            ),
+            const SizedBox(height: 24),
             const SectionHeader(title: 'History'),
-            if (book.of(f.id).isEmpty) Text('Nothing yet.', style: small),
-            for (final FundEntry e in book.of(f.id)) _EntryRow(e, book),
+            const SizedBox(height: 4),
+            if (entries.isEmpty)
+              Text('No activity yet.', style: small)
+            else
+              RaisedCard(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    for (final (int i, FundEntry e) in entries.indexed) ...<Widget>[
+                      if (i > 0) const HairlineDivider(),
+                      // With one entry it is the number above.
+                      _EntryRow(e, book, after: entries.length == 1 ? null : after[i]),
+                    ],
+                  ],
+                ),
+              ),
           ],
         ),
       ),
@@ -326,9 +430,12 @@ class FundScreen extends ConsumerWidget {
 }
 
 class _EntryRow extends ConsumerWidget {
-  const _EntryRow(this.entry, this.book);
+  const _EntryRow(this.entry, this.book, {this.after});
   final FundEntry entry;
   final FundBook book;
+
+  /// What the fund held after it.
+  final int? after;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -350,9 +457,19 @@ class _EntryRow extends ConsumerWidget {
       onTapDown: paid == null ? null : (_) => Haptics.light(),
       onTap: paid == null ? null : () => showTxnDetail(context, paid.txn.id),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 54),
+        constraints: const BoxConstraints(minHeight: 64),
         child: Row(
           children: <Widget>[
+            CategoryIconButton(
+              icon: switch (entry.type) {
+                FundEntryType.deposit => LucideIcons.plus,
+                FundEntryType.withdrawal => LucideIcons.minus,
+                FundEntryType.spend => LucideIcons.receipt,
+                FundEntryType.transferIn || FundEntryType.transferOut => LucideIcons.arrowLeftRight,
+              },
+              color: t.textPrimary,
+            ),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -366,7 +483,22 @@ class _EntryRow extends ConsumerWidget {
                 ],
               ),
             ),
-            AmountText(entry.amountPaise, credit: into, sensitive: true, whole: true),
+            const SizedBox(width: 12),
+            Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: <Widget>[
+                AmountText(entry.amountPaise, credit: into, sensitive: true, whole: true),
+                if (after != null)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Text('Balance ', style: PhoebeText.caption(t)),
+                      AmountText(after!, sensitive: true, whole: true, style: PhoebeText.caption(t)),
+                    ],
+                  ),
+              ],
+            ),
           ],
         ),
       ),
