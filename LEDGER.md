@@ -4,7 +4,7 @@ This file is the memory of the project. Whoever (human or agent) works next
 reads it **first**, does the next task, and updates it **last**. Conversation
 context does not survive; this file does.
 
-Last updated: 2027-01-01 (bill paid, fund bar; on the phone, not released). Update the date each time.
+Last updated: 2027-01-01 (0.1.5 released). Update the date each time.
 
 ## How to resume (do this every session)
 
@@ -780,8 +780,7 @@ domain logic can be built against hand-written `ParsedTxn` objects).
 - 2026-12-29 **`busy_timeout` does not work outside release builds** on Linux and
   Android: Dart's profiler interrupts SQLite's sleep every millisecond, so 5 s
   were over in ~50 ms ("database is locked"). Use `waitWhenBusy` (`busy.dart`).
-- 2027-01-01 (user reports; installed on the phone over 0.1.4, still numbered
-  0.1.4, not released). Seen there: "Bill paid" on the Axis line (the user
+- 2027-01-01 (user reports; installed on the phone over 0.1.4; released as 0.1.5). Seen there: "Bill paid" on the Axis line (the user
   confirms paying it that day) and on Pixel 2809 (bill and payment both
   4,501.45). Card 3453 says it too, from a payment on 26 Dec; its bill was not
   found in the Debug inbox back to 11 Dec, so that one is **not checked**.
@@ -824,6 +823,9 @@ domain logic can be built against hand-written `ParsedTxn` objects).
     real 0.1.4, downloaded it in 10 s, the checksum matched and Android's
     installer opened. **Not seen yet:** the install itself, as the user has not
     allowed Phoebe to install apps. Look at that with the next release.
+  - **Released v0.1.5** on Ghost with all of this (same signing key). The phone
+    has an earlier build of the day, numbered 0.1.4, so it should be offered
+    0.1.5: the first real update.
   - 0.1.4 and older have no updater: the first release with it is by hand.
 
 ## Repo map
